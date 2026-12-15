@@ -28,6 +28,28 @@ cp LICENSE "$resources/XyGrib-LICENSE.txt"
 test -s "$app/Contents/PlugIns/platforms/libqcocoa.dylib"
 test -s "$resources/qt.conf"
 
+# macdeployqt can miss indirect @rpath imports such as libbrotlicommon.
+# Copy only plain dylib names, dereference Homebrew symlinks, and append
+# every new library to the same NUL-delimited work queue for inspection.
+prefix=$(brew --prefix)
+frameworks="$app/Contents/Frameworks"
+bundle_library() {
+    local name="$1" source="$2" dest="$frameworks/$1"
+    if [[ -f "$dest" ]]; then return; fi
+    if [[ ! -f "$source" && "$name" == libbrotli*.dylib ]]; then
+        source="$(brew --prefix brotli)/lib/$name"
+    fi
+    if [[ ! -f "$source" || -L "$dest" ]]; then
+        echo "Missing dependency: $binary -> $dep (checked $source)" >&2
+        exit 1
+    fi
+    echo "Bundling $name"
+    cp -L "$source" "$dest"
+    chmod u+w "$dest"
+    install_name_tool -id "@rpath/$name" "$dest"
+    printf '%s\0' "$dest" >> "$stage/files"
+}
+
 # Check each Mach-O, including Qt plugins that load after startup.
 find "$app/Contents" -type f -print0 > "$stage/files"
 while IFS= read -r -d '' binary; do
@@ -55,6 +77,20 @@ while IFS= read -r -d '' binary; do
     while IFS= read -r dep; do
         case "$dep" in
             /System/Library/*|/usr/lib/*) continue ;;
+            @rpath/*/*) target="$frameworks/${dep#@rpath/}" ;;
+            @rpath/*.dylib|"$prefix"/opt/*/lib/*.dylib|"$prefix"/Cellar/*/lib/*.dylib|"$prefix"/lib/*.dylib)
+                name=${dep##*/}
+                target="$frameworks/$name"
+                source="$dep"
+                if [[ "$dep" == @rpath/* ]]; then source="$prefix/lib/$name"; fi
+                bundle_library "$name" "$source"
+                # Resolve directly inside this app even when the importing
+                # library has a Homebrew-only LC_RPATH.
+                chmod u+w "$binary"
+                replacement="@executable_path/../Frameworks/$name"
+                if [[ "${binary%/*}" == "$frameworks" ]]; then replacement="@loader_path/$name"; fi
+                install_name_tool -change "$dep" "$replacement" "$binary"
+                ;;
             @rpath/*) target="$app/Contents/Frameworks/${dep#@rpath/}" ;;
             @loader_path/*) target="$(dirname "$binary")/${dep#@loader_path/}" ;;
             @executable_path/*) target="$app/Contents/MacOS/${dep#@executable_path/}" ;;
