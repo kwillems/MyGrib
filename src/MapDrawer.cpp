@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "MapTheme.h"
+#include <cmath>
 #include <iostream>
 #include <cassert>
 
@@ -243,11 +244,61 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
     pnt.drawPixmap(0,0, *imgEarth);
 }
 //----------------------------------------------------------------------
-void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj)
+// All supported projections are cylindrical. Scan each axis independently
+// so wrapped longitude intervals can produce multiple visible strips.
+static QRegion forecastRegion(const Projection *proj, const GriddedReader *reader)
+{
+    QRegion region;
+    if (!reader) return region;
+    const int w = proj->getW(), h = proj->getH();
+    int top = h, bottom = -1;
+    double lon, lat;
+    for (int y = 0; y < h; ++y) {
+        proj->screen2map(w/2, y, &lon, &lat);
+        if (lat >= reader->getYmin() && lat <= reader->getYmax()) {
+            top = qMin(top,y);
+            bottom = y;
+        }
+    }
+    if (bottom < top) return region;
+    int start = -1;
+    double span = reader->getXmax() - reader->getXmin();
+    if (span < 0) span += 360;
+    for (int x = 0; x < w; ++x) {
+        proj->screen2map(x, top, &lon, &lat);
+        double offset = std::fmod(lon - reader->getXmin(),360.);
+        if (offset < 0) offset += 360;
+        if (offset <= span) {
+            if (start < 0) start = x;
+        } else if (start >= 0) {
+            region += QRect(start,top,x-start,bottom-top+1);
+            start = -1;
+        }
+    }
+    if (start >= 0) region += QRect(start,top,w-start,bottom-top+1);
+    return region;
+}
+
+void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const GriddedReader *reader)
 {
     if (gshhsReader.get() != nullptr)
 	{
         pnt.save();
+        const auto inside = forecastRegion(proj,reader);
+        const auto outside = QRegion(0,0,proj->getW(),proj->getH()) - inside;
+        if (!outside.isEmpty()) {
+            pnt.save();
+            pnt.setClipRegion(outside,Qt::IntersectClip);
+            const QColor ink = MapTheme::dark() ? QColor(186,201,206,145) : QColor(35,51,49,155);
+            pnt.setPen(QPen(ink,0.9));
+            gshhsReader->drawSeaBorders(pnt,proj);
+            if (showCountriesBorders) {
+                pnt.setPen(QPen(ink,0.8,Qt::DashLine));
+                gshhsReader->drawBoundaries(pnt,proj);
+            }
+            pnt.restore();
+        }
+        pnt.setClipRegion(inside,Qt::IntersectClip);
         // Keep the bright centre distinct even over turquoise wind colours.
         QPen coast = seaBordersPen;
         if (coast.color() == QColor(19,49,71) || coast.color() == QColor(40,45,30))
@@ -352,7 +403,7 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 		//===================================================
 		// Dessin des bordures et frontières
 		//===================================================
-		draw_Map_Foreground(pnt, proj);
+		draw_Map_Foreground(pnt, proj, plotter->getReader());
 
 		//===================================================
 		// Cartouche

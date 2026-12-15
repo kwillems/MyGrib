@@ -308,6 +308,7 @@ public:
     QAction *acOptions_Fonts;
     // for dark skin
     QMenu *appearanceMenu;
+    QMenu *mapAppearanceMenu;
 
     QAction *acOptions_GraphicsParams;
     QAction *acOptions_Language;

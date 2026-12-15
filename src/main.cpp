@@ -268,20 +268,23 @@ int main (int argc, char *argv[])
                 auto *bar = win->findChild<MenuBar *>();
                 auto *panel = win->findChild<BoardPanel *>();
                 auto *timeline = win->findChild<DateChooser *>();
+                auto *mapSelect = win->findChild<QComboBox *>("mapThemeSelect");
                 auto *zoom = win->findChild<QFrame *>("mapZoom");
                 auto *badge = win->findChild<QFrame *>("mapBadge");
                 auto *scale = win->findChild<ColorScaleWidget *>();
                 auto *wind = win->findChild<QAction *>("quickWind");
-                ok = bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
-                    && bar->appearanceMenu->actions().size() == 3;
+                ok = mapSelect && mapSelect->count() == 3 && bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
+                    && bar->appearanceMenu->actions().size() == 3 && bar->mapAppearanceMenu->actions().size() == 3;
                 if (ok) {
+                    const auto previousMap = Util::getSetting("mapAppearance","auto").toString();
+                    bar->mapAppearanceMenu->actions().first()->trigger();
                     const auto previous = Util::getSetting("mainAppearance","auto").toString();
                     for (auto *mode : bar->appearanceMenu->actions()) {
                         mode->trigger();
                         const auto key = mode->data().toString();
                         win->resize(key=="dark" ? 800 : 1280,720);
                         QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
-                        const QList<QWidget *> controls{panel,zoom,badge,scale,timeline};
+                        const QList<QWidget *> controls{panel,zoom,mapSelect,badge,scale,timeline};
                         for (auto *control : controls) {
                             if (!control->isVisible()) continue;
                             ok = ok && control->parentWidget() == zoom->parentWidget()
@@ -295,10 +298,20 @@ int main (int argc, char *argv[])
                         if (key != "auto") {
                             const bool night = key == "dark";
                             ok = ok && timeline->property("dark").toBool() == night && MapTheme::dark() == night;
+                            for (auto *choice : bar->mapAppearanceMenu->actions()) {
+                                const auto value = choice->data().toString();
+                                mapSelect->activated(mapSelect->findData(value));
+                                ok = ok && mapSelect->currentData() == value && mapSelect->isVisible();
+                                ok = ok && choice->isChecked() && timeline->property("dark").toBool() == night
+                                    && MapTheme::dark() == (value == "auto" ? night : value == "dark");
+                            }
+                            bar->mapAppearanceMenu->actions().first()->trigger();
                             const QRgb sample = qRgba(100,200,50,175);
                             ok = ok && MapTheme::weather(sample,night) == (night ? qRgba(72,144,36,175) : sample);
                         }
                     }
+                    for (auto *choice : bar->mapAppearanceMenu->actions())
+                        if (choice->data() == previousMap) choice->trigger();
                     for (auto *mode : bar->appearanceMenu->actions())
                         if (mode->data().toString() == previous) mode->trigger();
                     const bool shown = panel->isVisible();

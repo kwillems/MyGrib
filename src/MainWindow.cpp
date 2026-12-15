@@ -422,6 +422,12 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(mb->acOptions_Language, SIGNAL(triggered()),
             this, SLOT(slotOptions_Language()));
 
+    for (auto *action : mb->mapAppearanceMenu->actions()) {
+        connect(action,&QAction::triggered,this,[this,action]{
+            Util::setSetting("mapAppearance",action->data());
+            applyAppearance();
+        });
+    }
     for (auto *action : mb->appearanceMenu->actions()) {
         connect(action,&QAction::triggered,this,[this,action]{
             Util::setSetting("mainAppearance",action->data());
@@ -716,6 +722,7 @@ void MainWindow::createToolBar ()
     more->addSeparator();
     more->addAction(menuBar->acView_ShowColorScale);
     more->addAction(menuBar->acOptions_DateChooser);
+    more->addMenu(menuBar->mapAppearanceMenu->title())->addActions(menuBar->mapAppearanceMenu->actions());
     more->addMenu(menuBar->appearanceMenu->title())->addActions(menuBar->appearanceMenu->actions());
     more->addSeparator();
     more->addAction(menuBar->acFile_Quit);
@@ -745,6 +752,16 @@ void MainWindow::createToolBar ()
     zoomButton(menuBar->acMap_Zoom_All,"⤢");
     zoom->adjustSize();
     mapZoom = zoom;
+    mapThemeSelect = new QComboBox(terre);
+    mapThemeSelect->setObjectName("mapThemeSelect");
+    mapThemeSelect->setCursor(Qt::ArrowCursor);
+    mapThemeSelect->setAccessibleName(menuBar->mapAppearanceMenu->title());
+    mapThemeSelect->setToolTip(menuBar->mapAppearanceMenu->title());
+    for (auto *action : menuBar->mapAppearanceMenu->actions())
+        mapThemeSelect->addItem(action->text(),action->data());
+    connect(mapThemeSelect,&QComboBox::activated,this,[this](int index){
+        menuBar->mapAppearanceMenu->actions().at(index)->trigger();
+    });
 
 }
 //-----------------------------------------------
@@ -788,7 +805,10 @@ void MainWindow::layoutMapControls()
                                  qMax(70,bottom-mapZoom->height()-2*margin));
     boardPanel->setGeometry(margin,margin,panelWidth,panelHeight);
     mapZoom->move(margin,boardPanel->isHidden() ? margin : panelHeight+2*margin);
-    const int left = boardPanel->isHidden() ? 64 : boardPanel->geometry().right()+margin;
+    mapThemeSelect->adjustSize();
+    mapThemeSelect->move(mapZoom->geometry().right()+margin,mapZoom->y());
+    const int left = boardPanel->isHidden() ? mapThemeSelect->geometry().right()+margin
+                                            : boardPanel->geometry().right()+margin;
     const int available = w-left-margin;
     mapLayer->setVisible(available > 500);
     mapBadge->layout()->activate();
@@ -2105,6 +2125,10 @@ void MainWindow::applyAppearance()
     if (mode != "auto") dark = mode == "dark";
     for (auto *action : menuBar->appearanceMenu->actions())
         action->setChecked(action->data().toString() == mode);
+    const auto mapMode = Util::getSetting("mapAppearance","auto").toString();
+    mapThemeSelect->setCurrentIndex(qMax(0,mapThemeSelect->findData(mapMode)));
+    for (auto *action : menuBar->mapAppearanceMenu->actions())
+        action->setChecked(action->data().toString() == mapMode);
     Util::setSetting("showDarkSkin",dark);
     terre->updateGraphicsParameters();
     for (auto *view : findChildren<ForecastView *>()) view->refresh();

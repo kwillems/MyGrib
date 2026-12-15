@@ -162,7 +162,7 @@ friend class Terrain;	// TODO (or not) getters setters
 						GriddedPlotter   *plotter );
 
 		void	draw_Map_Background  (bool isEarthMapValid, Projection *proj);
-		void	draw_Map_Foreground  (QPainter &pnt, Projection *proj);
+		void	draw_Map_Foreground (QPainter &pnt, Projection *proj, const GriddedReader *reader = nullptr);
 };
 
 

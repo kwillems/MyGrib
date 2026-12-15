@@ -37,9 +37,9 @@ inline QString mainWindowStyle(bool dark)
         #mainToolBar QToolButton:hover, #mapZoom QToolButton:hover {background:%5;}
         #mainToolBar QToolButton:checked, #mapZoom QToolButton:pressed {background:#086cdb;color:white;}
         #mainToolBar QToolButton:disabled, #mapBadge QComboBox:disabled {color:%6;}
-        #mapBadge QComboBox {background:%4;color:%2;border:1px solid %3;
+        #mapThemeSelect, #mapBadge QComboBox {background:%4;color:%2;border:1px solid %3;
                                 border-radius:0px;padding:6px 10px;}
-        #mapBadge QComboBox QAbstractItemView {background:%4;color:%2;selection-background-color:#086cdb;selection-color:white;}
+        #mapThemeSelect QAbstractItemView, #mapBadge QComboBox QAbstractItemView {background:%4;color:%2;selection-background-color:#086cdb;selection-color:white;}
         #mapBadge QLabel {color:%2;font-weight:600;}
         #mapBadge QToolButton {background:transparent;color:%2;font-size:20px;border-radius:0px;padding:2px 6px;}
         #mapBadge QToolButton:hover {background:%5;}

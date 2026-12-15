@@ -6,6 +6,8 @@
 namespace MapTheme {
 inline bool dark()
 {
+    const auto mode = Util::getSetting("mapAppearance","auto").toString();
+    if (mode == "dark" || mode == "light") return mode == "dark";
     return Util::getSetting("showDarkSkin", false).toBool();
 }
 
