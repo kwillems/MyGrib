@@ -10,5 +10,5 @@
     <Default>true</Default>
     <ForcedInstallation>false</ForcedInstallation>
 	<SortingPriority>003</SortingPriority>
-    <RequiresAdminRights>true</RequiresAdminRights>
+    <RequiresAdminRights>false</RequiresAdminRights>
 </Package>

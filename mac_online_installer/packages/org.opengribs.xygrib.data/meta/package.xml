@@ -7,5 +7,5 @@
     <Default>true</Default>
 	<SortingPriority>002</SortingPriority>
     <Script>installscript.qs</Script>
-    <RequiresAdminRights>true</RequiresAdminRights>
+    <RequiresAdminRights>false</RequiresAdminRights>
 </Package>
