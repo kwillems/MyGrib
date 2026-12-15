@@ -52,8 +52,11 @@ class MeteoTableDialog : public QWidget
 		QScrollArea 			*scrollArea;
 		QWidget                 *createDataTable ();
 		QWidget * dataTable;
-        QWidget *overview = nullptr;
+        class ForecastView *overview = nullptr;
         bool glass = false;
+        bool light = false;
+        class QComboBox *appearance = nullptr;
+        void applyAppearance();
         void paintEvent(QPaintEvent *) override;
 		QVBoxLayout *mainLayout;
 		

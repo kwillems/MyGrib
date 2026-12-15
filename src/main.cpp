@@ -277,7 +277,18 @@ int main (int argc, char *argv[])
                     && QFileInfo(pdf).size()>100 && QFileInfo(csv).size()>30;
                 if (ok) {
                     grid->selectColumn(grid->columnCount()-1);
-                    ok = !dialog->grab().isNull();
+                    auto *appearance = dialog->findChild<QComboBox *>("forecastAppearance");
+                    if (appearance) {
+                        const int initial = appearance->currentIndex();
+                        for (int mode : {1,2,0,initial}) {
+                            appearance->setCurrentIndex(mode);
+                            QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
+                            const auto image = dialog->grab();
+                            ok = ok && !image.isNull() && grid->currentColumn() == grid->columnCount()-1;
+                            if (mode != 0)
+                                ok = ok && (grid->item(0,0)->foreground().color().lightness() < 128) == (mode == 1);
+                        }
+                    } else ok = false;
                     if (grid->columnCount()>1) {
                         QKeyEvent left(QEvent::KeyPress,Qt::Key_Left,Qt::NoModifier);
                         QKeyEvent right(QEvent::KeyPress,Qt::Key_Right,Qt::NoModifier);

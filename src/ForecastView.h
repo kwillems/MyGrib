@@ -14,6 +14,7 @@ class ForecastView : public QWidget {
     Q_OBJECT
 public:
     ForecastView(const std::vector<DataPointInfo *> &points, QString location, QWidget *parent);
+    void setLightTheme(bool enabled);
     void followDate(time_t date);
     bool writeFile(const QString &path, bool pdf) const;
 
@@ -36,6 +37,7 @@ private:
     QLabel *limits;
     QLabel *timestamp;
     double gustLimit, waveLimit;
+    bool light = false;
     bool syncing = false;
     bool eventFilter(QObject *, QEvent *) override;
     void drawChart(QPainter &p);

@@ -18,6 +18,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QFileDialog>
 #include <QPainter>
+#include <QComboBox>
+#include <QStyleHints>
+#include <QApplication>
 #ifdef Q_OS_MACOS
 bool forecastAllowsTransparency();
 #endif
@@ -199,19 +202,37 @@ MeteoTableDialog::MeteoTableDialog (
     setWindowTitle((nl ? "Meteotabel — " : "Meteotable — ") + windowTitle());
     auto *classic = new QPushButton(nl ? "Klassiek" : "Classic");
     classic->setCheckable(true);
-    setStyleSheet(styleSheet() + QStringLiteral(
-        "#mtd {background:transparent;} #lbpos, #lbdate {background:transparent;color:#ebf3ff; padding-left:10px;}"
-        "#lbpos {font-weight:bold;font-size:16px;}"
-        "#lbdate {color:#bacde5;} #mtd QPushButton {min-width:0;}"
-        "#mtd > QPushButton {background:rgba(255,255,255,12);color:white;border:1px solid #8392a5;border-radius:6px;padding:7px 16px;}"));
+    appearance = new QComboBox(this);
+    appearance->setObjectName("forecastAppearance");
+    appearance->setAccessibleName(nl ? "Weergave" : "Appearance");
+    appearance->addItem(nl ? "Automatisch" : "Automatic","auto");
+    appearance->addItem(nl ? "Licht" : "Light","light");
+    appearance->addItem(nl ? "Donker" : "Dark","dark");
     auto *top = new QHBoxLayout;
     top->addWidget(lbpos,1);
+    top->addWidget(appearance);
     top->addWidget(classic);
     mainLayout->addLayout(top);
     mainLayout->addWidget(lbdate);
     auto *view = new ForecastView(meteoTableWidget->getListPinfos(), locationName+" "+position, this);
     overview = view;
     classic->installEventFilter(view);
+    appearance->installEventFilter(view);
+    applyAppearance();
+    connect(appearance,&QComboBox::currentIndexChanged,this,[this]{
+        Util::setSetting("forecast/appearance",appearance->currentData());
+        for (auto *widget : QApplication::topLevelWidgets()) {
+            auto *dialog = qobject_cast<MeteoTableDialog *>(widget);
+            if (dialog && dialog->overview) dialog->applyAppearance();
+        }
+    });
+#if QT_VERSION >= QT_VERSION_CHECK(6,5,0)
+    connect(QGuiApplication::styleHints(),&QStyleHints::colorSchemeChanged,this,[this]{
+#else
+    connect(qApp,&QApplication::paletteChanged,this,[this]{
+#endif
+        if (appearance->currentIndex() == 0) applyAppearance();
+    });
     view->followDate(plotter->getCurrentDate());
     mainLayout->addWidget(view);
     mainLayout->addWidget(dataTable);
@@ -235,14 +256,46 @@ MeteoTableDialog::MeteoTableDialog (
     view->setFocus(Qt::OtherFocusReason);
 }
 
+void MeteoTableDialog::applyAppearance()
+{
+    const int mode = appearance->findData(Util::getSetting("forecast/appearance","auto"));
+    const QSignalBlocker blocker(appearance);
+    appearance->setCurrentIndex(qMax(0,mode));
+    bool systemLight = QApplication::palette().color(QPalette::Window).lightness() > 127;
+#if QT_VERSION >= QT_VERSION_CHECK(6,5,0)
+    const auto scheme = QGuiApplication::styleHints()->colorScheme();
+    if (scheme != Qt::ColorScheme::Unknown) systemLight = scheme == Qt::ColorScheme::Light;
+#endif
+    light = mode == 1 || (mode <= 0 && systemLight);
+    setStyleSheet((Util::getSetting("showDarkSkin",true).toBool() ? mtStyleSheet : QString()) + QStringLiteral(
+        "#mtd {background:transparent;} #lbpos, #lbdate {background:transparent;color:#ebf3ff; padding-left:10px;}"
+        "#lbpos {font-weight:bold;font-size:16px;}"
+        "#lbdate {color:#bacde5;} #mtd QPushButton {min-width:0;}"
+        "#mtd > QPushButton {background:rgba(255,255,255,12);color:white;border:1px solid #8392a5;border-radius:6px;padding:7px 16px;}"
+        "#mtd > QComboBox {color:white;background:#243348;border:1px solid #8392a5;border-radius:6px;padding:6px 12px;}"
+        "#mtd > QComboBox QAbstractItemView {color:white;background:#243348;}")
+        + (light ? QStringLiteral(
+        "#lbpos {color:#10294b;} #lbdate {color:#415a77;}"
+        "#mtd > QPushButton, #mtd > QComboBox, #mtd > QComboBox QAbstractItemView "
+        "{color:#10294b;background:#f6faff;border-color:#9ab0cb;}") : QString()));
+    overview->setLightTheme(light);
+    update();
+}
+
 void MeteoTableDialog::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     QLinearGradient tint(0,0,0,height());
     const bool translucent = glass && overview && !overview->isHidden();
-    tint.setColorAt(0, QColor(29,40,55,translucent ? 239 : 255));
-    tint.setColorAt(.28, QColor(12,21,33,translucent ? 232 : 255));
-    tint.setColorAt(1, QColor(18,30,44,translucent ? 237 : 255));
+    if (light) {
+        tint.setColorAt(0,QColor(226,240,254,translucent ? 232 : 255));
+        tint.setColorAt(.4,QColor(247,251,255,translucent ? 239 : 255));
+        tint.setColorAt(1,QColor(226,241,249,translucent ? 230 : 255));
+    } else {
+        tint.setColorAt(0, QColor(29,40,55,translucent ? 239 : 255));
+        tint.setColorAt(.28, QColor(12,21,33,translucent ? 232 : 255));
+        tint.setColorAt(1, QColor(18,30,44,translucent ? 237 : 255));
+    }
     painter.fillRect(rect(),tint);
 }
 //-----------------------------------------
