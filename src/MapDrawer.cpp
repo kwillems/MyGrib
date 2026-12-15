@@ -25,6 +25,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QPainter>
 
 #include "MapDrawer.h"
+#include <QBitmap>
 #include "LonLatGrid.h"
 #include "Font.h"
 #include "DataQString.h"
@@ -77,7 +78,7 @@ MapDrawer::~MapDrawer()
 //===========================================================
 void MapDrawer::initGraphicsParameters()
 {
-    showCitiesNamesLevel = Util::getSetting("showCitiesNamesLevel", 0).toInt();
+    showCitiesNamesLevel = Util::getSetting("showCitiesNamesLevel", 3).toInt();
     showCountriesNames = Util::getSetting("showCountriesNames", false).toBool();
     showCountriesBorders  = Util::getSetting("showCountriesBorders", true).toBool();
     showRivers   = Util::getSetting("showRivers", false).toBool();
@@ -130,11 +131,12 @@ void MapDrawer::initGraphicsParameters()
 void MapDrawer::updateGraphicsParameters()
 {
     backgroundColor  = Util::getSetting("backgroundColor", QColor(0,0,45)).value<QColor>();
-    seaColor  = Util::getSetting("seaColor", QColor(67,193,183)).value<QColor>();
-    landColor = Util::getSetting("landColor", QColor(200,200,120)).value<QColor>();
+    seaColor  = Util::getSetting("seaColor", QColor(157,205,225)).value<QColor>();
+    landColor = Util::getSetting("landColor", QColor(239,234,213)).value<QColor>();
 
-    seaBordersPen.setColor(Util::getSetting("seaBordersLineColor", QColor(40,45,30)).value<QColor>());
-    seaBordersPen.setWidthF(Util::getSetting("seaBordersLineWidth", 1.8).toDouble());
+    seaBordersPen.setCapStyle(Qt::RoundCap);
+    seaBordersPen.setColor(Util::getSetting("seaBordersLineColor", QColor(19,49,71)).value<QColor>());
+    seaBordersPen.setWidthF(Util::getSetting("seaBordersLineWidth", 1.4).toDouble());
 
     boundariesPen.setColor(Util::getSetting("boundariesLineColor", QColor(40,40,40)).value<QColor>());
     boundariesPen.setWidthF(Util::getSetting("boundariesLineWidth", 1.4).toDouble());
@@ -231,15 +233,27 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 			gshhsReader.get()->drawBackground(pnt1, proj, seaColor, backgroundColor);
 			gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
 		}
-	}
-	pnt.drawPixmap(0,0, *imgEarth);
+        // Cache the land overlay with the projection, independently of forecast time.
+        landTint = QPixmap();
+        if (gshhsReader && landColor != seaColor) {
+            landTint = QPixmap(imgEarth->size());
+            landTint.fill(Qt::white);
+            landTint.setMask(imgEarth->createMaskFromColor(landColor, Qt::MaskOutColor));
+        }
+    }
+    pnt.drawPixmap(0,0, *imgEarth);
 }
 //----------------------------------------------------------------------
 void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj)
 {
     if (gshhsReader.get() != nullptr)
 	{
-		pnt.setPen(seaBordersPen);
+		QPen halo = seaBordersPen;
+        halo.setColor(QColor(255,255,255,115));
+        halo.setWidthF(seaBordersPen.widthF()+1.8);
+        pnt.setPen(halo);
+        gshhsReader->drawSeaBorders(pnt, proj);
+        pnt.setPen(seaBordersPen);
 		gshhsReader.get()->drawSeaBorders(pnt, proj);
 
 		if (showCountriesBorders) {
@@ -259,7 +273,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj)
 		gisReader.get()->drawCountriesNames(pnt, proj);
 	}
 	if (showCitiesNamesLevel > 0) {
-		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel);
+		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel, mapControls);
 	}
 }
 
@@ -481,7 +495,13 @@ void MapDrawer::draw_MeteoData_Gridded
 	// draw complete colored map
 	//-------------------------------------------------------
 	plotter->draw_ColoredMapPlain (colorMapData, colorMapSmooth,pnt,proj);
-	addUsedDataCenterModel (colorMapData, plotter);
+	if (!landTint.isNull() && colorMapData.dataType != GRB_TYPE_NOT_DEFINED) {
+        pnt.save();
+        pnt.setOpacity(0.14);
+        pnt.drawPixmap(0,0,landTint);
+        pnt.restore();
+    }
+    addUsedDataCenterModel (colorMapData, plotter);
 	//-------------------------------------------------------
 
 	std::vector <IsoLine *> listIsobars;
@@ -551,7 +571,10 @@ void MapDrawer::draw_MeteoData_Gridded
 	}
 	
 	if (showWindArrows && hasWindForArrows) {
-		plotter->draw_WIND_Arrows (windArrowsAltitude, showBarbules, windArrowsColor, pnt, proj);
+		if (colorMapData.dataType == GRB_PRV_WIND_XY2D || colorMapData.dataType == GRB_WIND_GUST)
+            windArrowsColor = QColor(11,38,61);
+        windArrowsColor.setAlpha(196);
+        plotter->draw_WIND_Arrows (windArrowsAltitude, showBarbules, windArrowsColor, pnt, proj);
 	}
 	if (showCurrentArrows && hasCurrentForArrows) {
 		plotter->draw_CURRENT_Arrows (currentArrowsAltitude, currentArrowsColor, pnt, proj);

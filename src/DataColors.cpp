@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <cstdlib>
 #include "DataColors.h"
+#include "WindPalette.h"
 
 //--------------------------------------------------------------------
 DataColors::DataColors ()
@@ -26,7 +27,7 @@ DataColors::DataColors ()
 	mapColorTransp = 255;
 	function_getColor = &DataColors::getWindColor;	// why not
 	
- 	colors_Wind.readFile (Util::pathColors()+"colors_wind_kts.txt", 1.852/3.6, 0);
+    colors_Wind.readFile (windPalettePath(), 1.852/3.6, 0);
  	colors_Gust.readFile (Util::pathColors()+"colors_gust_kts.txt", 1.852/3.6, 0);
 	colors_Wind_Jet.readFile (Util::pathColors()+"colors_wind_jet_kts.txt", 1.852/3.6, 0);
 	colors_Current.readFile (Util::pathColors()+"colors_current_kts.txt", 1.852/3.6, 0);

@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "GriddedPlotter.h"
+#include "WindPalette.h"
 #include "DataQString.h"
 
 /* Longueur de fleche courant */
@@ -43,8 +44,8 @@ GriddedPlotter::GriddedPlotter ()
 	fastInterpolation = true;
 	windAltitude = Altitude (LV_TYPE_NOT_DEFINED,0);
 	
-    windArrowSpace = 28;      // distance mini entre flèches
-    windBarbuleSpace = 34;    // distance mini entre flèches
+    windArrowSpace = 38;      // distance mini entre flèches
+    windBarbuleSpace = 46;    // distance mini entre flèches
     
     windArrowSpaceOnGrid = 20;      // distance mini entre flèches
     windBarbuleSpaceOnGrid = 28;    // distance mini entre flèches
@@ -71,7 +72,7 @@ void GriddedPlotter::setUseGustColorAbsolute (bool b)
 {
 	useGustColorAbsolute = b;
 	if (b)
- 	    colors_Gust.readFile (Util::pathColors()+"colors_wind_kts.txt", 1.852/3.6, 0);
+        colors_Gust.readFile (windPalettePath(), 1.852/3.6, 0);
  	else
  	    colors_Gust.readFile (Util::pathColors()+"colors_gust_kts.txt", 1.852/3.6, 0);
 }
@@ -208,11 +209,9 @@ void GriddedPlotter::drawCurrentArrow (
 void GriddedPlotter::drawWindArrow (QPainter &pnt, int i, int j, double vx, double vy)
 {
     double ang = atan2(vy, -vx);
-    QPen pen (windArrowColor);
-	if (thinWindArrows)
-		pen.setWidth (1);
-	else
-		pen.setWidth (2);
+    QPen pen(windArrowColor);
+    pen.setCapStyle(Qt::RoundCap);
+    pen.setWidthF(thinWindArrows ? 1.0 : 1.5);
     pnt.setPen (pen);
     // Flèche centrée sur l'origine
     drawTransformedLine(pnt, ang, i, j, windArrowSize, 5, 2);
@@ -249,16 +248,9 @@ void GriddedPlotter::drawWindArrowWithBarbs_static (
     double ang = atan2(vy, -vx);
     double si=sin(ang),  co=cos(ang);
     
-    QPen pen (arrowColor);
-	if (thinWindArrows) {
-		pen.setColor (QColor(40,40,40)); // color dark jungle green
-		//pen.setColor (QColor(255,255,255));
-		pen.setWidth (1);
-	}
-	else {
-		//pen.setColor (QColor(0,0,0));
-		pen.setWidth (2);
-	}
+    QPen pen(arrowColor);
+    pen.setCapStyle(Qt::RoundCap);
+    pen.setWidthF(thinWindArrows ? 1.0 : 1.5);
     pnt.setPen(pen);
     pnt.setBrush(Qt::NoBrush);
     

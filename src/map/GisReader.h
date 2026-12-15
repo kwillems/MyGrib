@@ -93,7 +93,7 @@ class GisReader
         ~GisReader();
         
         void drawCountriesNames (QPainter &pnt, Projection *proj);
-        void drawCitiesNames (QPainter &pnt, Projection *proj, int level);
+        void drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRegion occupied);
     
     private:
         std::vector <GisPoint*> lsCountries;

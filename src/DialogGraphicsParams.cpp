@@ -190,16 +190,16 @@ void DialogGraphicsParams::initInterface()
 	inputBgColor->setColor(Util::getSetting("backgroundColor", QColor(0,0,45)).value<QColor>());
 	inputBgColor->setDefaultColor(QColor(0,0,45));
 
-    inputSeaColor->setColor(Util::getSetting("seaColor", QColor(67,193,183)).value<QColor>());
-    inputSeaColor->setDefaultColor(QColor(67,193,183));
+    inputSeaColor->setColor(Util::getSetting("seaColor", QColor(157,205,225)).value<QColor>());
+    inputSeaColor->setDefaultColor(QColor(157,205,225));
 	
-	inputLandColor->setColor(Util::getSetting("landColor", QColor(200,200,120)).value<QColor>());
-	inputLandColor->setDefaultColor(QColor(200,200,120));
+	inputLandColor->setColor(Util::getSetting("landColor", QColor(239,234,213)).value<QColor>());
+	inputLandColor->setDefaultColor(QColor(239,234,213));
 	
 	inputSeaBordersLine->setValues (
-				Util::getSetting("seaBordersLineWidth", 1.8).toDouble(),
-				Util::getSetting("seaBordersLineColor", QColor(40,45,30)).value<QColor>(),
-				1.6,  QColor(40,45,30) );
+				Util::getSetting("seaBordersLineWidth", 1.4).toDouble(),
+				Util::getSetting("seaBordersLineColor", QColor(19,49,71)).value<QColor>(),
+				1.4,  QColor(19,49,71) );
 	inputBoundariesLine->setValues (
 				Util::getSetting("boundariesLineWidth", 1.4).toDouble(),
 				Util::getSetting("boundariesLineColor", QColor(40,40,40)).value<QColor>(),

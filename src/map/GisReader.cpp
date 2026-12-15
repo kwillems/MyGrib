@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <algorithm>
+#include <QRegion>
 
 #include "GisReader.h"
 
@@ -202,22 +203,29 @@ void GisCity::draw(QPainter *pnt, Projection *proj, int popmin)
 void GisCity::drawCityName (QPainter *pnt, QRect *rectName)
 {
 	// Warning: getRectName must be called first !!!
-	pnt->drawEllipse(x0-2,y0-2, 5,5);
-	pnt->drawText(*rectName, Qt::AlignCenter, name);
+    const QColor ink(16,43,65);
+    pnt->save();
+    pnt->setPen(Qt::NoPen);
+    pnt->setBrush(QColor(250,253,255,216));
+    pnt->drawRoundedRect(*rectName, 4, 4);
+    pnt->setPen(ink);
+    pnt->drawText(*rectName, Qt::AlignCenter, name);
+    pnt->setPen(QPen(Qt::white,1.2));
+    pnt->setBrush(ink);
+    pnt->drawEllipse(QPoint(x0,y0),3,3);
+    pnt->restore();
 }
 //-----------------------------------------------------------------------
 void GisCity::getRectName (QPainter *pnt, Projection *proj, QRect *rectName)
 {
 	proj->map2screen(x, y, &x0, &y0);
 	QFont font = Font::getFont(fontCode);
-	pnt->setFont(font);
-	QRect prect = QFontMetrics(font).boundingRect(name);
-	int x1 = x0-prect.width()/2;
-	int y1 = y0-prect.height();
-	rectName->setX (x1);
-	rectName->setY (y1);
-	rectName->setWidth  (prect.width());
-	rectName->setHeight (prect.height());
+    font.setWeight(QFont::DemiBold);
+    pnt->setFont(font);
+    const QFontMetrics metrics(font);
+    const int w = metrics.horizontalAdvance(name)+10;
+    const int h = metrics.height()+4;
+    *rectName = QRect(x0-w/2, y0-h-5, w, h);
 }
 //-----------------------------------------------------------------------
 bool compareCities_sup(GisCity *a, GisCity *b)
@@ -225,50 +233,23 @@ bool compareCities_sup(GisCity *a, GisCity *b)
 	return a->population > b->population;
 }
 //-----------------------------------------------------------------------
-void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level)
+void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRegion occupied)
 {
-    pnt.setPen(QColor(40,40,40));
-    pnt.setBrush(QColor(0,0,0));
-	
-    std::vector <GisCity*> lsVisibleCities;
-
-	std::vector <QRect*> lsZonesOccupees;
-	std::vector <QRect*>::iterator itz;
-
-	for (auto p : lsCities) {
-        if (  (p->level <= level)
-			&&  proj->isPointVisible(p->x, p->y) ) 
-		{
-			lsVisibleCities.push_back(p);
-		}
+    pnt.save();
+    std::vector<GisCity*> visible;
+    for (auto *city : lsCities) {
+        if (city->level <= level && proj->isPointVisible(city->x,city->y))
+            visible.push_back(city);
     }
-
-	// sort by population
-	//lsVisibleCities.sort (compareCities_sup);
-	std::sort (lsVisibleCities.begin(), lsVisibleCities.end(), compareCities_sup);
-
-	// draw if place is free
-	bool freePlace;
-    for (auto city : lsVisibleCities) {
-			QRect *rect = new QRect();
-		city->getRectName  (&pnt, proj, rect);
-		freePlace = true;
-		for (itz = lsZonesOccupees.begin(); 
-					freePlace && itz != lsZonesOccupees.end(); ++itz) {
-			QRect *pr = *itz;
-			if (rect->intersects(*pr))
-				freePlace = false;
-		}
-		if (freePlace) {
-			city->drawCityName (&pnt, rect);
-			lsZonesOccupees.push_back(rect);
-		}
-		else {
-			delete rect;
-		}
-    }	
-	
-	Util::cleanVectorPointers(lsZonesOccupees);
-	lsVisibleCities.clear();
+    std::sort(visible.begin(),visible.end(),compareCities_sup);
+    for (auto *city : visible) {
+        QRect label;
+        city->getRectName(&pnt,proj,&label);
+        const QRect bounds = label.adjusted(-3,-2,3,10);
+        if (!pnt.viewport().contains(bounds) || occupied.intersects(bounds)) continue;
+        city->drawCityName(&pnt,&label);
+        occupied += bounds;
+    }
+    pnt.restore();
 }
 

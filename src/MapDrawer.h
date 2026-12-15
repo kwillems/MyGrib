@@ -83,12 +83,14 @@ friend class Terrain;	// TODO (or not) getters setters
 	private:
 		QPixmap     *imgEarth;   // images précalculées pour accélérer l'affichage
 		QPixmap     *imgAll;
+        QPixmap landTint;
 		
 		std::shared_ptr<GshhsReader> gshhsReader;
 		
 		std::shared_ptr<GisReader> gisReader;
 		
 		int   showCitiesNamesLevel;
+        QRegion mapControls;
 		bool  showCountriesNames;
 		bool  showCountriesBorders;
 		bool  showRivers;

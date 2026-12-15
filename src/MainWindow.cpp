@@ -166,8 +166,8 @@ void MainWindow::InitActionsStatus ()
     menuBar->acView_TemperatureLabels->setChecked(Util::getSetting("showTemperatureLabels", false).toBool());
 
     menuBar->acMap_CountriesNames->setChecked(Util::getSetting("showCountriesNames", false).toBool());
-    menuBar->setCitiesNamesLevel(Util::getSetting("showCitiesNamesLevel", 0).toInt());
-    terre->setCitiesNamesLevel(Util::getSetting("showCitiesNamesLevel", 0).toInt());
+    menuBar->setCitiesNamesLevel(Util::getSetting("showCitiesNamesLevel", 3).toInt());
+    terre->setCitiesNamesLevel(Util::getSetting("showCitiesNamesLevel", 3).toInt());
 
     menuBar->acMap_ShowPOIs->setChecked(Util::getSetting("showPOIs", true).toBool());
     terre->setShowPOIs(Util::getSetting("showPOIs", true).toBool());

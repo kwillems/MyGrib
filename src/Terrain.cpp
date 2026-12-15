@@ -1098,6 +1098,12 @@ void Terrain::slotTimerResize () {
 //---------------------------------------------------------
 void Terrain::paintEvent(QPaintEvent *)
 {
+    // Exclude the floating panels from label placement on the interactive map.
+    const QRegion controls = childrenRegion();
+    if (drawer->mapControls != controls) {
+        drawer->mapControls = controls;
+        if (drawer->showCitiesNamesLevel > 0) mustRedraw = true;
+    }
     QPainter pnt (this);
     QColor transp;
     int r = 100;
