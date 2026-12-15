@@ -17,6 +17,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QDebug>
 #include <QTextCodec>
 #include <QTranslator>
 #include <QTime>
@@ -43,6 +46,27 @@ int main (int argc, char *argv[])
     QCoreApplication::setOrganizationName("openGribs");
     QCoreApplication::setOrganizationDomain("opengribs.org");
     QCoreApplication::setApplicationName("XyGrib");
+
+#ifdef Q_OS_MACOS
+    // Run before settings initialization so user data cannot mask missing files.
+    if (app.arguments().contains("--check-bundle")) {
+        QDir resources(QCoreApplication::applicationDirPath() + "/../Resources");
+        for (const QString &file : QStringList{"data/maps/gshhs/gshhs_2.rim",
+                                                "data/gis/countries_en.txt.gz"}) {
+            QFile input(resources.filePath(file));
+            if (!input.open(QIODevice::ReadOnly) || input.read(1).isEmpty()) {
+                qCritical() << "Cannot read" << input.fileName();
+                return 1;
+            }
+        }
+        QTranslator translation;
+        if (!translation.load(resources.filePath("data/tr/xyGrib_nl.qm"))) {
+            qCritical() << "Cannot load Dutch translation";
+            return 1;
+        }
+        return 0;
+    }
+#endif
 
     Util::setSetting("AppVersion", Version::getCompleteName());
 

@@ -1,5 +1,7 @@
 name: Apple Silicon
 on:
+  push:
+    branches: [modernize/macos]
   workflow_dispatch:
   pull_request:
 permissions:
@@ -11,3 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install cmake pkgconf libnova openjpeg libpng qt@5 proj
       - run: ./mac-arm64.sh
+      - name: Check packaged resources outside the checkout
+        timeout-minutes: 2
+        run: |
+          app="$PWD/build-arm64/src/XyGrib.app"
+          cd "$RUNNER_TEMP"
+          "$app/Contents/MacOS/XyGrib" --check-bundle
