@@ -32,7 +32,7 @@ test -s "$resources/qt.conf"
 find "$app/Contents" -type f -print0 > "$stage/files"
 while IFS= read -r -d '' binary; do
     case "$(file -b "$binary")" in *Mach-O*) ;; *) continue ;; esac
-    lipo -verify_arch arm64 "$binary"
+    lipo "$binary" -verify_arch arm64
     # otool -L also lists LC_ID_DYLIB, the library's own install name.
     # Inspect load commands instead, including weak and re-exported links.
     otool -arch arm64 -l "$binary" > "$stage/links"

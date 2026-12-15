@@ -15,7 +15,7 @@ cmake --build build-arm64 --parallel 4
 
 app=build-arm64/src/XyGrib.app
 resources="$app/Contents/Resources"
-lipo -verify_arch arm64 "$app/Contents/MacOS/XyGrib"
+lipo "$app/Contents/MacOS/XyGrib" -verify_arch arm64
 mkdir -p "$resources/data"
 for folder in colors fonts gis img maps tr; do
     ditto "data/$folder" "$resources/data/$folder"
