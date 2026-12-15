@@ -2,6 +2,8 @@
 #include <QWidget>
 #include <QDateTime>
 #include <vector>
+#include <QTimeZone>
+#include <QMap>
 
 class DataPointInfo;
 class QTableWidget;
@@ -22,13 +24,33 @@ signals:
     void dateRequested(time_t date);
 
 private:
-    enum Metric { Wind, Direction, Gust, Beaufort, Height, Period, Pressure, Temperature, Rain, Count };
+    enum Metric { Wind, Direction, Gust, Beaufort, Height, Period, Pressure, Temperature, Rain,
+        Current, CurrentDir, Water, WaveDir, MaxHeight, MaxPeriod, MaxDir,
+        SeaHeight, SeaPeriod, SeaDir, SwellHeight, SwellPeriod, SwellDir,
+        PrimaryPeriod, PrimaryDir, SecondaryPeriod, SecondaryDir, Whitecaps,
+        Clouds, Humidity, Dew, Spread, Minimum, Maximum, Freezing, Snow, SnowRisk, IceRisk, Count };
     struct Sample {
         QDateTime utc;
+        double raw[Count];
         double values[Count];
+        QDateTime shown;
     };
     QVector<Sample> samples;
-    QStringList labels;
+    QStringList labels, baseLabels;
+    QList<QAction *> rowActions;
+    double latitude = 0, longitude = 0;
+    double windFactor = 1, waveFactor = 1;
+    QString zoneName;
+    QTimeZone zone;
+    QMap<QDate,QString> dayInfo;
+    QLabel *almanac;
+    class QPushButton *preferences;
+    void editPreferences();
+    void applyPreferences();
+    void updateTime(int column);
+    QString astronomy(QDate date);
+    static bool bearing(int row);
+    static bool temperature(int row);
     QString location;
     QTableWidget *grid;
     QWidget *chart;

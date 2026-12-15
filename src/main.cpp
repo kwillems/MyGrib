@@ -276,6 +276,22 @@ int main (int argc, char *argv[])
                     && tmp.isValid() && view->writeFile(csv,false) && view->writeFile(pdf,true)
                     && QFileInfo(pdf).size()>100 && QFileInfo(csv).size()>30;
                 if (ok) {
+                    if (QCoreApplication::arguments().contains("--check-forecast-units")) {
+                        QFile exported(csv);
+                        ok = exported.open(QIODevice::ReadOnly);
+                        const auto columns = exported.readLine().trimmed().split(';');
+                        const auto data = exported.readLine().trimmed().split(';');
+                        ok = ok && columns.size() == 38 && data.size() == columns.size()
+                            && columns.at(34).endsWith(" m")
+                            && data.at(0) == "2007-03-23T15:00:00+03:00"
+                            && data.at(1) == "18.0" && data.at(5) == "6.6"
+                            && data.at(10) == "1.0" && data.at(11) == "90"
+                            && data.at(12) == "55.4" && data.at(13) == "180"
+                            && data.at(14).isEmpty() && data.at(17) == "3.3"
+                            && data.at(20) == "4.9" && data.at(28) == "80.0"
+                            && data.at(29) == "70.0" && data.at(30) == "41.0"
+                            && data.at(31) == "9.0" && data.at(35) == "15.0";
+                    }
                     grid->selectColumn(grid->columnCount()-1);
                     auto *appearance = dialog->findChild<QComboBox *>("forecastAppearance");
                     if (appearance) {

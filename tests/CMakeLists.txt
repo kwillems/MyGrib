@@ -21,3 +21,21 @@ set_tests_properties(version_info PROPERTIES
 add_executable(version_test version.cpp)
 target_link_libraries(version_test PRIVATE Qt6::Core)
 add_test(NAME version_order COMMAND version_test)
+
+# Synthetic ecCodes GRIB2 with two forecast times. Wind 5 m/s, eastward
+# current 1 m/s, waves 2 m, water 13 C, cloud 80%, dew point 5 C, snow 15 cm.
+set(home "${CMAKE_CURRENT_BINARY_DIR}/forecast_units")
+file(MAKE_DIRECTORY "${home}")
+set(rows)
+foreach(row RANGE 0 36)
+    list(APPEND rows "-Ini:forecast/row${row}=true")
+endforeach()
+add_test(NAME forecast_units COMMAND XyGrib --check-startup --check-meteotable
+    --check-forecast-units -Ini:appLanguage=nl -Ini:forecast/timeZone=UTC+3
+    -Ini:forecast/unitsTemp=°F -Ini:forecast/unitsWindSpeed=km/h
+    -Ini:forecast/waveHeightUnit=ft -Ini:forecast/unitsCurrentSpeed=m/s
+    -Ini:forecast/almanac=true ${rows} "${CMAKE_CURRENT_SOURCE_DIR}/marine.grib2")
+set_tests_properties(forecast_units PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "HOME=${home};XDG_CONFIG_HOME=${home}/config;XDG_DATA_HOME=${home}/data;QT_QPA_PLATFORM=offscreen"
+    TIMEOUT 30)

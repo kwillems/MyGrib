@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "Astro.h"
+#include <QTimeZone>
 
 
 //----------------------------------------------------------------
@@ -31,10 +32,10 @@ Almanac Astro::getSunMoonAlmanac (time_t t, double lat, double lon)
 	alm.lon = lon;
 	observer.lat = lat; 
 	observer.lng = lon;  
-	t = Util::timestampSetHour (t, 0,0,0);		// the day begins at midnight
+	t = QDateTime::fromSecsSinceEpoch(t, QTimeZone::utc()).date().startOfDay(QTimeZone::utc()).toSecsSinceEpoch();
 	JD = ln_get_julian_from_timet (&t);  
 	//----------------------------------------
-	if (ln_get_solar_rst (JD, &observer, &rst) == 1)  {
+	if (ln_get_solar_rst (JD, &observer, &rst) != 0)  {
 			alm.sunRise = alm.sunTransit = alm.sunSet = 0;  // Sun is circumpolar 
 	}
 	else {
@@ -43,7 +44,7 @@ Almanac Astro::getSunMoonAlmanac (time_t t, double lat, double lon)
 			ln_get_timet_from_julian (rst.set,     &alm.sunSet);
 	}
 	//----------------------------------------
-	if (ln_get_lunar_rst (JD, &observer, &rst) == 1)  {
+	if (ln_get_lunar_rst (JD, &observer, &rst) != 0)  {
 			alm.moonRise = alm.moonTransit = alm.moonSet = 0;  // Sun is circumpolar 
 	}
 	else {

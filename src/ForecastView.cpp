@@ -1,4 +1,5 @@
 #include "ForecastView.h"
+#include "Astro.h"
 #include "MeteoTableWidget.h"
 #include "Util.h"
 #include <QCheckBox>
@@ -98,23 +99,78 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
               "Beaufort · Bft", local("Wave height · m","Golfhoogte · m"), local("Wave period · s","Golfperiode · s"),
               local("Pressure · hPa","Luchtdruk · hPa"), local("Temperature · °C","Temperatuur · °C"),
               local("Rain · mm/h","Neerslag · mm/h")};
+    labels << local("Current","Stroming") << local("Current to · °","Stroom naar · °")
+           << local("Water temperature","Watertemperatuur") << local("Wave direction · °","Golfrichting · °")
+           << local("Maximum wave","Max. golfhoogte") << local("Max. wave period · s","Max. golfperiode · s")
+           << local("Max. wave direction · °","Max. golfrichting · °")
+           << local("Wind sea height","Windzee hoogte") << local("Wind sea period · s","Windzee periode · s")
+           << local("Wind sea direction · °","Windzee richting · °")
+           << local("Swell height","Deining hoogte") << local("Swell period · s","Deining periode · s")
+           << local("Swell direction · °","Deining richting · °")
+           << local("Primary period · s","Primair periode · s") << local("Primary direction · °","Primair richting · °")
+           << local("Secondary period · s","Secundair periode · s") << local("Secondary direction · °","Secundair richting · °")
+           << local("Whitecap probability · %","Kans op schuimkoppen · %")
+           << local("Cloud cover · %","Bewolking · %") << local("Humidity · %","Luchtvochtigheid · %")
+           << local("Dew point","Dauwpunt") << local("Dew point spread","Verschil T − dauwpunt")
+           << local("Min. temperature","Min. temperatuur") << local("Max. temperature","Max. temperatuur")
+           << local("Freezing level","Vorstgrens") << local("Snow depth","Sneeuwdek")
+           << local("Snow possible","Sneeuw mogelijk") << local("Freezing rain possible","IJzel mogelijk");
+    Q_ASSERT(labels.size() == Count);
+    baseLabels = labels;
+    if (!points.empty()) {
+        latitude = points.front()->y;
+        longitude = std::remainder(points.front()->x,360.);
+    }
     for (auto *point : points) {
         Sample s;
-        s.utc = QDateTime::fromSecsSinceEpoch(point->date, Qt::UTC);
-        std::fill_n(s.values, Count, NAN);
+        s.utc = QDateTime::fromSecsSinceEpoch(point->date,QTimeZone::utc());
+        std::fill_n(s.raw, Count, NAN);
         float speed, direction;
         constexpr double knots = 3600. / 1852.;
         if (point->getWindValues(Altitude(LV_ABOV_GND,10), &speed, &direction) && GribDataIsDef(speed)) {
-            s.values[Wind] = speed * knots;
-            s.values[Beaufort] = Util::msToBeaufort(speed);
-            if (speed > 0 && GribDataIsDef(direction)) s.values[Direction] = direction;
+            s.raw[Wind] = speed * knots;
+            s.raw[Beaufort] = Util::msToBeaufort(speed);
+            if (speed > 0 && GribDataIsDef(direction)) s.raw[Direction] = direction;
         }
-        if (point->hasGUSTsfc()) s.values[Gust] = point->GUSTsfc * knots;
-        if (GribDataIsDef(point->wave_sig_ht)) s.values[Height] = point->wave_sig_ht;
-        if (GribDataIsDef(point->wave_per)) s.values[Period] = point->wave_per;
-        if (point->hasPressureMSL()) s.values[Pressure] = point->pressureMSL / 100.;
-        if (point->hasTemp()) s.values[Temperature] = point->temp - 273.15;
-        if (point->hasRain()) s.values[Rain] = point->rain;
+        if (point->hasGUSTsfc()) s.raw[Gust] = point->GUSTsfc * knots;
+        if (GribDataIsDef(point->wave_sig_ht)) s.raw[Height] = point->wave_sig_ht;
+        if (GribDataIsDef(point->wave_per)) s.raw[Period] = point->wave_per;
+        if (point->hasPressureMSL()) s.raw[Pressure] = point->pressureMSL / 100.;
+        if (point->hasTemp()) s.raw[Temperature] = point->temp - 273.15;
+        if (point->hasRain()) s.raw[Rain] = point->rain;
+        auto put = [&](Metric row,float v,double factor=1.,double offset=0.){
+            if (GribDataIsDef(v) && std::isfinite(v)) s.raw[row] = v*factor + offset;
+        };
+        put(Current,point->currentSpeed,knots);
+        if (s.raw[Current] > 0) put(CurrentDir,point->currentDir);
+        put(Water,point->waterTemp,1,-273.15);
+        put(WaveDir,point->wave_dir);
+        put(MaxHeight,point->wave_max_ht);
+        put(MaxPeriod,point->wave_max_per);
+        put(MaxDir,point->wave_max_dir);
+        put(SeaHeight,point->wave_wnd_ht);
+        put(SeaPeriod,point->wave_wnd_per);
+        put(SeaDir,point->wave_wnd_dir);
+        put(SwellHeight,point->wave_swl_ht);
+        put(SwellPeriod,point->wave_swl_per);
+        put(SwellDir,point->wave_swl_dir);
+        put(PrimaryPeriod,point->wave_pr_per);
+        put(PrimaryDir,point->wave_pr_dir);
+        put(SecondaryPeriod,point->wave_scdy_per);
+        put(SecondaryDir,point->wave_scdy_dir);
+        put(Whitecaps,point->wave_wcap_prbl);
+        put(Clouds,point->cloudTotal);
+        put(Humidity,point->humidRel);
+        put(Dew,point->dewPoint,1,-273.15);
+        if (point->tempAltitude == Altitude(LV_ABOV_GND,2))
+            s.raw[Spread] = s.raw[Temperature]-s.raw[Dew];
+        put(Minimum,point->tempMin,1,-273.15);
+        put(Maximum,point->tempMax,1,-273.15);
+        put(Freezing,point->isotherm0HGT);
+        if (point->snowDepth >= 0) put(Snow,point->snowDepth);
+        if (GribDataIsDef(point->snowCateg)) s.raw[SnowRisk] = point->snowCateg >= .5;
+        if (GribDataIsDef(point->frzRainCateg)) s.raw[IceRisk] = point->frzRainCateg >= .5;
+        std::copy_n(s.raw,Count,s.values);
         samples.append(s);
     }
     setObjectName("forecast");
@@ -122,12 +178,18 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     auto *layout = new QVBoxLayout(this);
     auto *bar = new QHBoxLayout;
     layout->addLayout(bar);
-    bar->addWidget(new QLabel("UTC"));
+    preferences = new QPushButton;
+    bar->addWidget(preferences);
+    connect(preferences,&QPushButton::clicked,this,&ForecastView::editPreferences);
+    almanac = new QLabel;
+    almanac->setAlignment(Qt::AlignCenter);
+    layout->addWidget(almanac);
     follow = new QCheckBox(local("Follow timeline","Volg tijdlijn"));
     follow->setChecked(true);
     bar->addWidget(follow);
     bar->addStretch();
     series = new QComboBox;
+    series->setMaxVisibleItems(12);
     auto *caption = new QLabel(local("Chart","Grafiek"));
     caption->setBuddy(series);
     bar->addWidget(caption);
@@ -196,10 +258,14 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     connect(grid->horizontalHeader(),&QHeaderView::geometriesChanged,this,fitRows);
     connect(grid->verticalHeader(),&QHeaderView::sectionResized,this,fitRows);
     for (int r = 0; r < Count; ++r) {
+        if (r == Current) menu = rows->menu()->addMenu(local("Marine","Zee en stroming"));
+        if (r == SeaHeight) menu = rows->menu()->addMenu(local("Wave systems","Golfsystemen"));
+        if (r == Clouds) menu = rows->menu()->addMenu(local("Weather","Weer"));
         auto *action = menu->addAction(labels[r]);
+        rowActions.append(action);
         action->setCheckable(true);
         const auto key = QString("forecast/row%1").arg(r);
-        action->setChecked(Util::getSetting(key,true).toBool());
+        action->setChecked(Util::getSetting(key,r < Current).toBool());
         grid->setRowHidden(r,!action->isChecked());
         connect(action,&QAction::toggled,this,[this,r,key,action](bool on){
             if (!on && grid->verticalHeader()->hiddenSectionCount() == Count-1) {
@@ -210,13 +276,11 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
             Util::setSetting(key,on);
             chart->update();
         });
-        if (r != Direction && r != Gust)
+        if (!bearing(r) && r != Gust && r < SnowRisk)
             series->addItem(r == Wind ? "Wind + " + labels[Gust] : labels[r],r);
     }
     for (int c = 0; c < samples.size(); ++c) {
-        const auto date = samples[c].utc;
-        const QLocale locale;
-        grid->setHorizontalHeaderItem(c,new QTableWidgetItem(locale.toString(date,"ddd d MMM\nHH:mm")));
+        grid->setHorizontalHeaderItem(c,new QTableWidgetItem);
         for (int r = 0; r < Count; ++r) {
             auto *item = new QTableWidgetItem;
             item->setTextAlignment(Qt::AlignCenter);
@@ -242,12 +306,13 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     connect(grid->horizontalHeader(),&QHeaderView::sectionResized,chart,qOverload<>(&QWidget::update));
     connect(series,&QComboBox::currentIndexChanged,chart,qOverload<>(&QWidget::update));
     connect(grid->verticalHeader(),&QHeaderView::sectionClicked,this,[this](int r){
-        series->setCurrentIndex(qMax(0,series->findData(r)));
+        const int index = series->findData(r == Gust || r == Direction ? Wind : r);
+        if (index >= 0) series->setCurrentIndex(index);
     });
     connect(grid,&QTableWidget::currentCellChanged,this,[this](int,int c){
         if (c < 0) return;
         const auto dt = samples[c].utc;
-        timestamp->setText(QLocale().toString(dt,"dd MMM yyyy   HH:mm 'UTC'"));
+        updateTime(c);
         chart->update();
         if (follow->isChecked() && !syncing) emit dateRequested(dt.toSecsSinceEpoch());
     });
@@ -260,6 +325,7 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     window()->installEventFilter(this);
     for (auto *widget : findChildren<QWidget *>())
         if (widget->window() == window()) widget->installEventFilter(this);
+    applyPreferences();
     if (!samples.empty()) grid->selectColumn(0);
 }
 
@@ -309,25 +375,27 @@ void ForecastView::followDate(time_t date)
 QString ForecastView::value(int r, int c) const
 {
     double v = samples[c].values[r];
-    return std::isfinite(v) ? QString::number(v,'f',r == Rain ? 2 : (r == Direction || r == Beaufort ? 0 : 1)) : QString();
+    return std::isfinite(v) ? QString::number(v,'f',r == Rain ? 2 : (bearing(r) || r == Beaufort || r >= SnowRisk ? 0 : 1)) : QString();
 }
 
 void ForecastView::refresh()
 {
-    limits->setText(QString("▲ %1 ≥ %2 kn     ▲ %3 ≥ %4 m").arg(labels[Gust].section(" ·",0,0))
-        .arg(gustLimit).arg(labels[Height].section(" ·",0,0)).arg(waveLimit));
+    limits->setText(QString("▲ %1 ≥ %2 %3     ▲ %4 ≥ %5 %6")
+        .arg(labels[Gust].section(" ·",0,0),QLocale().toString(gustLimit*windFactor,'f',1),labels[Gust].section(" ·",1),
+             labels[Height].section(" ·",0,0),QLocale().toString(waveLimit*waveFactor,'f',1),labels[Height].section(" ·",1)));
     for (int c=0; c<samples.size(); ++c) {
         for (int r=0; r<Count; ++r) {
             auto *item = grid->item(r,c);
-            const auto v = samples[c].values[r];
+            const auto v = samples[c].raw[r];
             QString text = value(r,c);
             QColor color = light ? QColor(255,255,255,r%2 ? 125 : 70) : QColor(12,23,36,r%2 ? 35 : 12);
             if (text.isEmpty()) text = "–";
-            else if (r == Direction) {
+            else if (r >= SnowRisk) text = v ? local("Yes","Ja") : local("No","Nee");
+            else if (bearing(r)) {
                 const QString arrows = "↓↙←↖↑↗→↘";
-                text = arrows.mid((qRound(v/45)+8)%8,1) + "  " + text + "°";
-            } else if (r == Wind || r == Gust || r == Height) {
-                color = forecastColor(v,r == Height);
+                text = arrows.mid((qRound(v/45)+(r == CurrentDir ? 12 : 8))%8,1) + "  " + text + "°";
+            } else if (r == Wind || r == Gust || r == Height || r == SeaHeight || r == SwellHeight || r == MaxHeight) {
+                color = forecastColor(v,r != Wind && r != Gust);
                 if (light) {
                     // Preserve the weather scale while lifting dark colours behind navy text.
                     color = QColor::fromHslF(color.hslHueF(),color.hslSaturationF()*.90,
@@ -349,11 +417,13 @@ void ForecastView::editLimits()
     QFormLayout form(&dialog);
     QDoubleSpinBox gust, wave;
     for (auto *spin : {&gust,&wave}) {
-        spin->setRange(.1,250.);
-        spin->setDecimals(1);
+        spin->setRange(.01,10000.);
+        spin->setDecimals(2);
     }
-    gust.setValue(gustLimit);
-    wave.setValue(waveLimit);
+    gust.setValue(gustLimit*windFactor);
+    const double initialGust = gust.value();
+    wave.setValue(waveLimit*waveFactor);
+    const double initialWave = wave.value();
     wave.setSingleStep(.1);
     form.addRow(labels[Gust],&gust);
     form.addRow(labels[Height],&wave);
@@ -362,8 +432,8 @@ void ForecastView::editLimits()
     connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     if (dialog.exec() == QDialog::Accepted) {
-        Util::setSetting("forecast/gustKn",gustLimit = gust.value());
-        Util::setSetting("forecast/waveM",waveLimit = wave.value());
+        if (gust.value() != initialGust) Util::setSetting("forecast/gustKn",gustLimit = gust.value()/windFactor);
+        if (wave.value() != initialWave) Util::setSetting("forecast/waveM",waveLimit = wave.value()/waveFactor);
         refresh();
     }
 }
@@ -400,7 +470,7 @@ bool ForecastView::eventFilter(QObject *obj, QEvent *event)
             QToolTip::hideText();
             return true;
         }
-        QStringList lines{QLocale().toString(samples[c].utc,"ddd d MMM HH:mm 'UTC'")};
+        QStringList lines{QLocale().toString(samples[c].shown,"ddd d MMM HH:mm t")};
         const int metric = series->currentData().toInt();
         auto add = [&](int row){
             auto v = value(row,c);
@@ -462,10 +532,10 @@ void ForecastView::drawChart(QPainter &p)
         p.drawText(chart->rect(),Qt::AlignCenter,local("No data","Geen gegevens"));
         return;
     }
-    if (metric != Temperature && metric != Pressure) low = std::min(low,0.);
+    if (!temperature(metric) && metric != Pressure) low = std::min(low,0.);
     if (high == low) {
         high += 1;
-        if (metric == Temperature || metric == Pressure) low -= 1;
+        if (temperature(metric) || metric == Pressure) low -= 1;
     }
     const int target = qBound(3,h/17,10);
     const double raw = (high-low)/target;
@@ -504,7 +574,7 @@ void ForecastView::drawChart(QPainter &p)
         p.setPen(ink);
         p.drawLine(pos,bottom,pos,bottom+4);
         if (pos-left >= 20 && right-pos >= 20)
-            p.drawText(pos-22,bottom+5,44,19,Qt::AlignCenter,samples[c].utc.toString("HH:mm"));
+            p.drawText(pos-22,bottom+5,44,19,Qt::AlignCenter,samples[c].shown.toString("HH:mm"));
     }
     p.restore();
     for (int r : rows) {
@@ -572,12 +642,12 @@ bool ForecastView::writeFile(const QString &path, bool pdf) const
     if (!file.open(QIODevice::WriteOnly)) return false;
     if (!pdf) {
         QTextStream out(&file);
-        out << "UTC";
+        out << zoneName;
         for (int r=0; r<Count; ++r)
             if (!grid->isRowHidden(r)) out << ";" << labels[r];
         out << "\n";
         for (int c=0; c<samples.size(); ++c) {
-            out << samples[c].utc.toString(Qt::ISODate);
+            out << samples[c].shown.toOffsetFromUtc(samples[c].shown.offsetFromUtc()).toString(Qt::ISODate);
             for (int r=0; r<Count; ++r)
                 if (!grid->isRowHidden(r)) out << ";" << value(r,c);
             out << "\n";
@@ -592,26 +662,188 @@ bool ForecastView::writeFile(const QString &path, bool pdf) const
         QPainter p(&writer);
         if (!p.isActive()) return false;
         constexpr int perPage = 8;
-        int colWidth = (writer.width()-210)/perPage;
+        const int colWidth = (writer.width()-240)/perPage;
+        QList<int> visible;
+        for (int r=0; r<Count; ++r)
+            if (!grid->isRowHidden(r)) visible.append(r);
+        const int pageRows = qMax(1,(writer.height()-110)/46-1);
         for (int start=0; start<samples.size(); start+=perPage) {
-            if (start && !writer.newPage()) return false;
+          for (int first=0; first<visible.size(); first+=pageRows) {
+            if ((start || first) && !writer.newPage()) return false;
             p.setFont(QFont("Helvetica",14,QFont::Bold));
-            p.drawText(10,38,"XyGrib   ·   "+location+"   ·   UTC");
+            p.drawText(10,38,"XyGrib   ·   "+location+"   ·   "+zoneName);
             p.setFont(QFont("Helvetica",10));
             int y = 64;
-            for (int r=-1; r<Count; ++r) {
-                if (r>=0 && grid->isRowHidden(r)) continue;
+            for (int i=-1; i<pageRows && first+i<visible.size(); ++i) {
+                int r = i<0 ? -1 : visible[first+i];
                 p.fillRect(0,y,writer.width(),46,QColor(r%2 ? "#e6eef7" : "#f6f9fc"));
                 if (r>=0) p.drawText(10,y+28,labels[r]);
                 for (int c=start; c<samples.size() && c<start+perPage; ++c) {
-                    const QString text = r<0 ? samples[c].utc.toString("dd-MM-yyyy\nHH:mm") : grid->item(r,c)->text();
-                    p.drawText(210+(c-start)*colWidth,y,colWidth,46,Qt::AlignCenter,text);
+                    const QString text = r<0 ? samples[c].shown.toString("dd-MM-yyyy\nHH:mm") : grid->item(r,c)->text();
+                    p.drawText(240+(c-start)*colWidth,y,colWidth,46,Qt::AlignCenter,text);
                 }
                 y += 46;
             }
             p.drawText(10,y+32,limits->text());
+          }
         }
         if (!p.end()) return false;
     }
     return file.commit();
+}
+
+bool ForecastView::bearing(int r)
+{
+    return r == Direction || r == CurrentDir || r == WaveDir || r == MaxDir ||
+           r == SeaDir || r == SwellDir || r == PrimaryDir || r == SecondaryDir;
+}
+
+bool ForecastView::temperature(int r)
+{
+    return r == Temperature || r == Water || r == Dew || r == Minimum || r == Maximum;
+}
+
+namespace {
+QString preference(const QString &key, const QString &fallback)
+{
+    const QString selected = Util::getSetting("forecast/"+key,Util::getSetting(key,fallback)).toString();
+    return selected.isEmpty() ? fallback : selected;
+}
+
+QString speedUnit(const QString &key)
+{
+    const auto unit = preference(key,"kn");
+    return (unit == "m/s" || unit == "km/h" || unit == "m/min") ? unit : "kn";
+}
+
+double speedFactor(const QString &unit)
+{
+    if (unit == "km/h") return 1.852;
+    if (unit == "m/s") return 1852./3600.;
+    if (unit == "m/min") return 1852./60.;
+    return 1.;
+}
+}
+
+void ForecastView::editPreferences()
+{
+    QDialog dialog(this);
+    dialog.setWindowTitle(local("Forecast time and units","Tijd en eenheden meteotabel"));
+    QFormLayout form(&dialog);
+    QMap<QString,QComboBox *> choices;
+    auto add = [&](QString key, QString title, QStringList options, QString selected){
+        auto *box = new QComboBox;
+        for (const auto &option : options)
+            box->addItem(option == "LOC" ? local("Computer local time","Lokale tijd computer") : option,option);
+        box->setCurrentIndex(qMax(0,box->findData(selected)));
+        form.addRow(title,box);
+        choices.insert(key,box);
+    };
+    QStringList zones{"UTC","LOC"};
+    for (int h=-12; h<=14; ++h)
+        if (h) zones << QString(h>0 ? "UTC+%1" : "UTC%1").arg(h);
+    add("timeZone",local("Time zone","Tijdzone"),zones,preference("timeZone","UTC"));
+    const QStringList speeds{"kn","m/s","km/h","m/min"};
+    add("unitsWindSpeed","Wind",speeds,speedUnit("unitsWindSpeed"));
+    add("unitsCurrentSpeed",local("Current","Stroming"),speeds,speedUnit("unitsCurrentSpeed"));
+    add("unitsTemp",local("Temperature","Temperatuur"),{"°C","°F","°K"},preference("unitsTemp","°C"));
+    for (int r : {Height,Freezing,Snow}) {
+        const QString key = r == Height ? "waveHeightUnit" : r == Freezing ? "isotherm0Unit" : "snowDepthUnit";
+        QStringList units{r == Snow ? "cm" : "m","ft"};
+        if (r == Freezing) units << "dam";
+        add(key,labels[r].section(" ·",0,0),units,preference(key,"m"));
+    }
+    QCheckBox show(local("Sun and moon","Zon en maan"));
+    show.setChecked(!almanac->isHidden());
+    form.addRow(&show);
+    QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+    form.addRow(&buttons);
+    connect(&buttons,&QDialogButtonBox::accepted,&dialog,&QDialog::accept);
+    connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    if (dialog.exec() != QDialog::Accepted) return;
+    for (auto it=choices.cbegin(); it!=choices.cend(); ++it)
+        Util::setSetting("forecast/"+it.key(),it.value()->currentData());
+    Util::setSetting("forecast/almanac",show.isChecked());
+    applyPreferences();
+    refresh();
+    chart->update();
+}
+
+void ForecastView::applyPreferences()
+{
+    const auto tz = preference("timeZone","UTC");
+    zone = tz == "LOC" ? QTimeZone::systemTimeZone() : QTimeZone(tz.mid(3).toInt()*3600);
+    zoneName = tz == "LOC" ? local("Local","Lokaal") : tz;
+    preferences->setText(zoneName+" · "+local("Units","Eenheden"));
+    dayInfo.clear();
+    almanac->setVisible(Util::getSetting("forecast/almanac",
+                         Util::getSetting("MTABLE_showSunMoonAlmanac",true)).toBool());
+    labels = baseLabels;
+    auto convert = [&](int row,QString unit,double factor,double offset=0.){
+        labels[row] = baseLabels[row].section(" ·",0,0)+" · "+unit;
+        for (auto &s : samples) s.values[row] = s.raw[row]*factor + offset;
+    };
+    const auto wind = speedUnit("unitsWindSpeed");
+    const auto current = speedUnit("unitsCurrentSpeed");
+    windFactor = speedFactor(wind);
+    convert(Wind,wind,windFactor);
+    convert(Gust,wind,windFactor);
+    convert(Current,current,speedFactor(current));
+    const auto waves = preference("waveHeightUnit","m");
+    waveFactor = waves == "ft" ? 1/.3048 : 1;
+    for (int r : {Height,MaxHeight,SeaHeight,SwellHeight}) convert(r,waves,waveFactor);
+    const auto temp = preference("unitsTemp","°C");
+    const double scale = temp == "°F" ? 1.8 : 1;
+    for (int r : {Temperature,Water,Dew,Minimum,Maximum})
+        convert(r,temp,scale,temp == "°F" ? 32 : temp == "°K" ? 273.15 : 0);
+    convert(Spread,temp,scale);
+    const auto freezing = preference("isotherm0Unit","m");
+    convert(Freezing,freezing,freezing == "ft" ? 1/.3048 : freezing == "dam" ? .1 : 1.);
+    const bool feet = preference("snowDepthUnit","m") == "ft";
+    convert(Snow,feet ? "ft" : "cm",feet ? 1/.3048 : 100.);
+    grid->setVerticalHeaderLabels(labels);
+    for (int r=0; r<Count; ++r) {
+        rowActions[r]->setText(labels[r]);
+        const int i = series->findData(r);
+        if (i>=0) series->setItemText(i,r == Wind ? "Wind + " + labels[Gust] : labels[r]);
+    }
+    for (int c=0; c<samples.size(); ++c) {
+        auto &s = samples[c];
+        s.shown = s.utc.toTimeZone(zone);
+        grid->horizontalHeaderItem(c)->setText(QLocale().toString(s.shown,"ddd d MMM\nHH:mm"));
+        grid->horizontalHeaderItem(c)->setToolTip(s.shown.toString(Qt::ISODate));
+    }
+    if (grid->currentColumn() >= 0) updateTime(grid->currentColumn());
+}
+
+void ForecastView::updateTime(int column)
+{
+    const auto dt = samples[column].shown;
+    timestamp->setText(QLocale().toString(dt,"dd MMM yyyy   HH:mm t"));
+    if (!almanac->isHidden()) almanac->setText(astronomy(dt.date()));
+}
+
+QString ForecastView::astronomy(QDate date)
+{
+    if (dayInfo.contains(date)) return dayInfo.value(date);
+    QString sunrise="–", sunset="–", moonrise="–", moonset="–";
+    int disk = 0;
+    // A civil day can contain events from either neighbouring UTC date.
+    for (int d=-1; d<=1; ++d) {
+        const auto t = date.addDays(d).startOfDay(QTimeZone::utc()).toSecsSinceEpoch();
+        const auto a = Astro::getSunMoonAlmanac(t,latitude,longitude);
+        auto event = [&](time_t seconds,QString &text){
+            if (!seconds) return;
+            const auto dt = QDateTime::fromSecsSinceEpoch(seconds,zone);
+            if (dt.date() == date) text = dt.toString("HH:mm");
+        };
+        event(a.sunRise,sunrise);
+        event(a.sunSet,sunset);
+        event(a.moonRise,moonrise);
+        event(a.moonSet,moonset);
+        if (d == 0) disk = qRound(100*a.moonDisk);
+    }
+    return dayInfo[date] = QString("%1    ·    %2  ↑ %3   ↓ %4      ·      %5  ↑ %6   ↓ %7    (%8%)")
+        .arg(QLocale().toString(date,"ddd d MMM"),local("Sun","Zon"),sunrise,sunset,
+             local("Moon","Maan"),moonrise,moonset,QString::number(disk));
 }
