@@ -1,6 +1,7 @@
 #!/bin/bash
 # Package a copy of the development build. Never modify the installed app.
 set -euo pipefail
+trap 'echo "Packaging failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")"
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 ]] || {
     echo 'Requires an Apple Silicon Mac.' >&2
@@ -26,7 +27,13 @@ resources="$app/Contents/Resources"
 ditto "$(brew --prefix proj)/share/proj" "$resources/proj"
 test -s "$resources/proj/proj.db"
 cp LICENSE "$resources/XyGrib-LICENSE.txt"
-"$deploy" "$app" -always-overwrite -verbose=1
+svg_lib="$(brew --prefix qtsvg)/lib"
+[[ -s "$svg_lib/QtSvg.framework/Versions/A/QtSvg" ]] || {
+    echo "Missing QtSvg in $svg_lib. Check brew install qtsvg." >&2
+    exit 1
+}
+"$deploy" "$app" "-libpath=$svg_lib" -always-overwrite -verbose=1
+test -s "$app/Contents/Frameworks/QtSvg.framework/Versions/A/QtSvg"
 test -s "$app/Contents/PlugIns/platforms/libqcocoa.dylib"
 test -s "$resources/qt.conf"
 

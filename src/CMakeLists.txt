@@ -120,6 +120,13 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/GUI ${GUI_GENERATED_HEADERS})
 
 target_link_libraries(${CMAKE_PROJECT_NAME} g2clib gui util map ${LIBNOVA_LIBRARY} ${OPENJPEG_LIBRARIES} Qt6::Widgets Qt6::Network Qt6::Xml Qt6::PrintSupport ${BZIP2_LIBRARIES} ${ZLIB_LIBRARIES} ${PROJ_LIBRARIES} ${PNG_LIBRARIES})
 
+# Homebrew installs QtSvg separately. Make its framework and rpath visible
+# to macdeployqt before it starts processing the SVG icon plugin.
+if(APPLE)
+    find_package(Qt6 REQUIRED COMPONENTS Svg)
+    target_link_libraries(${CMAKE_PROJECT_NAME} Qt6::Svg)
+endif()
+
 # Sanitizers, part 2/2
 if ( CMAKE_VERSION VERSION_GREATER 3.4 )
   if (NOT "${ENABLE_SANITIZER}" MATCHES "none")

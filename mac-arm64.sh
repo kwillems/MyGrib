@@ -7,10 +7,11 @@ if [[ $(uname -s) != Darwin || $(uname -m) != arm64 ]]; then
 fi
 
 qt=$(brew --prefix qtbase)
+svg=$(brew --prefix qtsvg)
 prefix=$(brew --prefix)
 cmake -S . -B build-qt6-arm64 -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES=arm64 -DGEN_TRANSLATIONS=OFF \
-    -DCMAKE_PREFIX_PATH="$qt;$prefix"
+    -DCMAKE_PREFIX_PATH="$qt;$svg;$prefix"
 cmake --build build-qt6-arm64 --parallel 4
 
 app=build-qt6-arm64/src/XyGrib.app

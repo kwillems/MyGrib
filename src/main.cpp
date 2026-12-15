@@ -26,6 +26,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QHash>
 #include <QMessageBox>
 #include <QImageWriter>
+#ifdef Q_OS_MACOS
+#include <QSvgRenderer>
+#endif
 
 #include "MainWindow.h"
 #include "Settings.h"
@@ -63,6 +66,12 @@ int main (int argc, char *argv[])
 
     // Run before settings initialization so user data cannot mask missing files.
     if (app.arguments().contains("--check-bundle")) {
+        QSvgRenderer svg(QByteArrayLiteral("<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'>"
+                                           "<rect width='8' height='8'/></svg>"));
+        if (!svg.isValid()) {
+            qCritical() << "Cannot load SVG artwork";
+            return 1;
+        }
         QDir resources(QCoreApplication::applicationDirPath() + "/../Resources");
         for (const QString &file : QStringList{"data/maps/gshhs/gshhs_2.rim",
                                                 "data/gis/countries_en.txt.gz"}) {
