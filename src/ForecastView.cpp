@@ -19,8 +19,37 @@
 #include <QTableWidget>
 #include <QStyledItemDelegate>
 #include <cmath>
+#include <QToolTip>
+#include <QHelpEvent>
 
 namespace {
+// Fixed physical scales keep colours comparable when personal alerts change.
+QColor forecastColor(double value, bool waves)
+{
+    struct Stop { double knots, metres; QRgb rgb; };
+    static constexpr Stop stops[] = {
+        {0,0,0x235397}, {12,.8,0x007e89}, {15,1.2,0x008e70},
+        {18,1.8,0x079a4e}, {21,2,0x76ac17}, {24,2.1,0xaab400},
+        {27,2.3,0xd3a100}, {29,2.5,0xe18b00}, {31,2.7,0xde5000},
+        {36,3.5,0xc53116}, {45,5,0x902953}
+    };
+    double previous = 0;
+    QColor from(stops[0].rgb);
+    for (auto stop : stops) {
+        const double next = waves ? stop.metres : stop.knots;
+        const QColor to(stop.rgb);
+        if (value <= next) {
+            const double t = next > previous ? (value-previous)/(next-previous) : 0;
+            auto mix = [t](int a,int b){ return qRound(a+t*(b-a)); };
+            return QColor(mix(from.red(),to.red()),mix(from.green(),to.green()),
+                          mix(from.blue(),to.blue()),240);
+        }
+        from = to;
+        previous = next;
+    }
+    return from;
+}
+
 class ForecastCell final : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
@@ -40,6 +69,9 @@ public:
         auto font = option.font;
         font.setWeight(QFont::DemiBold);
         p->setFont(font);
+        p->setPen(QColor(0,0,0,155));
+        p->drawText(rect.translated(0,1),Qt::AlignCenter,index.data().toString());
+        p->setPen(Qt::white);
         p->drawText(rect,Qt::AlignCenter,index.data().toString());
         p->restore();
     }
@@ -125,10 +157,11 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     grid->setItemDelegate(new ForecastCell(grid));
     grid->viewport()->setAutoFillBackground(false);
     grid->setVerticalHeaderLabels(labels);
+    grid->verticalHeader()->setMinimumWidth(166);
     grid->verticalHeader()->setHighlightSections(false);
     grid->verticalHeader()->setSectionsClickable(true);
     grid->verticalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    grid->verticalHeader()->setDefaultSectionSize(34);
+    grid->verticalHeader()->setDefaultSectionSize(32);
     grid->horizontalHeader()->setDefaultSectionSize(86);
     grid->setSelectionBehavior(QAbstractItemView::SelectColumns);
     grid->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -141,7 +174,7 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     plot->addWidget(grid,3);
     grid->setMinimumHeight(155);
     chart = new QWidget;
-    chart->setMinimumHeight(120);
+    chart->setMinimumHeight(176);
     chart->installEventFilter(this);
     plot->addWidget(chart,1);
 
@@ -268,11 +301,8 @@ void ForecastView::refresh()
                 const QString arrows = "↓↙←↖↑↗→↘";
                 text = arrows.mid((qRound(v/45)+8)%8,1) + "  " + text + "°";
             } else if (r == Wind || r == Gust || r == Height) {
-                const double ratio = v / (r == Height ? waveLimit : gustLimit);
-                color = QColor(ratio >= 1 ? "#bd4908" : ratio >= .8 ? "#996509" :
-                               ratio >= .5 ? "#087653" : "#006978");
-                color.setAlpha(215);
-                if (ratio >= 1 && r != Wind) text.prepend("▲ ");
+                color = forecastColor(v,r == Height);
+                if ((r == Gust && v >= gustLimit) || (r == Height && v >= waveLimit)) text.prepend("▲ ");
             }
             item->setText(text);
             item->setBackground(color);
@@ -314,6 +344,27 @@ bool ForecastView::eventFilter(QObject *obj, QEvent *event)
         drawChart(p);
         return true;
     }
+    if (obj == chart && event->type() == QEvent::ToolTip) {
+        auto *help = static_cast<QHelpEvent *>(event);
+        const int offset = help->pos().x()-grid->viewport()->x();
+        const int c = grid->columnAt(offset);
+        if (offset < 0 || offset >= grid->viewport()->width() || c < 0) {
+            QToolTip::hideText();
+            return true;
+        }
+        QStringList lines{QLocale().toString(samples[c].utc,"ddd d MMM HH:mm 'UTC'")};
+        const int metric = series->currentData().toInt();
+        auto add = [&](int row){
+            auto v = value(row,c);
+            lines << labels[row].section(" ·",0,0)+"  "+(v.isEmpty() ? QString("–") :
+                v.replace(".",QLocale().decimalPoint())+" "+labels[row].section(" ·",1));
+        };
+        add(metric);
+        if (metric == Wind) add(Gust);
+        QToolTip::showText(help->globalPos(),lines.join("\n"),chart,
+            QRect(grid->columnViewportPosition(c)+grid->viewport()->x(),0,grid->columnWidth(c),chart->height()));
+        return true;
+    }
     if (obj == chart && event->type() == QEvent::MouseButtonPress) {
         int c = grid->columnAt(static_cast<QMouseEvent *>(event)->position().x()-grid->viewport()->x());
         if (c >= 0) grid->selectColumn(c);
@@ -335,7 +386,12 @@ void ForecastView::drawChart(QPainter &p)
                 low = std::min(low,s.values[r]);
                 high = std::max(high,s.values[r]);
             }
-    const int left = grid->viewport()->x(), h = chart->height()-32;
+    const int left = grid->viewport()->x();
+    const int right = left + grid->viewport()->width();
+    auto font = p.font();
+    font.setPixelSize(13);
+    p.setFont(font);
+    const int top = 27, bottom = chart->height()-25, h = bottom-top;
     if (grid->currentColumn() >= 0) {
         p.save();
         p.setClipRect(left,0,grid->viewport()->width(),chart->height());
@@ -352,22 +408,58 @@ void ForecastView::drawChart(QPainter &p)
         p.drawText(chart->rect(),Qt::AlignCenter,local("No data","Geen gegevens"));
         return;
     }
-    if (high == low) { high += 1; low -= 1; }
-    const auto x = [this,left](int c){ return left + grid->columnViewportPosition(c)+grid->columnWidth(c)/2; };
-    for (int i=0; i<=2; ++i) {
-        int y = 16+h*i/2;
-        p.setPen(QColor("#344459"));
-        p.drawLine(left,y,chart->width(),y);
-        p.setPen(QColor("#bccce0"));
-        p.drawText(left-60,y-10,52,20,Qt::AlignRight|Qt::AlignVCenter,QString::number(high-(high-low)*i/2,'f',1));
+    if (metric != Temperature && metric != Pressure) low = std::min(low,0.);
+    if (high == low) {
+        high += 1;
+        if (metric == Temperature || metric == Pressure) low -= 1;
     }
+    const int target = qBound(3,h/17,10);
+    const double raw = (high-low)/target;
+    const double base = std::pow(10.,std::floor(std::log10(raw)));
+    double step = base;
+    for (double multiple : {1.,2.,5.,10.}) {
+        step = multiple*base;
+        if (step >= raw) break;
+    }
+    step = std::max(step, metric == Beaufort ? 1. : metric == Rain ? .01 : .1);
+    low = std::floor(low/step)*step;
+    high = std::ceil(high/step)*step;
+    const int intervals = qRound((high-low)/step);
+    const int decimals = step >= 1 ? 0 : step >= .1 ? 1 : 2;
+    const auto x = [this,left](int c){ return left + grid->columnViewportPosition(c)+grid->columnWidth(c)/2; };
+    p.setPen(Qt::white);
+    p.drawText(left-70,0,62,18,Qt::AlignRight|Qt::AlignVCenter,labels[metric].section(" ·",1));
+    for (int i=0; i<=intervals; ++i) {
+        int y = bottom-qRound(double(h)*i/intervals);
+        p.setPen(QColor(195,215,235,75));
+        p.drawLine(left,y,right,y);
+        p.setPen(Qt::white);
+        p.drawLine(left-5,y,left,y);
+        p.drawText(left-70,y-9,60,18,Qt::AlignRight|Qt::AlignVCenter,
+                   QLocale().toString(low+i*step,'f',decimals));
+    }
+    p.drawLine(left,top,left,bottom);
+    p.drawLine(left,bottom,right,bottom);
+    p.save();
+    p.setClipRect(left,0,right-left,chart->height());
+    for (int c=0; c<samples.size(); ++c) {
+        const int pos = x(c);
+        if (pos < left || pos >= right) continue;
+        p.setPen(QColor(195,215,235,65));
+        p.drawLine(pos,top,pos,bottom);
+        p.setPen(Qt::white);
+        p.drawLine(pos,bottom,pos,bottom+4);
+        if (pos-left >= 20 && right-pos >= 20)
+            p.drawText(pos-22,bottom+5,44,19,Qt::AlignCenter,samples[c].utc.toString("HH:mm"));
+    }
+    p.restore();
     for (int r : rows) {
-        p.setPen(QColor(r == Gust ? "#ffcc66" : "#51dbec"));
+        p.setPen(QColor(r == Gust ? "#ffaf00" : "#00dafa"));
         p.drawText(8,chart->height()/2+(r==Gust ? 18 : -4),labels[r].section(" ·",0,0));
     }
     p.setClipRect(left,0,grid->viewport()->width(),chart->height());
     for (int r : rows) {
-        QColor color(r == Gust ? "#ffcc66" : "#51dbec");
+        QColor color(r == Gust ? "#ffaf00" : "#00dafa");
         p.setPen(QPen(color,2.4));
         p.setBrush(color);
         QPointF prev;
@@ -375,7 +467,7 @@ void ForecastView::drawChart(QPainter &p)
         for (int c=0; c<samples.size(); ++c) {
             double v = samples[c].values[r];
             if (!std::isfinite(v)) { connected = false; continue; }
-            QPointF pt(x(c),16+h*(high-v)/(high-low));
+            QPointF pt(x(c),top+h*(high-v)/(high-low));
             if (connected) p.drawLine(prev,pt);
             p.save();
             p.setPen(QPen(Qt::white,c == grid->currentColumn() ? 2 : .6));
