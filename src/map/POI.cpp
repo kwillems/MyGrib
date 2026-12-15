@@ -329,14 +329,13 @@ void POI::mouseMoveEvent (QMouseEvent * e) {
     if (moveInCourse)
     {
     	int i,j;	// position on screen
-    	i = x() + e->x() - xMouse + hpx;
-    	j = y() + e->y() - yMouse + hpy;
+        i = x() + e->position().toPoint().x() - xMouse + hpx;
+        j = y() + e->position().toPoint().y() - yMouse + hpy;
     	if (i>0 && j>0 && i+hpx<proj->getW() && j+hpy<proj->getH())
     	{
 			proj->screen2map(i, j, &lon, &lat);
 			emit signalPOImoved(this);
 			adjustGeometry();
-			// printf("%d %d   %f %f\n", e->x(), e->y(),  i,j, lon,lat);
 		}
     }
 }
@@ -345,8 +344,8 @@ void  POI::mousePressEvent(QMouseEvent *e)
 {
 	if (isMovable && e->modifiers()==Qt::ControlModifier) {
 		moveInCourse = true;		// Ctrl+Clic : move POI
-		xMouse = e->x();
-		yMouse = e->y();
+        xMouse = e->position().toPoint().x();
+        yMouse = e->position().toPoint().y();
 	} else if (e->modifiers()==Qt::ShiftModifier) { 
 	// add POI to global list, TH20100514
 		GLOB_listSelectedPOI.append( this );
@@ -360,7 +359,8 @@ void  POI::mousePressEvent(QMouseEvent *e)
 //-------------------------------------------------------------------------------
 void  POI::mouseReleaseEvent(QMouseEvent *e)
 {
-	if (e->x()<0 ||e->x()>width() ||e->y()<0 ||e->y()>height())
+    const QPoint pos = e->position().toPoint();
+    if (pos.x() < 0 || pos.x() > width() || pos.y() < 0 || pos.y() > height())
 		return;
 		
 	if (! moveInCourse && e->modifiers()==Qt::NoModifier) {

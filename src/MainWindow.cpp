@@ -51,7 +51,7 @@ void ThreadNewInstance::run ()
 	if (!args.empty()) {
 		const QString& appname = args.at(0);
         //DBGQS (appname);
-        QProcess::execute ("\"" + appname + "\" -sw");
+        QProcess::execute(appname, {"-sw"});
 		exit ();
 	}
 }
@@ -257,7 +257,6 @@ void MainWindow::connectSignals()
     connect(mb->acFile_Info_GRIB, SIGNAL(triggered()), this, SLOT(slotFile_Info_GRIB()));
 
 	connect(mb->acFile_Quit, SIGNAL(triggered()), this, SLOT(slotFile_Quit()));
-	connect(qApp, SIGNAL(aboutToQuit()), this, SLOT(slotFile_Quit()));
 
     //-------------------------------------------------------
     connect(mb->acMap_GroupQuality, SIGNAL(triggered(QAction *)),
@@ -1939,8 +1938,8 @@ void MainWindow::slotMouseClicked(QMouseEvent * e)
 {
     statusBar_showSelectedZone();
 
-	mouseClicX = e->x();
- 	mouseClicY = e->y();
+        mouseClicX = e->position().toPoint().x();
+        mouseClicY = e->position().toPoint().y();
     switch (e->button()) {
         case Qt::LeftButton : {
 			// added by Tim Holtschneider, 05.2010
@@ -1951,8 +1950,8 @@ void MainWindow::slotMouseClicked(QMouseEvent * e)
 			}
             break;
         }
-        case Qt::MidButton :   // Centre la carte sur le point
-            proj->setCentralPixel(e->x(), e->y());
+        case Qt::MiddleButton :   // Centre la carte sur le point
+            proj->setCentralPixel(e->position().toPoint().x(), e->position().toPoint().y());
             terre->setProjection(proj);
             break;
 
@@ -2569,7 +2568,7 @@ void MainWindow::slotCheckForUpdates()
     QString page = "/getversion.php";
     QNetworkRequest request = Util::makeNetworkRequest("http://"+Util::getServerName()+page);
     reply = networkManager->get(request);
-    connect (reply, SIGNAL(error(QNetworkReply::NetworkError)),
+    connect (reply, SIGNAL(errorOccurred(QNetworkReply::NetworkError)),
                     this, SLOT(slotNetworkError (QNetworkReply::NetworkError)));
     connect (reply, SIGNAL(finished()),
              this, SLOT(slotFinished ()));
@@ -2615,7 +2614,7 @@ QString MainWindow::findMaintenanceTool()
     filepath = "\"" + QCoreApplication::applicationDirPath() + "/XyGribMaintenanceTool.exe\"";
 #endif
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
     QDir path(QCoreApplication::applicationDirPath());
     path.cdUp();
     path.cdUp();

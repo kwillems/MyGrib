@@ -19,9 +19,8 @@ Projection.cpp
 Projection_libproj.cpp
 )
 
-qt5_wrap_cpp(map_mocs ${MAP_SRCS} ${MAP_HDRS})
 
-add_library(map STATIC ${MAP_SRCS} ${map_mocs})
+add_library(map STATIC ${MAP_SRCS} ${MAP_HDRS})
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/util ${CMAKE_CURRENT_SOURCE_DIR}/GUI ${GUI_GENERATED_HEADERS})
 target_include_directories (map PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR}/../util ${CMAKE_CURRENT_SOURCE_DIR}/../GUI ${GUI_GENERATED_HEADERS})
@@ -30,3 +29,4 @@ target_link_libraries(map gui util)
 add_dependencies(map gui)
 
 set(MAP_GENERATED_HEADERS "${CMAKE_CURRENT_BINARY_DIR}/map_autogen/include" PARENT_SCOPE)
+target_link_libraries(map Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::Xml)

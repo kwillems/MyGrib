@@ -6,8 +6,10 @@ cd "$(dirname "$0")"
     echo 'Requires an Apple Silicon Mac.' >&2
     exit 1
 }
-qt=$(brew --prefix qt@5)
-out="$PWD/build-arm64"
+deploy="$(brew --prefix qtbase)/bin/macdeployqt"
+if [[ ! -x "$deploy" ]]; then deploy="$(brew --prefix qttools)/bin/macdeployqt"; fi
+[[ -x "$deploy" ]] || { echo "Cannot find Qt 6 macdeployqt." >&2; exit 1; }
+out="$PWD/build-qt6-arm64"
 src="$out/src/XyGrib.app"
 [[ -x "$src/Contents/MacOS/XyGrib" ]] || { echo 'Run ./mac-arm64.sh first.' >&2; exit 1; }
 stage=$(mktemp -d "$out/package.XXXXXXXX")
@@ -24,7 +26,7 @@ resources="$app/Contents/Resources"
 ditto "$(brew --prefix proj)/share/proj" "$resources/proj"
 test -s "$resources/proj/proj.db"
 cp LICENSE "$resources/XyGrib-LICENSE.txt"
-"$qt/bin/macdeployqt" "$app" -always-overwrite -verbose=1
+"$deploy" "$app" -always-overwrite -verbose=1
 test -s "$app/Contents/PlugIns/platforms/libqcocoa.dylib"
 test -s "$resources/qt.conf"
 

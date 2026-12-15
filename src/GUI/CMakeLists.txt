@@ -29,11 +29,11 @@ PositionEditorWidget.cpp
 TextStyleEditorWidget.cpp
 )
 
-qt5_wrap_ui(gui_gen_srcs ${GUI_UI})
-qt5_wrap_cpp(gui_mocs ${GUI_SRCS} ${GUI_HDRS} ${gui_gen_srcs})
+qt6_wrap_ui(gui_gen_srcs ${GUI_UI})
 
-add_library(gui STATIC ${GUI_SRCS} ${gui_gen_srcs} ${gui_mocs})
+add_library(gui STATIC ${GUI_SRCS} ${gui_gen_srcs} ${GUI_HDRS})
 
 set(GUI_GENERATED_HEADERS "${CMAKE_CURRENT_BINARY_DIR}" PARENT_SCOPE)
 # - AUTOUIC version: set(GUI_GENERATED_HEADERS "${CMAKE_CURRENT_BINARY_DIR}/gui_autogen/include" PARENT_SCOPE)
 
+target_link_libraries(gui Qt6::Widgets Qt6::Network Qt6::PrintSupport Qt6::Xml)

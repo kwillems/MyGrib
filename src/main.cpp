@@ -20,9 +20,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QDir>
 #include <QFile>
 #include <QDebug>
-#include <QTextCodec>
+#include <QScreen>
 #include <QTranslator>
-#include <QTime>
+#include <QTimer>
+#include <QHash>
 #include <QMessageBox>
 #include <QImageWriter>
 
@@ -76,21 +77,6 @@ int main (int argc, char *argv[])
 #endif
 
     Util::setSetting("AppVersion", Version::getCompleteName());
-
-
-#ifdef Q_OS_MACX
-    if ( QSysInfo::MacintoshVersion > QSysInfo::MV_10_8 )
-    {   // fix Mac OS X 10.9 (mavericks) font issue
-        // https://bugreports.qt-project.org/browse/QTBUG-32789
-        QFont::insertSubstitution(".Lucida Grande UI", "Lucida Grande");
-    }
-    // fix the "currentPath bug" in Mac OS X 10.9 (mavericks) 
-    QDir::setCurrent (QDir::cleanPath(QCoreApplication::applicationDirPath()+"/../../.."));
-#endif
-
-	// Remove warning:
-	// qt.network.ssl: QSslSocket: cannot resolve SSLv2_client_method
-	QLoggingCategory::setFilterRules("qt.network.ssl.warning=false");
 
 	//----------------------------------------------------------
     // Find/initialize application settings files
@@ -166,117 +152,25 @@ int main (int argc, char *argv[])
     //-----------------------------------------------
     // Set language
     //-----------------------------------------------
-    if (lang == "fr") {
-        QLocale::setDefault(QLocale("fr_FR"));
-        trSystem.load( QString("qt_fr"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
+    // Keep the existing translation file keys, including cz, gr and cn.
+    const QHash<QString, QString> locales {
+        {"fr", "fr_FR"}, {"fi", "fi_FI"}, {"de", "de_DE"}, {"ru", "ru_RU"},
+        {"pl", "pl_PL"}, {"pt", "pt_PT"}, {"es", "es_ES"}, {"it", "it_IT"},
+        {"nl", "nl_NL"}, {"cz", "cs_CZ"}, {"ar", "ar_EG"}, {"gr", "el_GR"},
+        {"he", "he_IL"}, {"cn", "zh_CN"}
+    };
+    const QLocale locale(locales.value(lang, "en_US"));
+    QLocale::setDefault(locale);
+    if (locales.contains(lang)) {
+        const auto translations = QLibraryInfo::path(QLibraryInfo::TranslationsPath);
+        if (trSystem.load(locale, "qtbase", "_", translations))
+            QApplication::installTranslator(&trSystem);
+        if (trXygrib.load(Util::pathTr(lang)))
+            QApplication::installTranslator(&trXygrib);
+        else
+            qWarning() << "Missing translation" << lang;
     }
-    else if (lang == "fi") {
-        QLocale::setDefault(QLocale("fi_FI"));
-        trSystem.load( QString("qt_fi"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "de") {
-        QLocale::setDefault(QLocale("de_DE"));
-        trSystem.load( QString("qt_de"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "ru") {
-        QLocale::setDefault(QLocale("ru_RU"));
-        trSystem.load( QString("qt_ru"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "pl") {
-        QLocale::setDefault(QLocale("pl_PL"));
-        trSystem.load( QString("qt_pl"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "pt") {
-        QLocale::setDefault(QLocale("pt_PT"));
-        trSystem.load( QString("qt_pt"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "es") {
-        QLocale::setDefault(QLocale("es_ES"));
-        trSystem.load( QString("qt_es"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "it") {
-        QLocale::setDefault(QLocale("it_IT"));
-        trSystem.load( QString("qt_it"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "nl") {
-        QLocale::setDefault(QLocale("nl_NL"));
-        trSystem.load( QString("qt_nl"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "cz") {
-        QLocale::setDefault(QLocale("cz_CZ"));
-        trSystem.load( QString("qt_cz"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    // A. Degwerth [Cassidian] added Arabic language support
-    else if (lang == "ar") {
-        QLocale::setDefault(QLocale("ar_AR"));
-        trSystem.load( QString("qt_ar"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "gr") {
-        QLocale::setDefault(QLocale("gr_GR"));
-        trSystem.load( QString("qt_gr"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "he") {
-        QLocale::setDefault(QLocale("he_IL"));
-        trSystem.load( QString("qt_he"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else if (lang == "cn") {
-        QLocale::setDefault(QLocale("zh_CN"));
-        trSystem.load( QString("qt_cn"), QLibraryInfo::location(QLibraryInfo::TranslationsPath));
-        trXygrib.load( Util::pathTr(lang));
-        QApplication::installTranslator(&trXygrib);
-        QApplication::installTranslator(&trSystem);
-    }
-    else { 	// e=English = default
-        QLocale::setDefault(QLocale("en_US"));
-    }
-    //-----------------------------------------------
-	// Set layout orientation
-    //-----------------------------------------------
-    if (lang == "ar" ) {
-        QApplication::setLayoutDirection (Qt::RightToLeft);
-	}
-	else {
-        QApplication::setLayoutDirection (Qt::LeftToRight);
-	}
+    QApplication::setLayoutDirection(locale.textDirection());
 
     //====================================================
     // Open main window
@@ -287,7 +181,7 @@ int main (int argc, char *argv[])
 	assert (win);
 	//-----------------------------------------------------
 	if (shiftsWindow) {
-		QRect rsz = QApplication::desktop()->screenGeometry ();
+		QRect rsz = QGuiApplication::primaryScreen()->geometry();
 		int ws = rsz.width ();
 		int hs = rsz.height ();
 		int x = win->x ();
@@ -316,8 +210,8 @@ int main (int argc, char *argv[])
     // Open file (command line parameter or last open)
     //-------------------------------------------------------------------
     // A. Degwerth [Cassidian] short modifications because the command line is parsed above
-	if (openLatestGribFile) {
-		QString filename = "";
+    QString filename;
+    if (openLatestGribFile) {
 
 		if (cmdLineArgs.size() > 1) {
 			// find the last argument without "-"
@@ -330,12 +224,14 @@ int main (int argc, char *argv[])
 					filename = arg;
 				}
 			}
-			if(! QFile::exists(filename)) {
+			if (!filename.isEmpty() && !QFile::exists(filename)) {
+                if (cmdLineArgs.contains("--check-startup"))
+                    return 1;
 				filename = "";
 			}
 		}
 		
-		if (filename == "") {
+		if (filename.isEmpty() && !cmdLineArgs.contains("--check-startup")) {
 			filename = Util::getSetting("gribFileName", "").toString();
 		}
 		if (QFile::exists(filename))
@@ -344,6 +240,16 @@ int main (int argc, char *argv[])
 		}
 
 	}
+    if (cmdLineArgs.contains("--check-startup")) {
+        const bool opened = filename.isEmpty() || win->windowTitle().endsWith(QFileInfo(filename).fileName());
+        QTimer::singleShot(0, win, [win, opened, foundAppData, &trXygrib, &locales, lang]() {
+            const bool ok = opened && foundAppData && win->isVisible() && !win->grab().isNull()
+                && (!locales.contains(lang) || !trXygrib.isEmpty());
+            qInfo() << "XyGrib startup" << qVersion() << lang << ok;
+            QCoreApplication::exit(ok ? 0 : 1);
+        });
+        return app.exec();
+    }
     //====================================================
     // TODO implement manual selection of data folder if appData not found
     if ( ! foundAppData ){

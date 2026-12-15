@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define MENU_H
 
 #include <QMenuBar>
+#include <QActionGroup>
 #include <QComboBox>
 #include <set>
 

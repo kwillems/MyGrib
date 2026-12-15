@@ -6,14 +6,14 @@ if [[ $(uname -s) != Darwin || $(uname -m) != arm64 ]]; then
     exit 1
 fi
 
-qt=$(brew --prefix qt@5)
+qt=$(brew --prefix qtbase)
 prefix=$(brew --prefix)
-cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release \
+cmake -S . -B build-qt6-arm64 -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES=arm64 -DGEN_TRANSLATIONS=OFF \
     -DCMAKE_PREFIX_PATH="$qt;$prefix"
-cmake --build build-arm64 --parallel 4
+cmake --build build-qt6-arm64 --parallel 4
 
-app=build-arm64/src/XyGrib.app
+app=build-qt6-arm64/src/XyGrib.app
 resources="$app/Contents/Resources"
 lipo "$app/Contents/MacOS/XyGrib" -verify_arch arm64
 mkdir -p "$resources/data"

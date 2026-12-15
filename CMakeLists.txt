@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 3.5)
+cmake_minimum_required (VERSION 3.22)
 project (XyGrib)
 set(VERSION_MAJOR 1)
 set(VERSION_MINOR 2)
@@ -10,23 +10,10 @@ set(XYGRIB_VERSION_DATE "2019-07-19")
 option(GNU_PACKAGE "Install into GNU standard directories" OFF)
 option(GEN_TRANSLATIONS "Generate translations" ON)
 
-set(CMAKE_VERBOSE_MAKEFILE ON)
-
 # Find includes in corresponding build directories
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
-# Unfotunately cmake <3.9 is not able to handle the coding style of XyGrib and AUTOMOC misses many classes. Once the code is fixed or we can expect newer cmake everywhere, we can enable this and get rid of the QT5_WRAP_CPP() macros
-## Instruct CMake to run moc automatically when needed
-#set(CMAKE_AUTOMOC ON)
-#set(CMAKE_AUTOMOC_RELAXED_MODE TRUE)
-
-# Unfotunately AUTOUIC_SEARCH_PATHS is not available before cmake 3.9 so we can't use this on all the current platforms
-# At some future moment, turn this on and simplify src/GUI/CMakeLists.txt
-## Create code from a list of Qt designer ui files
-#set(CMAKE_AUTOUIC ON)
-#set(CMAKE_AUTOUIC_SEARCH_PATHS "${CMAKE_CURRENT_SOURCE_DIR}/src/GUI")
-
-set(CMAKE_CXX_STANDARD 11)
-#set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3")
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(UNIX AND NOT APPLE)
 add_compile_options(-Wall -fPIC)
 endif()
@@ -44,17 +31,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_PREFIX}/cmake")
 
 set(CMAKE_FIND_FRAMEWORK LAST)
 
-# Find the QtWidgets library
-find_package(Qt5Widgets CONFIG REQUIRED)
-include_directories(${Qt5Widgets_INCLUDE_DIRS})
-find_package(Qt5Core CONFIG REQUIRED)
-find_package(Qt5Gui CONFIG REQUIRED)
-find_package(Qt5Network CONFIG REQUIRED)
-include_directories(${Qt5Network_INCLUDE_DIRS})
-find_package(Qt5PrintSupport CONFIG REQUIRED)
-include_directories(${Qt5PrintSupport_INCLUDE_DIRS})
-find_package(Qt5Xml CONFIG REQUIRED)
-include_directories(${Qt5Xml_INCLUDE_DIRS})
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network PrintSupport Xml)
 
 find_library(LIBNOVA_LIBRARY
      NAMES nova "libnova.a" "libnova.so"
@@ -122,7 +99,7 @@ find_path(OPENJPEG_INCLUDE_DIR
      /opt/local/include # DarwinPorts
      /opt/csw/include # Blastwave
      /opt/include
-     PATH_SUFFIXES openjpeg-2.3 openjpeg-2.2 openjpeg-2.1
+     PATH_SUFFIXES openjpeg-2.5 openjpeg-2.4 openjpeg-2.3 openjpeg-2.2 openjpeg-2.1
      REQUIRED
  )
 endif()
@@ -232,6 +209,11 @@ else()
 endif()
 
 add_subdirectory(src)
+
+include(CTest)
+if(BUILD_TESTING AND UNIX)
+    add_subdirectory(tests)
+endif()
 if(GEN_TRANSLATIONS)
     add_subdirectory(data/tr)
 endif()
@@ -258,4 +240,10 @@ if(GNU_PACKAGE)
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/applications)
     install(FILES debian/xygrib.png
             DESTINATION ${CMAKE_INSTALL_FULL_DATADIR}/pixmaps)
+endif()
+
+if(GEN_TRANSLATIONS)
+    install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/data/tr/"
+            DESTINATION "${PREFIX_PKGDATA}/data/tr" FILES_MATCHING PATTERN "*.qm"
+            PATTERN "CMakeFiles" EXCLUDE)
 endif()

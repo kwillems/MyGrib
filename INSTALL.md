@@ -1,107 +1,59 @@
-# XyGrib ver 1.1.1 - Cmake build system
+# Building XyGrib with Qt 6
 
-This includes instructions to download sources and build XyGrib yourself. 
+This branch requires CMake 3.22 or later, C++17 and Qt 6.4 or later.
+The Qt 5 source remains available at tag `v1.3.0-beta.1`.
 
-There is an option to use pre-build binaries
-for all desktops by downloading the appropriate installer for your system. These are found both in
-https://gihub.com/opengribs/XyGrib/releases or on https://opengribs.org in the download section.
+## Apple Silicon
 
-## Prerequisities
+Use a native arm64 terminal with Xcode Command Line Tools and Homebrew.
+From the root of the `modernize/qt6` checkout, run
 
-### macOS
-
-- Install [Homebrew](https://brew.sh)
-- Install the required packages: `brew install cmake pkgconf libnova openjpeg libpng qt@5 proj`
-
-### Linux
-
-- Install the required libraries
-  - Ubuntu (recent editions): `sudo apt-get install build-essential git cmake qt5-default libpng-dev libopenjp2-7-dev libnova-dev libproj-dev zlib1g-dev libbz2-dev`
-  - Ubuntu Trusty: `sudo apt-get install build-essential git cmake qt5-default libpng-dev libopenjpeg-dev libnova-dev libproj-dev zlib1g-dev libbz2-dev`
-  - Fedora 30:
-  	- Build: `sudo dnf install gcc cmake make qt5-devel libpng-devel openjpeg2-devel libnova-devel proj-devel zlib-devel bzip2-devel`
-  	- Run: `libnova openjpeg2 qt5-qtbase qt5-qtbase-gui proj`
-  - openSUSE Tumbleweed: `sudo zypper install gcc git cmake libqt5-qtbase-devel libpng-devel openjpeg2-devel libnova-devel libproj-devel zlib-devel libbz2-devel`
-  - NIXOS: [`nixpkgs` contains a package for XyGrib](https://github.com/NixOS/nixpkgs/tree/master/pkgs/applications/misc/xygrib)
-    - To get a a build environment containing all prerequisities run `nix-shell -p xygrib`
-    - If you simply want to install it, use `nix-env -i xygrib`
-
-## Build and package
-### Options
-
-XyGrib has two CMake options
-- GNU_PACKAGE (DEFAULT: OFF)
-```
-Files will be installed in GNU standard installation directories such as prefix/bin and prefix/share.
-Packagers are recommended to test this option.
-```
-- GEN_TRANSLATION (DEFAULT: ON)
-```
-Create targets to generate translation files.
-Turning this off removes the need for qt-linguist, part of qttools qt5 submodule, during build.
-```
-### macOS on Apple Silicon
-
-From a native arm64 terminal with the Homebrew dependencies above, run
-`./mac-arm64.sh` from the checkout. Open the resulting app with
-`open build-arm64/src/XyGrib.app`. It includes maps and translations and
-uses Homebrew libraries on this Mac. Keep those dependencies installed.
-The script does not install or launch the app. A previously configured
-valid data directory still takes precedence.
-
-### Linux
-
-- Get the source
-```
-git clone https://github.com/opengribs/XyGrib.git
-```
-- Build
-```
-git clone https://github.com/opengribs/XyGrib.git
-mkdir build
-cd build
-cmake ..
-make
-```
-- Install
-```
-cmake -DCMAKE_INSTALL_PREFIX=/wherever ..
-sudo make install
-```
-- Package
- - Debian / Ubuntu (This create 1 deb for the app and 1 deb for the supplementary maps)
-```
-dpkg-buildpackage -b
+```sh
+brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
+./mac-arm64.sh
+ctest --test-dir build-qt6-arm64 --output-on-failure
+open -n build-qt6-arm64/src/XyGrib.app
 ```
 
-### Windows
+The development app uses Homebrew libraries and the checked-in translations.
+Its separate build directory preserves the Qt 5 build. Both apps use the same
+preferences, so quit one before opening the other.
 
-- Get the source
-```
-git clone https://github.com/opengribs/XyGrib.git
-```
-- Build
-```
-git clone https://github.com/opengribs/XyGrib.git
-mkdir build
-cd build
-cmake ..
-cmake --build .
-```
-- Package
- - TBD
+To create a disk image, run `./mac-dmg.sh`. The script packages a temporary
+copy with Qt, projection data and libraries. It verifies the mounted image
+before replacing `build-qt6-arm64/XyGrib-arm64.dmg`. Keep the working Qt 5
+app in Applications until you have tested the new one.
 
-### Apple Silicon test disk image
+This test build has an ad-hoc signature. It has no Developer ID signature
+or Apple notarization. Gatekeeper may block downloaded copies. Before
+distribution, review third-party licenses and test on a Mac without Homebrew.
 
-Run `./mac-arm64.sh && ./mac-dmg.sh` from the repository root on Apple
-Silicon. The second script works on a temporary copy, bundles Qt and PROJ
-data, checks linked libraries and runs the resource test from the mounted
-image. It replaces `build-arm64/XyGrib-arm64.dmg` only after successful
-verification. The development app remains in place.
+## Linux
 
-Open the DMG and drag XyGrib to Applications. Use a separate folder if an
-older copy is already installed. This is an ad-hoc signed test build.
-It has no Apple Developer ID or notarization. Gatekeeper may block downloads.
-Before public distribution, review third-party licenses, signing and
-notarization and test on a clean Mac without Homebrew. The build host
-and bundled libraries may limit compatibility with older macOS versions.
+On Debian 13, install the build dependencies with
+
+```sh
+sudo apt install build-essential cmake qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-qpa-plugins libpng-dev libopenjp2-7-dev libnova-dev libproj-dev zlib1g-dev libbz2-dev
+```
+
+Build and test from the repository root
+
+```sh
+cmake -S . -B build-qt6 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-qt6 --parallel 4
+ctest --test-dir build-qt6 --output-on-failure
+./build-qt6/src/XyGrib
+```
+
+For installation, use `cmake --install build-qt6 --prefix /your/path`.
+Configure with `-DGNU_PACKAGE=ON` for standard GNU directories and set
+`CMAKE_INSTALL_PREFIX` at configure time. To use the bundled translations
+without Qt Linguist tools, configure with `-DGEN_TRANSLATIONS=OFF`.
+The optional `translations_update` target rewrites the source TS files.
+
+## Windows
+
+Use a Qt 6 installation and compatible C++17 toolchain. Configure with
+`cmake -S . -B build-qt6 -DCMAKE_PREFIX_PATH=<Qt-install-prefix>` and run
+`cmake --build build-qt6 --config Release`. Windows packaging has not been
+verified for this branch.

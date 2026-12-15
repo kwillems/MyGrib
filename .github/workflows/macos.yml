@@ -1,7 +1,7 @@
-name: Apple Silicon
+name: Qt 6 Apple Silicon
 on:
   push:
-    branches: [modernize/macos]
+    branches: [modernize/qt6]
   workflow_dispatch:
   pull_request:
 permissions:
@@ -11,12 +11,13 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - run: brew install cmake pkgconf libnova openjpeg libpng qt@5 proj
+      - run: brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
       - run: ./mac-arm64.sh
+      - run: ctest --test-dir build-qt6-arm64 --output-on-failure
       - name: Check packaged resources outside the checkout
         timeout-minutes: 2
         run: |
-          app="$PWD/build-arm64/src/XyGrib.app"
+          app="$PWD/build-qt6-arm64/src/XyGrib.app"
           cd "$RUNNER_TEMP"
           "$app/Contents/MacOS/XyGrib" --check-bundle
       - name: Package and test the mounted disk image
@@ -24,8 +25,8 @@ jobs:
         run: ./mac-dmg.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: XyGrib-arm64
-          path: build-arm64/XyGrib-arm64.dmg
+          name: XyGrib-Qt6-arm64
+          path: build-qt6-arm64/XyGrib-arm64.dmg
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
