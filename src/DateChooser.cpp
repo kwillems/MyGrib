@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <QPainterPath>
 #include <QPainter>
 #include <QStyle>
 #include <QStyleOptionSlider>
@@ -54,7 +55,7 @@ DateChooser::DateChooser ()
 	
     QVBoxLayout *lay = new QVBoxLayout();
     assert (lay);
-	lay->setContentsMargins(0,20,0,3);
+	lay->setContentsMargins(0,41,0,3);
 	
 	slider = new QSlider (Qt::Horizontal, this);
     assert (slider);
@@ -187,7 +188,10 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
     QColor c1(dark ? "#253b54" : "#d8e8f9");
 	QColor c2(dark ? "#192a3f" : "#eef5fc");
 	QColor c = c2;
-	pnt.fillRect(0,0,W,H, QBrush(c2));
+	QPainterPath shape;
+    shape.addRoundedRect(rect(),10,10);
+    pnt.setClipPath(shape);
+    pnt.fillRect(rect(),c2);
 
 	if (nbDates > 1 && plotter && plotter->isReaderOk()) 
 	{
@@ -227,11 +231,11 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
 		}
 		// mark closest date from now
 		if (markToday && xclosest != -1)
-			pnt.fillRect((int)xclosest-5,0,10,H-8, QBrush(QColor("#e9aa31")));
+			pnt.fillRect((int)xclosest-3,H-24,6,16, QBrush(QColor("#e9aa31")));
 		
 		// mark the current position
 		if (xcurrent != -1) {
-			pnt.fillRect((int)xcurrent-3,0,6,H-8, QBrush(QColor("#218cff")));
+			pnt.fillRect((int)xcurrent-2,H-24,4,16, QBrush(QColor("#218cff")));
 		}
 		
 		// show the date in a popup
@@ -259,33 +263,28 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
 		// draw the short name of each day
 		QFont fontTitle = Font::getFont(FONT_DateChooser);
 		pnt.setFont (fontTitle);
-		int y = 15;
-		c = QColor(dark ? "#ecf4ff" : "#14365b");
-		pnt.setPen(c);
-		t1 = Util::getDayNum (tabDates[0]);
-
-		// A.Degwerth [Cassidian]: added to support right to left font direction/layout		
-		QFontMetrics fm(fontTitle);
-		
-		for (int i=0; i<nbDates; i++) {
-			t2 = Util::getDayNum (tabDates[i]);
-			if (i==0 || t2 != t1) {
-				x = QStyle::sliderPositionFromValue (0, nbDates-1, i, slspace) 
-								+ slen/2.0; 		
-				// A.Degwerth [Cassidian]: added to support right to left font direction/layout
-				// get the text width
-				QString strDayName = Util::formatDayName (tabDates[i]);
-				QRect rcText = fm.boundingRect(strDayName);
-				
-				pnt.drawText (QApplication::isRightToLeft() ? 
-							W-((int)x+3)-rcText.width(): 
-							(int)x+3, y,  strDayName );
-				t1 = t2;
-			}
-		}
-	}
-
+		const QFontMetrics fm(fontTitle);
+        pnt.setPen(QColor(dark ? "#ecf4ff" : "#14365b"));
+        const int timeWidth = fm.horizontalAdvance("00:00") + 12;
+        int nextDay = 0, nextTime = 0;
+        for (int i=0; i<nbDates; ++i) {
+            const int pos = QStyle::sliderPositionFromValue(0,nbDates-1,i,slspace)+slen/2;
+            const auto date = tabDates[i];
+            if (i == 0 || Util::getDayNum(date) != Util::getDayNum(tabDates[i-1])) {
+                const auto day = Util::formatDayName(date);
+                const int length = fm.horizontalAdvance(day)+8;
+                if (pos >= nextDay && pos+length <= W) {
+                    pnt.drawText(QStyle::visualRect(layoutDirection(),rect(),QRect(pos,0,length,20)),
+                                 Qt::AlignCenter,day);
+                    nextDay = pos+length;
+                }
+            }
+            const int left = qMax(0,pos-timeWidth/2);
+            if (left >= nextTime && left+timeWidth <= W) {
+                pnt.drawText(QStyle::visualRect(layoutDirection(),rect(),QRect(left,20,timeWidth,20)),
+                             Qt::AlignCenter,Util::formatTime(date).left(5));
+                nextTime = left+timeWidth;
+            }
+        }
+    }
 }
-
-
-

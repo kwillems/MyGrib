@@ -22,7 +22,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QApplication>
 #include <QLabel>
 #include <QVBoxLayout>
-#include <QDockWidget>
+
 
 #include <vector>
 
@@ -49,19 +49,11 @@ class ColorScaleGraph : public QWidget
 
 
 //-------------------------------------------------
-class ColorScaleWidget : public QDockWidget
-{Q_OBJECT
-
-	public:
-		ColorScaleWidget (QWidget *parent=NULL);
-					
-		void setColorScale (DataColors *datacolors, const DataCode &dtc);
-		
-	private:
-		ColorScaleGraph *graph;
+class ColorScaleWidget : public ColorScaleGraph
+{
+    Q_OBJECT
+public:
+    explicit ColorScaleWidget(QWidget *parent = nullptr);
 };
-
-
-
 
 #endif

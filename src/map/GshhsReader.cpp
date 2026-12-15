@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <QFileInfo>
 #include "GshhsReader.h"
 
 //==========================================================
@@ -240,6 +241,9 @@ QString GshhsReader::getFileName_rivers (int quality) {
 //-----------------------------------------------------------------------
 bool GshhsReader::gshhsFilesExists(int quality)
 {
+    const QString base = fpath + "/rangs_" + QString::number(4-quality);
+    if (!QFileInfo(base + ".cat").isReadable() || !QFileInfo(base + ".cel").isReadable())
+        return false;
     if (zu_can_read_file (qPrintable(getFileName_gshhs(quality))) == 0)
         return false;
     if (zu_can_read_file (qPrintable(getFileName_boundaries(quality))) == 0)
@@ -609,7 +613,7 @@ void GshhsReader::selectBestQuality(Projection *proj)
 		bestQuality = 1;
 	else if (proj->getCoefremp() > 0.2)
 		bestQuality = 2;
-	else if (proj->getCoefremp() > 0.005)
+	else if (proj->getCoefremp() > 0.04)
 		bestQuality = 3;
 	else
 		bestQuality = 4;

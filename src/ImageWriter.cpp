@@ -116,8 +116,8 @@ QImage * ImageWriter::createImage (
 	bool showDateCursor = dial.getShowDateCursor ();
 	bool showColorScale = dial.getShowColorScale ();
 	
-	int HDateChooser = showDateCursor ? 16 : 0;
-	int WColorScale = showColorScale ? 32 : 0;
+	int HDateChooser = showDateCursor ? 64 : 0;
+	int WColorScale = showColorScale ? 88 : 0;
 	
 	if (dial.getResizeAfter() && (W!=Winit || H!=Hinit) )
 	{
@@ -137,6 +137,7 @@ QImage * ImageWriter::createImage (
 	if (pixmap) {
 		image = new QImage (W, H, QImage::Format_RGB32);
 		if (image) {
+            image->fill(QApplication::palette().color(QPalette::Window));
 			QPainter pntimage (image);
 			pntimage.drawPixmap (0, 0, *pixmap);
 			if (showDateCursor) {

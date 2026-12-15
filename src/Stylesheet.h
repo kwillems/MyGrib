@@ -36,13 +36,19 @@ inline QString mainWindowStyle(bool dark)
         #mainToolBar QToolButton#qt_toolbar_ext_button {padding:0;}
         #mainToolBar QToolButton:hover, #mapZoom QToolButton:hover {background:%5;}
         #mainToolBar QToolButton:checked, #mapZoom QToolButton:pressed {background:#086cdb;color:white;}
-        #mainToolBar QToolButton:disabled, #mainToolBar QComboBox:disabled {color:%6;}
-        #mainToolBar QComboBox {background:%4;color:%2;border:1px solid %3;
+        #mainToolBar QToolButton:disabled, #mapBadge QComboBox:disabled {color:%6;}
+        #mapBadge QComboBox {background:%4;color:%2;border:1px solid %3;
                                 border-radius:7px;padding:6px 10px;}
-        #mainToolBar QComboBox QAbstractItemView {background:%4;color:%2;selection-background-color:#086cdb;selection-color:white;}
-        #mapZoom {background:%7;border:1px solid %3;border-radius:10px;}
+        #mapBadge QComboBox QAbstractItemView {background:%4;color:%2;selection-background-color:#086cdb;selection-color:white;}
+        #mapBadge QLabel {color:%2;font-weight:600;}
+        #mapBadge QToolButton {background:transparent;color:%2;font-size:20px;border-radius:6px;padding:2px 6px;}
+        #mapBadge QToolButton:hover {background:%5;}
+        #mapBadge QToolButton:disabled {color:%6;}
+        #mapBadge, #mapZoom, #BoardPanel {background:%7;border:1px solid %3;border-radius:10px;}
         #mapZoom QToolButton {font-size:21px;padding:0;}
-        #BoardPanel::title, #ColorScaleWidget::title {background:%4;color:%2;padding:6px;}
+        #BoardPanel QLabel#weatherTitle {font-weight:600;padding:8px 10px;}
+        #BoardPanel QScrollArea, #BoardPanel QWidget#qt_scrollarea_viewport, #weatherReadings,
+        #ColorScaleWidget {background:transparent;}
         #BoardPanel QFrame#reading {background:%4;border:1px solid %3;border-radius:6px;padding:4px;}
         #BoardPanel QScrollBar:vertical {background:%1;width:10px;margin:0;}
         #BoardPanel QScrollBar::handle:vertical {background:%6;min-height:26px;border-radius:4px;}

@@ -178,10 +178,10 @@ public slots:
         QToolBar     *toolBar;
         QMenu *compactLayers = nullptr;
         QList<QAction *> quickLayers;
-        BoardPanel   *boardPanel;
+        BoardPanel   *boardPanel = nullptr;
         QStatusBar   *statusBar;
 		DateChooser  *dateChooser;
-		ColorScaleWidget *colorScaleWidget;
+		ColorScaleWidget *colorScaleWidget = nullptr;
 
         QString errorMessage;
         QNetworkReply *reply;
@@ -230,6 +230,12 @@ public slots:
 		void closeEvent (QCloseEvent *) {QApplication::quit();}
 		void moveEvent  (QMoveEvent *event);
 		void resizeEvent(QResizeEvent *event);
+        void layoutMapControls();
+        void updateMapBadge(DataCode layer);
+        bool eventFilter(QObject *, QEvent *) override;
+        QFrame *mapZoom = nullptr;
+        QFrame *mapBadge = nullptr;
+        QLabel *mapLayer = nullptr;
 		void createToolBar ();
 		void autoClose ();
         QString findMaintenanceTool();

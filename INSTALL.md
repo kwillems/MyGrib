@@ -6,7 +6,7 @@ The Qt 5 source remains available at tag `v1.3.0-beta.1`.
 ## Apple Silicon
 
 Use a native arm64 terminal with Xcode Command Line Tools and Homebrew.
-From the root of the `modernize/qt6` checkout, run
+From the root of the checkout, run
 
 ```sh
 brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
@@ -14,6 +14,14 @@ brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
 ctest --test-dir build-qt6-arm64 --output-on-failure
 open -n build-qt6-arm64/src/XyGrib.app
 ```
+
+For more detailed coastlines, use `./mac-arm64.sh --high-res`. The first run
+downloads the optional OpenGribs map archive (68 MB) into the build directory.
+The script verifies its SHA-256 checksum and installs the 200 m and 100 m
+levels in the app before signing. Existing map preferences are retained.
+Choose Map → Map quality → Resolution 5 and zoom in to see the finest detail.
+GRIB resolution is unchanged. Use a fresh build directory for a standard
+bundle after a high-resolution build.
 
 The development app uses Homebrew libraries and the checked-in translations.
 Its separate build directory preserves the Qt 5 build. Both apps use the same

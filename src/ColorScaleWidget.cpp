@@ -43,43 +43,32 @@ void ColorScaleGraph::setColorScale (DataColors *datacolors, const DataCode& dtc
 //---------------------------------------------------------------
 void ColorScaleGraph::paintEvent (QPaintEvent *)
 {
-	int W=width(), H=height();		
-    QPainter pnt(this);
-	QColor bgcolor, fgcolor;
-	int dh = 16;
-	pnt.fillRect (0,0,W,dh, palette().color(QPalette::Window));
-	bgcolor = Util::getSetting("landColor", QColor(200,200,120)).value<QColor>();
-	pnt.fillRect (0,dh,W,H-dh, bgcolor);
-	int i;
-	if (sc) {
-		pnt.setPen(palette().color(QPalette::WindowText));
-		QFont font = Font::getFont(FONT_ColorScale);
-		font.setBold (true);
-		pnt.setFont (font);
-		pnt.drawText (0, 0, W,dh, Qt::AlignHCenter|Qt::AlignVCenter, Util::getDataUnit (dtc));
-		int nb = sc->colors.size();
-		if (nb == 0)
-				return;
-		pnt.setFont (Font::getFont(FONT_ColorScale));
-		int h1;
-		int hc = (H-dh)/nb;
-		QRgb rgb;
-		for (i=0; i<nb; i++) {
-			// Background
-			double v = sc->colors[i]->vmax;
-			rgb = datacolors->getDataCodeColor (dtc, v, true);
-			bgcolor.setRgba (rgb);
-			h1 = dh + (nb-i-1)*hc;
-			pnt.fillRect (0, h1, W,hc, bgcolor);
-			//DBG("i=%d H=%d dh=%d : h1=%d : (%d %d %d)", i,H,dh, h1, r,g,b);
-			
-			// Foreground (value)
-			pnt.setPen (DataColors::getContrastedColor (bgcolor));
-			QString sval = formatValue (v);
-			//pnt.drawText (0, h1, W,hc, Qt::AlignHCenter|Qt::AlignTop, sval);
-			pnt.drawText (0, h1, W,hc, Qt::AlignHCenter|Qt::AlignVCenter, sval);
-		}
-	}
+    if (!sc || sc->colors.empty()) return;
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing);
+    QColor paper = palette().color(QPalette::Window);
+    paper.setAlpha(232);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(paper);
+    painter.drawRoundedRect(rect(), 12, 12);
+    painter.setPen(palette().color(QPalette::WindowText));
+    const int line = painter.fontMetrics().height() + 2;
+    painter.drawText(0, 4, width(), line, Qt::AlignCenter, Util::getDataUnit(dtc));
+    const int count = sc->colors.size();
+    const int bottom = height() - line/2 - 4;
+    const int span = bottom - 2*line;
+    if (span < line) return;
+    const int stride = qMax(1, int(std::ceil(double(count)*line/span)));
+    for (int i = 0; i < count; ++i) {
+        const double value = sc->colors[i]->vmax;
+        const int y = bottom - (i+1)*span/count;
+        const int end = bottom - i*span/count;
+        painter.fillRect(9, y, 16, end-y,
+                         QColor::fromRgba(datacolors->getDataCodeColor(dtc, value, true)));
+        if (i % stride == 0)
+            painter.drawText(28, (y+end-line)/2, width()-34, line,
+                             Qt::AlignRight | Qt::AlignVCenter, formatValue(value).trimmed());
+    }
 }
 //------------------------------------------------------------
 QString ColorScaleGraph::formatValue (double v)
@@ -131,22 +120,9 @@ QString ColorScaleGraph::formatValue (double v)
 
 //================================================================
 ColorScaleWidget::ColorScaleWidget (QWidget *parent)
-    : QDockWidget(parent)
+    : ColorScaleGraph(parent)
 {
-	this->setObjectName ("ColorScaleWidget");
-	this->setAllowedAreas (Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
-	this->setWindowTitle (tr("Colors"));
-	setMinimumWidth (15);
-	setMaximumWidth (40);
-	
-	graph = new ColorScaleGraph (this);
-    assert(graph);
-	setWidget (graph);
-	
-	setVisible (true);
-}
-//---------------------------------------------------------------
-void ColorScaleWidget::setColorScale (DataColors *datacolors, const DataCode& dtc)
-{
-	graph->setColorScale (datacolors, dtc);
+    setObjectName("ColorScaleWidget");
+    setFixedWidth(88);
+    setAttribute(Qt::WA_TransparentForMouseEvents);
 }

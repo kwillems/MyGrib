@@ -266,14 +266,39 @@ void BoardPanel::showDataPointInfo (
 			s = tr("whitecap (prob)","Tr: SHORT TAG")+QString(": %1").arg(Util::formatWhiteCap (pf.wave_wcap_prbl,true));
 		}
 		else
-			s = tr("whitecap (prob)","Tr: SHORT TAG")+": ";
+			s.clear();
 		lbWaves_wcap.setText (s);
 	}
 
+    // Keep the user’s row selection independent of data at this position.
+    cellWind->setAvailable(!lbWindSpeed.text().isEmpty());
+    cellGust->setAvailable(!lbGUSTsfc.text().isEmpty());
+    cellCurrent->setAvailable(!lbCurrentSpeed.text().isEmpty());
+    cellPressure->setAvailable(!lbPres.text().isEmpty());
+    cellRain->setAvailable(!lbRain.text().isEmpty());
+    cellTemp->setAvailable(!lbTemp.text().isEmpty());
+    cellTempMinMax->setAvailable(!lbTempMin.text().isEmpty() || !lbTempMax.text().isEmpty());
+    cellClouds->setAvailable(!lbCloud.text().isEmpty());
+    cellHumidRel->setAvailable(!lbHumid.text().isEmpty());
+    cellDewPoint->setAvailable(!lbDewPoint.text().isEmpty());
+    cellWaterTemp->setAvailable(!lbWaterTemp.text().isEmpty());
+    cellIsotherm0->setAvailable(!lbIsotherm0HGT.text().isEmpty());
+    cellSnowDepth->setAvailable(!lbSnowDepth.text().isEmpty());
+    cellCAPECIN->setAvailable(!lbCAPEsfc.text().isEmpty() || !lbCINsfc.text().isEmpty());
+    cellReflect->setAvailable(!lbReflect.text().isEmpty());
+    cellAltitude->setAvailable(pf.hasAltitudeData);
+    bool waves = false;
+    for (auto *label : {&lbWaves_sig, &lbWaves_max, &lbWaves_swl, &lbWaves_wnd,
+                        &lbWaves_pri, &lbWaves_sec, &lbWaves_wcap}) {
+        label->setVisible(!label->text().isEmpty());
+        waves |= !label->text().isEmpty();
+    }
+    cellWaves->setAvailable(waves);
 }
 //===================================================================================
 QString BoardPanel::formatWave (const QString &title, float ht, float dir, float per)
 {
+	if (!GribDataIsDef(ht) && !GribDataIsDef(dir) && !GribDataIsDef(per)) return {};
 	QString r = title;
 	
 	QString s;
@@ -300,10 +325,10 @@ QString BoardPanel::formatWave (const QString &title, float ht, float dir, float
 //===================================================================================
 //===================================================================================
 BoardPanel::BoardPanel (QWidget *parent)
-    : QDockWidget (parent)
+    : QFrame (parent)
 {
 	this->setObjectName ("BoardPanel");
-	this->setAllowedAreas (Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
+	setCursor(Qt::ArrowCursor);
 	this->setWindowTitle (tr("Weather data"));
 	lastDefinedTempAltitude = Altitude (LV_TYPE_NOT_DEFINED,0);
 	
@@ -616,9 +641,17 @@ void BoardPanel::createInterface ()
 //	mainFrameLay->setSizeConstraint (QLayout::SetMinimumSize);
 	scrollarea = new QScrollArea ();
 	scrollarea->setFrameStyle(QFrame::NoFrame);
-	this->setWidget (scrollarea);
+	auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(2,2,2,2);
+    layout->setSpacing(0);
+    auto *title = new QLabel(windowTitle(),this);
+    title->setObjectName("weatherTitle");
+    layout->addWidget(title);
+    layout->addWidget(scrollarea);
 	scrollarea->setWidget (mainFrame);
     scrollarea->setWidgetResizable(true);
+    mainFrame->setAutoFillBackground(false);
+    scrollarea->viewport()->setAutoFillBackground(false);
 	
 	cellPosition = new BoardPanelCell (mainFrame, mainFrameLay);
 	cellWind = new BoardPanelCell (mainFrame, mainFrameLay);
@@ -647,43 +680,42 @@ void BoardPanel::createInterface ()
         cellPosition->setLayout (hlay);
 		
     hlay = newQHBoxLayout ();
-		hlay->addStretch (100);
 		lbWindTitle.setText (tr("Wind")+"\n"+"10 m");
-        hlay->addWidget(&lbWindTitle, 0, Qt::AlignRight);
+        hlay->addWidget(&lbWindTitle, 10, Qt::AlignLeft);
         hlay->addWidget(&lbWindDir, 0, Qt::AlignRight);
         hlay->addWidget(&lbWindBf, 0, Qt::AlignRight);
         hlay->addWidget(&lbWindSpeed, 0, Qt::AlignRight);
         cellWind->setLayout(hlay);
 
 	hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Wind gust")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Wind gust")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbGUSTsfc, 0, Qt::AlignRight);
         cellGust->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Current")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Current")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbCurrentDir, 0, Qt::AlignRight);
         hlay->addWidget(&lbCurrentSpeed, 0, Qt::AlignRight);
         cellCurrent->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Pressure")+" (MSL)"), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Pressure")+" (MSL)"), 10, Qt::AlignLeft);
         hlay->addWidget(&lbPres, 0, Qt::AlignRight);
         cellPressure->setLayout(hlay);
 		
     hlay = newQHBoxLayout ();
 		lbTempTitle.setText (tr("Temperature"));
-        hlay->addWidget(&lbTempTitle, 10, Qt::AlignRight);
+        hlay->addWidget(&lbTempTitle, 10, Qt::AlignLeft);
         hlay->addWidget(&lbTemp, 0, Qt::AlignRight);
         cellTemp->setLayout(hlay);
 
 	hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Dew point")+" (2 m)"), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Dew point")+" (2 m)"), 10, Qt::AlignLeft);
         hlay->addWidget(&lbDewPoint, 0, Qt::AlignRight);
         cellDewPoint->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Sea temp.")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Sea temp.")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbWaterTemp, 0, Qt::AlignRight);
         cellWaterTemp->setLayout(hlay);
 
@@ -695,43 +727,43 @@ void BoardPanel::createInterface ()
         cellTempMinMax->setLayout(hlay);
 		
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Precipitation")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Precipitation")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbRain, 0, Qt::AlignRight);
         cellRain->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Cloud cover")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Cloud cover")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbCloud, 0, Qt::AlignRight);
         cellClouds->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Relative humidity")+" (2 m)"), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Relative humidity")+" (2 m)"), 10, Qt::AlignLeft);
         hlay->addWidget(&lbHumid, 0, Qt::AlignRight);
         cellHumidRel->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Isotherm 0°C")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Isotherm 0°C")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbIsotherm0HGT, 0, Qt::AlignRight);
         cellIsotherm0->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Snow depth")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Snow depth")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbSnowDepth, 0, Qt::AlignRight);
         cellSnowDepth->setLayout(hlay);
 
     // added by david
     hlay = newQHBoxLayout ();
-        hlay->addWidget(new QLabel(tr("Composite Reflectivity")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("Composite Reflectivity")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbReflect, 0, Qt::AlignRight);
         cellReflect->setLayout(hlay);
 
     hlay = newQHBoxLayout ();
 		hlay->addStretch (100);
-        hlay->addWidget(new QLabel(tr("CAPE")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("CAPE")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbCAPEsfc, 0, Qt::AlignRight);
-        hlay->addWidget(new QLabel(tr("CIN")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("CIN")), 10, Qt::AlignLeft);
         hlay->addWidget(&lbCINsfc, 0, Qt::AlignRight);
-        hlay->addWidget(new QLabel(tr("J/Kg")), 10, Qt::AlignRight);
+        hlay->addWidget(new QLabel(tr("J/Kg")), 10, Qt::AlignLeft);
         cellCAPECIN->setLayout(hlay);
 
     //--------------------------

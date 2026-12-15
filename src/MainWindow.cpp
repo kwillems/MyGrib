@@ -92,6 +92,7 @@ void MainWindow::InitActionsStatus ()
 	if (colorScaleWidget) { 
 		if (terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk())
 				colorScaleWidget->setColorScale (terre->getGriddedPlotter(), dtc);
+        updateMapBadge(dtc);
 		colorScaleWidget->setVisible (Util::getSetting("showColorScale", true).toBool());
 		menuBar->acView_ShowColorScale->setChecked (Util::getSetting("showColorScale", true).toBool());
 	}
@@ -194,7 +195,7 @@ void MainWindow::InitActionsStatus ()
 
     //----------------------------------------------------------------------
 	// Set map quality
-	int quality = Util::getSetting("gshhsMapQuality", 2).toInt();
+	int quality = qBound(0, Util::getSetting("gshhsMapQuality", 4).toInt(), 4);
     for (int qual=4; qual>=0; qual--) {
         if (! gshhsReader.get()->gshhsFilesExists(qual)) {
             switch (qual) {
@@ -204,7 +205,7 @@ void MainWindow::InitActionsStatus ()
                 case 3: menuBar->acMap_Quality4->setEnabled(false); break;
                 case 4: menuBar->acMap_Quality5->setEnabled(false); break;
             }
-            if (quality > qual)
+            if (quality >= qual)
             	quality = qual-1;
         }
     }
@@ -529,7 +530,7 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
         lay->setSpacing(0);
         lay->addWidget (terre, 0, 0);	
     
-        lay->addWidget (dateChooser, 1, 0);	
+        dateChooser->setParent(terre);
 		
     mainFrame->setLayout (lay);
     this->setCentralWidget (mainFrame);
@@ -557,13 +558,17 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
 	assert (statusBar);
     statusBar->setFont (Font::getFont(FONT_StatusBar));
 
-    boardPanel = new BoardPanel (this);
+    boardPanel = new BoardPanel (terre);
 	assert (boardPanel);
-    this->addDockWidget (Qt::LeftDockWidgetArea, boardPanel);
+    boardPanel->showDataPointInfo(DataPointInfo(nullptr,0,0,0),0);
 
-	colorScaleWidget = new ColorScaleWidget (this);
+	colorScaleWidget = new ColorScaleWidget (terre);
 	assert (colorScaleWidget);
-	this->addDockWidget (Qt::RightDockWidgetArea, colorScaleWidget);
+    for (QWidget *control : QList<QWidget *>{terre,boardPanel,dateChooser,
+            boardPanel->findChild<QWidget *>("weatherReadings")}) {
+        if (control != terre) control->setCursor(Qt::ArrowCursor);
+        control->installEventFilter(this);
+    }
 	
     //--------------------------------------------------
     setMenuBar   (menuBar);
@@ -626,10 +631,31 @@ void MainWindow::createToolBar ()
     icon(menuBar->acSelectToggle,"M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M12 8v8m-4-4h8");
     icon(menuBar->acPanToggle,"M7 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7q0 6-6 6h-2q-3 0-5-4l-3-5q0-3 4 1Z");
     toolBar->addSeparator();
-    icon(menuBar->acDatesGrib_prev,"M15 5l-7 7 7 7");
-    toolBar->addWidget(menuBar->cbDatesGrib);
-    icon(menuBar->acDatesGrib_next,"M9 5l7 7-7 7");
-    toolBar->addSeparator();
+    auto stretch = [this] {
+        auto *space = new QWidget(toolBar);
+        space->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+        toolBar->addWidget(space);
+    };
+    stretch();
+    mapBadge = new QFrame(terre);
+    mapBadge->setObjectName("mapBadge");
+    mapBadge->setCursor(Qt::ArrowCursor);
+    auto *badge = new QHBoxLayout(mapBadge);
+    badge->setContentsMargins(8,5,8,5);
+    mapLayer = new QLabel(mapBadge);
+    badge->addWidget(mapLayer);
+    auto step = [&](QAction *action, const QString &text) {
+        auto *button = new QToolButton(mapBadge);
+        button->setDefaultAction(action);
+        button->setText(text);
+        badge->addWidget(button);
+    };
+    step(menuBar->acDatesGrib_prev,"‹");
+    badge->addWidget(menuBar->cbDatesGrib);
+    step(menuBar->acDatesGrib_next,"›");
+    connect(menuBar->cbDatesGrib,&QComboBox::currentIndexChanged,this,[this] {
+        if (boardPanel && colorScaleWidget) layoutMapControls();
+    });
 
     const bool nl = QLocale().language() == QLocale::Dutch;
     compactLayers = new QMenu(nl ? "Lagen" : "Layers",toolBar);
@@ -657,6 +683,7 @@ void MainWindow::createToolBar ()
     layer(menuBar->acView_TempColors,nl ? "Temperatuur" : "Temperature");
     layer(menuBar->acView_RainColors,nl ? "Neerslag" : "Rain");
     toolBar->addSeparator();
+    stretch();
     icon(menuBar->ac_CreateAnimation,"M6 4l13 8-13 8Z");
     icon(menuBar->acView_ShowBoardPanel,"M3 4h18v16H3ZM9 4v16");
 
@@ -712,10 +739,59 @@ void MainWindow::createToolBar ()
     zoomButton(menuBar->acMap_Zoom_Sel,"⌖");
     zoomButton(menuBar->acMap_Zoom_All,"⤢");
     zoom->adjustSize();
-    zoom->move(12,48);
+    mapZoom = zoom;
 
 }
 //-----------------------------------------------
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((watched == terre && event->type() == QEvent::Resize)
+        || event->type() == QEvent::LayoutRequest || event->type() == QEvent::Show
+        || event->type() == QEvent::Hide)
+        layoutMapControls();
+    return QMainWindow::eventFilter(watched,event);
+}
+
+void MainWindow::updateMapBadge(DataCode layer)
+{
+    const QString name = DataCodeStr::toString_levelShort(layer);
+    QStringList sources;
+    auto *plot = terre->getGriddedPlotter();
+    if (plot && plot->isReaderOk()) {
+        auto *reader = plot->getReader();
+        for (const auto &model : reader->getAllDataCenterModel())
+            sources << DataCodeStr::toString(model) + "  "
+                + Util::formatDateTimeLong(reader->getRefDateForDataCenter(model));
+    }
+    mapLayer->setText(name);
+    mapBadge->setToolTip((QStringList{name} + sources).join("\n"));
+    layoutMapControls();
+}
+
+void MainWindow::layoutMapControls()
+{
+    const int w = terre->width(), h = terre->height();
+    const int margin = 12;
+    const int bottom = h - margin - (dateChooser->isHidden() ? 0 : 76);
+    dateChooser->setGeometry(margin,h-76,qMax(1,w-2*margin),64);
+    const int scaleHeight = qBound(80,bottom-64,560);
+    colorScaleWidget->setGeometry(w-margin-colorScaleWidget->width(),
+        (bottom+48-scaleHeight)/2,colorScaleWidget->width(),scaleHeight);
+    auto *readings = boardPanel->findChild<QWidget *>("weatherReadings");
+    const int panelWidth = qBound(280,readings->minimumSizeHint().width()+24,360);
+    const int panelHeight = qMin(readings->sizeHint().height()+42,
+                                 qMax(70,bottom-mapZoom->height()-2*margin));
+    boardPanel->setGeometry(margin,margin,panelWidth,panelHeight);
+    mapZoom->move(margin,boardPanel->isHidden() ? margin : panelHeight+2*margin);
+    const int left = boardPanel->isHidden() ? 64 : boardPanel->geometry().right()+margin;
+    const int available = w-left-margin;
+    mapLayer->setVisible(available > 500);
+    mapBadge->layout()->activate();
+    const int bw = qMin(available,mapBadge->sizeHint().width());
+    mapBadge->setGeometry(qMax(left,(w-bw)/2),margin,qMax(1,bw),mapBadge->sizeHint().height());
+    mapBadge->setVisible(menuBar->cbDatesGrib->count() > 0);
+}
+
 void MainWindow::moveEvent (QMoveEvent *)
 {
     Util::setSetting("mainWindowPos", pos());
@@ -1244,6 +1320,7 @@ void MainWindow::updateGriddedData ()
 		setMenubarColorMapData (dtc, true);
 		if (colorScaleWidget && terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk()) {
 			colorScaleWidget->setColorScale (terre->getGriddedPlotter(), dtc);
+            updateMapBadge(dtc);
 		}
 		menuBar->acView_useJetSTreamColorMap->setChecked (useJetStreamColorMap);
 		menuBar->acView_useAbsoluteGustSpeed->setChecked (useGustColorAbsolute);
@@ -1951,6 +2028,7 @@ void MainWindow::slotDateGribChanged(int id)
     time_t date = menuBar->getDateGribById (id);
     //printf("id= %d : %d %s\n",id, (int)date, qPrintable(Util::formatDateTimeLong(date)));
     terre->setCurrentDate (date);
+    updateMapBadge(terre->getColorMapData());
     // Ajuste les actions disponibles
 	menuBar->updateCurrentDate (date);
 	dateChooser->setDate (date); 
@@ -2036,7 +2114,7 @@ void MainWindow::applyAppearance()
     auto palette = colorScaleWidget->palette();
     palette.setColor(QPalette::WindowText,QColor(ink));
     palette.setColor(QPalette::Window,QColor(dark ? "#1e3045" : "#fafcff"));
-    colorScaleWidget->widget()->setPalette(palette);
+    colorScaleWidget->setPalette(palette);
     for (auto *button : toolBar->findChildren<QToolButton *>()) {
         auto path = button->property("symbol").toString();
         if (path.isEmpty()) continue;
@@ -2065,10 +2143,8 @@ void MainWindow::applyAppearance()
             button->setText(QLocale().language() == QLocale::Dutch ? "Paneel" : "Panel");
     }
     dateChooser->setProperty("dark",dark);
+    layoutMapControls();
     dateChooser->update();
-    boardPanel->widget()->updateGeometry();
-    auto *readings = boardPanel->findChild<QWidget *>("weatherReadings");
-    if (readings) boardPanel->setMinimumWidth(qMin(360,readings->minimumSizeHint().width()+20));
 }
 
 void MainWindow::statusBar_showSelectedZone()
@@ -2395,6 +2471,7 @@ void MainWindow::slot_GroupColorMap (QAction *act)
     terre->setColorMapData (dtc);
 	if (colorScaleWidget && terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk()) {
  		colorScaleWidget->setColorScale (terre->getGriddedPlotter(), dtc);
+        updateMapBadge(dtc);
 	}
 }
 //--------------------------------------------------------
@@ -2449,6 +2526,7 @@ void MainWindow::slot_GroupAltitude (QAction *act)
     terre->setColorMapData (dtc);
 	if (colorScaleWidget && terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk()) {
 		colorScaleWidget->setColorScale (terre->getGriddedPlotter(), dtc);
+        updateMapBadge(dtc);
 	}
 }
 //-------------------------------------------------

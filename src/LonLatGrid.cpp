@@ -86,7 +86,7 @@ void LonLatGrid::drawLongitude (QPainter &pnt, Projection *proj)
 	double pixperdeg = (int)(proj->getW()/std::abs(max-min));
 	double delta = computeDeltaGrid(&min, pixperdeg);
 	
-	QColor gridColor(40,40,40);
+	QColor gridColor(20,35,50,100);
 	QPen pen (gridColor);
 	pen.setWidthF(0.8);
 	pnt.setPen(pen);
@@ -110,7 +110,7 @@ void LonLatGrid::drawLatitude (QPainter &pnt, Projection *proj)
 	double pixperdeg = (int)(proj->getW()/std::abs(max-min));
 	double delta = computeDeltaGrid(&min, pixperdeg);
 	
-	QColor gridColor(40,40,40);
+	QColor gridColor(20,35,50,100);
 	QPen pen (gridColor);
 	pen.setWidthF(0.8);
 	pnt.setPen(pen);

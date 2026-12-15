@@ -267,8 +267,11 @@ int main (int argc, char *argv[])
                 auto *bar = win->findChild<MenuBar *>();
                 auto *panel = win->findChild<BoardPanel *>();
                 auto *timeline = win->findChild<DateChooser *>();
+                auto *zoom = win->findChild<QFrame *>("mapZoom");
+                auto *badge = win->findChild<QFrame *>("mapBadge");
+                auto *scale = win->findChild<ColorScaleWidget *>();
                 auto *wind = win->findChild<QAction *>("quickWind");
-                ok = bar && panel && timeline && wind && wind->isEnabled()
+                ok = bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
                     && bar->appearanceMenu->actions().size() == 3;
                 if (ok) {
                     const auto previous = Util::getSetting("mainAppearance","auto").toString();
@@ -277,6 +280,15 @@ int main (int argc, char *argv[])
                         const auto key = mode->data().toString();
                         win->resize(key=="dark" ? 800 : 1280,720);
                         QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
+                        const QList<QWidget *> controls{panel,zoom,badge,scale,timeline};
+                        for (auto *control : controls) {
+                            if (!control->isVisible()) continue;
+                            ok = ok && control->parentWidget() == zoom->parentWidget()
+                                && control->parentWidget()->rect().contains(control->geometry());
+                            for (auto *other : controls)
+                                if (other != control && other->isVisible())
+                                    ok = ok && !other->geometry().intersects(control->geometry());
+                        }
                         ok = ok && wind->isVisible() == (key != "dark");
                         ok = ok && mode->isChecked() && !win->grab().isNull();
                         if (key != "auto") ok = ok && timeline->property("dark").toBool() == (key == "dark");

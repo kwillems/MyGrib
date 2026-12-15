@@ -46,7 +46,7 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
 	lastMouseX = -1;
 	lastMouseY = -1;
     setAutoFillBackground (false);
-	drawCartouche = true;
+	drawCartouche = false; // Interactive layer and time are shown in the map badge.
 	
     timerResize = new QTimer(this);
     assert(timerResize);

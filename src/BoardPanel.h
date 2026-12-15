@@ -28,7 +28,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QAction>
 #include <QToolButton>
 #include <QMenu>
-#include <QDockWidget>
+#include <QFrame>
 
 #include "DataPointInfo.h"
 #include "Util.h"
@@ -40,15 +40,20 @@ class BoardPanelCell : public QFrame
 	public:
 		BoardPanelCell (QWidget *parent, QLayout *lay);
 		
-		void setVisible (bool b) {visible=b; QFrame::setVisible(b);}
-		bool isVisible ()        {return visible;}
+		void setVisible (bool b) override {visible=b; QFrame::setVisible(b && available);}
+		void setAvailable(bool b) {
+            if (available == b) return;
+            available=b;
+            QFrame::setVisible(visible && b);
+        }
+        bool isVisible ()        {return visible;}
 		
 	private:
-		bool visible;
+		bool visible = true, available = true;
 };
 
 //----------------------------------------------------------
-class BoardPanel : public QDockWidget
+class BoardPanel : public QFrame
 { Q_OBJECT
 	public:
 		BoardPanel(QWidget *parent);

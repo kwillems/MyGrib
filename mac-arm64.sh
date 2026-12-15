@@ -32,6 +32,9 @@ done
 cp data/img/xyGrib.icns "$resources/"
 test -s "$resources/data/tr/xyGrib_nl.qm"
 test -s "$resources/data/maps/gshhs/gshhs_2.rim"
+if [[ ${1:-} == --high-res ]]; then
+    bash ./mac-maps.sh build-qt6-arm64 "$resources/data/maps/gshhs"
+fi
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 echo "Built $app"
