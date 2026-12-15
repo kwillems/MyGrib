@@ -33,9 +33,25 @@ find "$app/Contents" -type f -print0 > "$stage/files"
 while IFS= read -r -d '' binary; do
     case "$(file -b "$binary")" in *Mach-O*) ;; *) continue ;; esac
     lipo -verify_arch arm64 "$binary"
-    otool -L "$binary" > "$stage/links"
-    awk 'NR > 1 {sub(/^[ \t]+/,""); sub(/ \(compatibility version.*/,""); print}' \
-        "$stage/links" > "$stage/deps"
+    # otool -L also lists LC_ID_DYLIB, the library's own install name.
+    # Inspect load commands instead, including weak and re-exported links.
+    otool -arch arm64 -l "$binary" > "$stage/links"
+    awk '
+        $1 == "cmd" {
+            dependency = ($2 ~ /^LC_(LOAD|LOAD_WEAK|REEXPORT|LOAD_UPWARD|LAZY_LOAD)_DYLIB$/)
+            if ($2 == "LC_SEGMENT_64") valid = 1
+        }
+        dependency && $1 == "name" {
+            sub(/^[[:space:]]*name[[:space:]]+/, "")
+            sub(/ \(offset [0-9]+\)$/, "")
+            print
+            dependency = 0
+        }
+        END { if (!valid) exit 1 }
+    ' "$stage/links" > "$stage/deps" || {
+        echo "Cannot parse Mach-O load commands: $binary" >&2
+        exit 1
+    }
     while IFS= read -r dep; do
         case "$dep" in
             /System/Library/*|/usr/lib/*) continue ;;
