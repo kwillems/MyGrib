@@ -48,6 +48,13 @@ int main (int argc, char *argv[])
     QCoreApplication::setApplicationName("XyGrib");
 
 #ifdef Q_OS_MACOS
+    const QString projData = QDir(QCoreApplication::applicationDirPath()
+                                  + "/../Resources/proj").absolutePath();
+    if (QFile::exists(projData + "/proj.db")) {
+        qputenv("PROJ_DATA", projData.toUtf8());
+        qputenv("PROJ_LIB", projData.toUtf8());
+    }
+
     // Run before settings initialization so user data cannot mask missing files.
     if (app.arguments().contains("--check-bundle")) {
         QDir resources(QCoreApplication::applicationDirPath() + "/../Resources");

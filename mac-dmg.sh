@@ -1,0 +1,73 @@
+#!/bin/bash
+# Package a copy of the development build. Never modify the installed app.
+set -euo pipefail
+cd "$(dirname "$0")"
+[[ $(uname -s) == Darwin && $(uname -m) == arm64 ]] || {
+    echo 'Requires an Apple Silicon Mac.' >&2
+    exit 1
+}
+qt=$(brew --prefix qt@5)
+out="$PWD/build-arm64"
+src="$out/src/XyGrib.app"
+[[ -x "$src/Contents/MacOS/XyGrib" ]] || { echo 'Run ./mac-arm64.sh first.' >&2; exit 1; }
+stage=$(mktemp -d "$out/package.XXXXXXXX")
+mounted=false
+cleanup() {
+    if $mounted; then hdiutil detach "$stage/mount" || return 1; fi
+    rm -rf "$stage"
+}
+trap cleanup EXIT
+mkdir "$stage/image" "$stage/mount"
+app="$stage/image/XyGrib.app"
+ditto "$src" "$app"
+resources="$app/Contents/Resources"
+ditto "$(brew --prefix proj)/share/proj" "$resources/proj"
+test -s "$resources/proj/proj.db"
+cp LICENSE "$resources/XyGrib-LICENSE.txt"
+"$qt/bin/macdeployqt" "$app" -always-overwrite -verbose=1
+test -s "$app/Contents/PlugIns/platforms/libqcocoa.dylib"
+test -s "$resources/qt.conf"
+
+# Check each Mach-O, including Qt plugins that load after startup.
+find "$app/Contents" -type f -print0 > "$stage/files"
+while IFS= read -r -d '' binary; do
+    case "$(file -b "$binary")" in *Mach-O*) ;; *) continue ;; esac
+    lipo -verify_arch arm64 "$binary"
+    otool -L "$binary" > "$stage/links"
+    awk 'NR > 1 {sub(/^[ \t]+/,""); sub(/ \(compatibility version.*/,""); print}' \
+        "$stage/links" > "$stage/deps"
+    while IFS= read -r dep; do
+        case "$dep" in
+            /System/Library/*|/usr/lib/*) continue ;;
+            @rpath/*) target="$app/Contents/Frameworks/${dep#@rpath/}" ;;
+            @loader_path/*) target="$(dirname "$binary")/${dep#@loader_path/}" ;;
+            @executable_path/*) target="$app/Contents/MacOS/${dep#@executable_path/}" ;;
+            *) echo "External dependency: $binary -> $dep" >&2; exit 1 ;;
+        esac
+        [[ -f "$target" ]] || { echo "Missing dependency: $binary -> $dep" >&2; exit 1; }
+    done < "$stage/deps"
+done < "$stage/files"
+
+codesign --force --deep --sign - "$app"
+codesign --verify --deep --strict "$app"
+ln -s /Applications "$stage/image/Applications"
+name=XyGrib-arm64.dmg
+hdiutil create -volname XyGrib -srcfolder "$stage/image" -format UDZO "$stage/$name"
+hdiutil verify "$stage/$name"
+hdiutil attach -readonly -nobrowse -mountpoint "$stage/mount" "$stage/$name"
+mounted=true
+(
+    cd "$stage/mount"
+    codesign --verify --deep --strict XyGrib.app
+    env -i HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" PATH=/usr/bin:/bin \
+        DYLD_PRINT_LIBRARIES=1 ./XyGrib.app/Contents/MacOS/XyGrib --check-bundle \
+        2>"$stage/loaded" || { cat "$stage/loaded" >&2; exit 1; }
+    if grep -E '/opt/homebrew/|/usr/local/(opt|Cellar)/' "$stage/loaded"; then
+        echo 'A Homebrew library was loaded from outside the application.' >&2
+        exit 1
+    fi
+)
+hdiutil detach "$stage/mount"
+mounted=false
+mv -f "$stage/$name" "$out/$name"
+echo "Verified $out/$name"

@@ -19,3 +19,13 @@ jobs:
           app="$PWD/build-arm64/src/XyGrib.app"
           cd "$RUNNER_TEMP"
           "$app/Contents/MacOS/XyGrib" --check-bundle
+      - name: Package and test the mounted disk image
+        timeout-minutes: 10
+        run: ./mac-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XyGrib-arm64
+          path: build-arm64/XyGrib-arm64.dmg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

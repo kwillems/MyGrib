@@ -90,3 +90,18 @@ cmake --build .
 ```
 - Package
  - TBD
+
+### Apple Silicon test disk image
+
+Run `./mac-arm64.sh && ./mac-dmg.sh` from the repository root on Apple
+Silicon. The second script works on a temporary copy, bundles Qt and PROJ
+data, checks linked libraries and runs the resource test from the mounted
+image. It replaces `build-arm64/XyGrib-arm64.dmg` only after successful
+verification. The development app remains in place.
+
+Open the DMG and drag XyGrib to Applications. Use a separate folder if an
+older copy is already installed. This is an ad-hoc signed test build.
+It has no Apple Developer ID or notarization. Gatekeeper may block downloads.
+Before public distribution, review third-party licenses, signing and
+notarization and test on a clean Mac without Homebrew. The build host
+and bundled libraries may limit compatibility with older macOS versions.
