@@ -31,6 +31,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #endif
 
 #include "MainWindow.h"
+#include "ForecastView.h"
+#include <QTableWidget>
+#include <QTemporaryDir>
 #include "Settings.h"
 #include "Version.h"
 #include "Font.h"
@@ -257,8 +260,27 @@ int main (int argc, char *argv[])
     if (cmdLineArgs.contains("--check-startup")) {
         const bool opened = filename.isEmpty() || win->windowTitle().endsWith(QFileInfo(filename).fileName());
         QTimer::singleShot(0, win, [win, opened, foundAppData, &trXygrib, &locales, lang]() {
-            const bool ok = opened && foundAppData && win->isVisible() && !win->grab().isNull()
+            bool ok = opened && foundAppData && win->isVisible() && !win->grab().isNull()
                 && (!locales.contains(lang) || !trXygrib.isEmpty());
+            if (ok && QCoreApplication::arguments().contains("--check-meteotable")) {
+                auto *dialog = win->openForecast(10,40,"Test");
+                auto *view = dialog ? dialog->findChild<ForecastView *>() : nullptr;
+                auto *grid = view ? view->findChild<QTableWidget *>() : nullptr;
+                QTemporaryDir tmp;
+                const auto csv = tmp.filePath("forecast.csv");
+                const auto pdf = tmp.filePath("forecast.pdf");
+                ok = grid && grid->columnCount() && grid->item(0,0)->text() != "–"
+                    && tmp.isValid() && view->writeFile(csv,false) && view->writeFile(pdf,true)
+                    && QFileInfo(pdf).size()>100 && QFileInfo(csv).size()>30;
+                if (ok) {
+                    grid->selectColumn(grid->columnCount()-1);
+                    ok = !dialog->grab().isNull();
+                    if (grid->columnCount()>1) {
+                        win->slotDateGribChanged_prev();
+                        ok = ok && grid->currentColumn() == grid->columnCount()-2;
+                    }
+                }
+            }
             qInfo() << "XyGrib startup" << qVersion() << lang << ok;
             QCoreApplication::exit(ok ? 0 : 1);
         });

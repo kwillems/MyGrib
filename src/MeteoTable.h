@@ -37,7 +37,7 @@ class MeteoTableDialog : public QWidget
     public:
         MeteoTableDialog (
 					GriddedPlotter *plotter, 
-					double lon, double lat, const QString& locationName="");
+					double lon, double lat, const QString& locationName="", QWidget *owner=nullptr);
         ~MeteoTableDialog();
 		
 		void saveFileSYLK (SylkFile &slk);
@@ -52,6 +52,7 @@ class MeteoTableDialog : public QWidget
 		QScrollArea 			*scrollArea;
 		QWidget                 *createDataTable ();
 		QWidget * dataTable;
+        QWidget *overview = nullptr;
 		QVBoxLayout *mainLayout;
 		
 		QScrollArea *hdrscroll;

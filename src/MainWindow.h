@@ -70,6 +70,7 @@ class MainWindow: public QMainWindow
 									 GriddedReader *reader = NULL, 
 									 time_t date = 0
 									);
+        QWidget *openForecast(double lon, double lat, const QString &name);
         void checkUpdates();       
         QString getMTLocation();
 

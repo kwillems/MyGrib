@@ -25,6 +25,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include "MeteoTable.h"
+#include "ForecastView.h"
 #include "GribPlot.h"
 #include "Util.h"
 #include "Settings.h"
@@ -95,8 +96,8 @@ QWidget *MeteoTableDialog::createDataTable ()
 //===================================================================
 MeteoTableDialog::MeteoTableDialog (
 					GriddedPlotter *plotter, 
-					double lon, double lat, const QString& locationName)
-	: QWidget (NULL, Qt::Window)
+					double lon, double lat, const QString& locationName, QWidget *owner)
+	: QWidget (owner, Qt::Window)
 {
 	setProperty ("objectType", "MeteoTableDialog");
 	setFocusPolicy(Qt::StrongFocus);
@@ -114,21 +115,24 @@ MeteoTableDialog::MeteoTableDialog (
     if (!plotter || !plotter->isReaderOk()) {
         QMessageBox::critical (this,
 			tr("Error"),tr("Can't create Meteotable:\n\nNo GRIB file opened."));
-		return;
+		deleteLater();
+        return;
     }
     GriddedReader *reader = plotter->getReader();
     GriddedRecord *record;
     if ((record=reader->getFirstRecord()) == nullptr) {
         QMessageBox::critical (this,
             	tr("Error"),tr("Can't create Meteotable\n\nGRIB area undefined."));
-		return;
+		deleteLater();
+        return;
     }
 	if (!reader->isPointInMap (this->lon, this->lat)) {
 		this->lon += 360;
 		if (!reader->isPointInMap (this->lon, this->lat)) {
 			QMessageBox::critical (this,
 					tr("Error"),tr("Can't create Meteotable:\n\nPoint outside GRIB area."));
-			return;
+			deleteLater();
+            return;
 		}
 	}
 	//======================================================================
@@ -159,10 +163,10 @@ MeteoTableDialog::MeteoTableDialog (
 	for (auto dcm : allDcm) {
 			if (srefdates != "")
 			srefdates += "\n";
-		srefdates += tr("Reference date: ")
-					+ DataCodeStr::toString (dcm)
-					+": " 
-					+ Util::formatDateTimeLong(reader->getRefDateForDataCenter(dcm));
+		const QString model = DataCodeStr::toString(dcm).trimmed();
+            srefdates += tr("Reference date: ")
+                    + (model.isEmpty() ? QString() : model + " · ")
+                    + Util::formatDateTimeLong(reader->getRefDateForDataCenter(dcm));
 	}
 	QLabel *lbdate = new QLabel(srefdates);
     lbdate->setObjectName("lbdate");
@@ -187,23 +191,42 @@ MeteoTableDialog::MeteoTableDialog (
 	connect(btExport, SIGNAL(clicked()), this, SLOT(slotBtExport()));
 	
 	//-------------------------------
-	mainLayout->addWidget (lbpos);
-	mainLayout->addWidget (lbdate);
-	mainLayout->addWidget (dataTable);	
-	mainLayout->addWidget (framebts, 0, Qt::AlignHCenter);
-
-	// taille par défaut pour la 1ère ouverture
-	adjustSize();
-	int w = 800;
-	int h = this->height()+80;
-    resize( Util::getSetting("meteoTableDialogSize", QSize(w,h)).toSize() );
+	const bool nl = QLocale().language() == QLocale::Dutch;
+    setWindowTitle((nl ? "Meteotabel — " : "Meteotable — ") + windowTitle());
+    auto *classic = new QPushButton(nl ? "Klassiek" : "Classic");
+    classic->setCheckable(true);
+    setStyleSheet(styleSheet() + QStringLiteral(
+        "#mtd {background:#162233;} #lbpos, #lbdate {background:#162233;color:#ebf3ff; padding-left:10px;}"
+        "#lbpos {font-weight:bold;font-size:16px;}"
+        "#lbdate {color:#bacde5;} #mtd QPushButton {min-width:0;}"
+        "#mtd > QPushButton {background:#293c54;color:white;border:1px solid #405672;border-radius:6px;padding:7px 16px;}"));
+    auto *top = new QHBoxLayout;
+    top->addWidget(lbpos,1);
+    top->addWidget(classic);
+    mainLayout->addLayout(top);
+    mainLayout->addWidget(lbdate);
+    auto *view = new ForecastView(meteoTableWidget->getListPinfos(), locationName+" "+position, this);
+    overview = view;
+    view->followDate(plotter->getCurrentDate());
+    mainLayout->addWidget(view);
+    mainLayout->addWidget(dataTable);
+    mainLayout->addWidget(framebts,0,Qt::AlignHCenter);
+    framebts->hide();
+    dataTable->hide();
+    connect(classic,&QPushButton::toggled,this,[this,classic,framebts,nl](bool on){
+        classic->setText(on ? (nl ? "Overzicht" : "Overview") : (nl ? "Klassiek" : "Classic"));
+        overview->setVisible(!on);
+        dataTable->setVisible(on);
+        framebts->setVisible(on);
+    });
+    resize(Util::getSetting("forecast/size", QSize(1120,730)).toSize());
     show();
 
 }
 //-----------------------------------------
 MeteoTableDialog::~MeteoTableDialog()
 {
-	Util::setSetting("meteoTableDialogSize", size());
+	if (overview) Util::setSetting("forecast/size", size());
     delete optionsDialog;
 }
 
@@ -225,6 +248,7 @@ void MeteoTableDialog::slotOptionsChanged()
 	mainLayout->removeWidget (dataTable);
 	dataTable = createDataTable ();
 	mainLayout->insertWidget (index, dataTable);
+    dataTable->setVisible(overview->isHidden());
 }
 
 //-----------------------------------------

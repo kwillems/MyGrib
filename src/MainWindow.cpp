@@ -33,6 +33,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "MainWindow.h"
 #include "MeteoTable.h"
+#include "ForecastView.h"
 #include "POI_Editor.h"
 #include "Font.h"
 #include "Util.h"
@@ -1282,28 +1283,37 @@ void MainWindow::slotFile_Close()
 }
 
 //-------------------------------------------------
-void MainWindow::slotOpenMeteotablePOI (POI* poi)
+QWidget *MainWindow::openForecast(double lon, double lat, const QString &name)
 {
-	GriddedPlotter *griddedPlot = terre->getGriddedPlotter();
-	if (griddedPlot && griddedPlot->isReaderOk())
-	{
-		new MeteoTableDialog (
-			griddedPlot,
-			poi->getLongitude(), poi->getLatitude(), poi->getName());
-	}
+    auto *plot = terre->getGriddedPlotter();
+    if (!plot || !plot->isReaderOk()) return nullptr;
+    auto *dialog = new MeteoTableDialog(plot,lon,lat,name,this);
+    auto *view = dialog->findChild<ForecastView *>();
+    if (!view) return nullptr;
+    connect(view,&ForecastView::dateRequested,this,[this](time_t date){
+        for (int i=0; i<menuBar->cbDatesGrib->count(); ++i) {
+            if (menuBar->getDateGribById(i) == date) {
+                slotDateGribChanged(i);
+                break;
+            }
+        }
+    });
+    connect(menuBar->cbDatesGrib,&QComboBox::currentIndexChanged,view,[this,view](int i){
+        if (i>=0) view->followDate(menuBar->getDateGribById(i));
+    });
+    return dialog;
 }
-//-------------------------------------------------
-void MainWindow::slotOpenMeteotable ()
+
+void MainWindow::slotOpenMeteotablePOI(POI *poi)
 {
-	double lon, lat;
-	proj->screen2map(mouseClicX,mouseClicY, &lon, &lat);
-	GriddedPlotter *griddedPlot = terre->getGriddedPlotter();
-	if (griddedPlot && griddedPlot->isReaderOk())
-	{
-		new MeteoTableDialog (
-			griddedPlot,
-			lon, lat, "");
-	}
+    openForecast(poi->getLongitude(),poi->getLatitude(),poi->getName());
+}
+
+void MainWindow::slotOpenMeteotable()
+{
+    double lon, lat;
+    proj->screen2map(mouseClicX,mouseClicY,&lon,&lat);
+    openForecast(lon,lat,"");
 }
 //-------------------------------------------------
 // added by Tim Holtschneider, 05.2010

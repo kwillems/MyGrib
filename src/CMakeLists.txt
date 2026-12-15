@@ -46,6 +46,7 @@ MapDrawer.h
 MenuBar.h
 Metar.h
 MeteoTable.h
+ForecastView.h
 MeteoTableWidget.h
 MeteotableOptionsDialog.h
 RegularGridded.h
@@ -95,6 +96,7 @@ MapDrawer.cpp
 MenuBar.cpp
 Metar.cpp
 MeteoTable.cpp
+ForecastView.cpp
 MeteoTableWidget.cpp
 MeteotableOptionsDialog.cpp
 SkewT.cpp
