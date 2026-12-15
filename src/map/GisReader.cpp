@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <algorithm>
 #include <QRegion>
+#include <QPainterPath>
 
 #include "GisReader.h"
 
@@ -205,11 +206,13 @@ void GisCity::drawCityName (QPainter *pnt, QRect *rectName)
 	// Warning: getRectName must be called first !!!
     const QColor ink(16,43,65);
     pnt->save();
-    pnt->setPen(Qt::NoPen);
-    pnt->setBrush(QColor(250,253,255,216));
-    pnt->drawRoundedRect(*rectName, 4, 4);
-    pnt->setPen(ink);
-    pnt->drawText(*rectName, Qt::AlignCenter, name);
+    QPainterPath text;
+    text.addText(0,0,pnt->font(),name);
+    text.translate(QPointF(rectName->center()) - text.boundingRect().center());
+    pnt->setPen(QPen(QColor(8,29,48,215), 2.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    pnt->setBrush(Qt::NoBrush);
+    pnt->drawPath(text);
+    pnt->fillPath(text,Qt::white);
     pnt->setPen(QPen(Qt::white,1.2));
     pnt->setBrush(ink);
     pnt->drawEllipse(QPoint(x0,y0),3,3);

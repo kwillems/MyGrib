@@ -16,10 +16,12 @@ inline QString windPalettePath()
                           + "/../Resources/data/colors/colors_wind_kts.txt";
     QFile palette(configured);
     if (QFileInfo(bundled).isReadable() && QFileInfo(configured) != QFileInfo(bundled)
-        && palette.open(QIODevice::ReadOnly)
-        && QCryptographicHash::hash(palette.readAll(), QCryptographicHash::Sha256).toHex()
-            == "7f6da8c33a152bd74256679ca505980e606c79f8654b61b97662163e414dda48")
-        return bundled;
+        && palette.open(QIODevice::ReadOnly)) {
+        const auto hash = QCryptographicHash::hash(palette.readAll(), QCryptographicHash::Sha256).toHex();
+        if (hash == "7f6da8c33a152bd74256679ca505980e606c79f8654b61b97662163e414dda48"
+            || hash == "f72573f5e5998263874d56e22e3639cb90d5366b2975c706240e232e77d33e57")
+            return bundled;
+    }
 #endif
     return configured;
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "ColorScale.h"
 #include <QWidget>
 #include <QDateTime>
 #include <vector>
@@ -24,6 +25,7 @@ signals:
     void dateRequested(time_t date);
 
 private:
+    ColorScale windScale;
     enum Metric { Wind, Direction, Gust, Beaufort, Height, Period, Pressure, Temperature, Rain,
         Current, CurrentDir, Water, WaveDir, MaxHeight, MaxPeriod, MaxDir,
         SeaHeight, SeaPeriod, SeaDir, SwellHeight, SwellPeriod, SwellDir,

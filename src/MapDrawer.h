@@ -83,7 +83,6 @@ friend class Terrain;	// TODO (or not) getters setters
 	private:
 		QPixmap     *imgEarth;   // images précalculées pour accélérer l'affichage
 		QPixmap     *imgAll;
-        QPixmap landTint;
 		
 		std::shared_ptr<GshhsReader> gshhsReader;
 		

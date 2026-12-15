@@ -127,7 +127,7 @@ void MainWindow::InitActionsStatus ()
     menuBar->setIsobarsStep(Util::getSetting("isobarsStep", 2).toInt());
     terre->setIsobarsStep(Util::getSetting("isobarsStep", 2).toInt());
     menuBar->acView_Isobars->setChecked(Util::getSetting("showIsobars", true).toBool());
-    menuBar->acView_IsobarsLabels->setChecked(Util::getSetting("showIsobarsLabels", false).toBool());
+    menuBar->acView_IsobarsLabels->setChecked(Util::getSetting("showIsobarsLabels", true).toBool());
     menuBar->acView_PressureMinMax->setChecked(Util::getSetting("showPressureMinMax", false).toBool());
 
     menuBar->setIsotherms0Step (Util::getSetting("isotherms0Step", 100).toInt());

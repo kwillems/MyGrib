@@ -50,14 +50,38 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
     paper.setAlpha(232);
     painter.setPen(Qt::NoPen);
     painter.setBrush(paper);
-    painter.drawRoundedRect(rect(), 12, 12);
+    painter.drawRect(rect());
     painter.setPen(palette().color(QPalette::WindowText));
     const int line = painter.fontMetrics().height() + 2;
-    painter.drawText(0, 4, width(), line, Qt::AlignCenter, Util::getDataUnit(dtc));
+    const bool wind = dtc.dataType == GRB_WIND_SPEED || dtc.dataType == GRB_PRV_WIND_XY2D
+        || dtc.dataType == GRB_WIND_GUST;
+    QString unit = Util::getDataUnit(dtc);
+    if (wind && unit == "kts") unit = "kn";
+    painter.drawText(0, 4, width(), line, Qt::AlignCenter, unit);
     const int count = sc->colors.size();
     const int bottom = height() - line/2 - 4;
     const int span = bottom - 2*line;
     if (span < line) return;
+    if (wind && count > 1 && sc->colors.back()->vmax > sc->colors.front()->vmax) {
+        const double low = sc->colors.front()->vmax;
+        const double high = sc->colors.back()->vmax;
+        const bool smooth = Util::getSetting("colorMapSmooth",true).toBool();
+        painter.setRenderHint(QPainter::Antialiasing,false);
+        for (int dy=0; dy<=span; ++dy) {
+            const double value = low + (high-low)*dy/span;
+            painter.fillRect(8,bottom-dy,18,1,QColor::fromRgba(sc->getColor(value,smooth)));
+        }
+        // Keep ticks proportional to the physical speed, even with uneven colour stops.
+        const int ticks = qMin(15,span/line);
+        for (int i=0; i<=ticks; ++i) {
+            const int y = bottom - qRound(double(i)*span/ticks);
+            const double value = low + (high-low)*i/ticks;
+            painter.drawLine(26,y,31,y);
+            painter.drawText(32,y-line/2,width()-37,line,Qt::AlignRight | Qt::AlignVCenter,
+                             formatValue(value).trimmed());
+        }
+        return;
+    }
     const int stride = qMax(1, int(std::ceil(double(count)*line/span)));
     for (int i = 0; i < count; ++i) {
         const double value = sc->colors[i]->vmax;

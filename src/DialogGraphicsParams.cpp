@@ -198,20 +198,20 @@ void DialogGraphicsParams::initInterface()
 	
 	inputSeaBordersLine->setValues (
 				Util::getSetting("seaBordersLineWidth", 1.4).toDouble(),
-				Util::getSetting("seaBordersLineColor", QColor(19,49,71)).value<QColor>(),
-				1.4,  QColor(19,49,71) );
+				Util::getSetting("seaBordersLineColor", QColor(0,218,250)).value<QColor>(),
+				1.4,  QColor(0,218,250) );
 	inputBoundariesLine->setValues (
 				Util::getSetting("boundariesLineWidth", 1.4).toDouble(),
-				Util::getSetting("boundariesLineColor", QColor(40,40,40)).value<QColor>(),
-				1.4,  QColor(40,40,40) );
+				Util::getSetting("boundariesLineColor", QColor(66,225,250)).value<QColor>(),
+				1.4,  QColor(66,225,250) );
 	inputRiversLine->setValues (
 				Util::getSetting("riversLineWidth", 1.0).toDouble(),
-				Util::getSetting("riversLineColor", QColor(50,50,150)).value<QColor>(),
-				1.0,  QColor(50,50,150) );
+				Util::getSetting("riversLineColor", QColor(93,156,188)).value<QColor>(),
+				1.0,  QColor(93,156,188) );
 	inputIsobarsLine->setValues (
-				Util::getSetting("isobarsLineWidth", 2.0).toDouble(),
-				Util::getSetting("isobarsLineColor", QColor(80,80,80)).value<QColor>(),
-				2.0,  QColor(80,80,80) );
+				Util::getSetting("isobarsLineWidth", 1.1).toDouble(),
+				Util::getSetting("isobarsLineColor", QColor(242,250,255)).value<QColor>(),
+				1.1,  QColor(242,250,255) );
 	inputIsotherms0Line->setValues (
 				Util::getSetting("isotherms0LineWidth", 1.6).toDouble(),
 				Util::getSetting("isotherms0LineColor", QColor(200,120,100)).value<QColor>(),

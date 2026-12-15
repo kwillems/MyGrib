@@ -25,7 +25,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QPainter>
 
 #include "MapDrawer.h"
-#include <QBitmap>
 #include "LonLatGrid.h"
 #include "Font.h"
 #include "DataQString.h"
@@ -85,7 +84,7 @@ void MapDrawer::initGraphicsParameters()
     showLonLatGrid   = Util::getSetting("showLonLatGrid", true).toBool();
 
     showIsobars  = Util::getSetting("showIsobars", true).toBool();
-    showIsobarsLabels = Util::getSetting("showIsobarsLabels", false).toBool();
+    showIsobarsLabels = Util::getSetting("showIsobarsLabels", true).toBool();
     isobarsStep = Util::getSetting("isobarsStep", 2).toDouble();
     showPressureMinMax = Util::getSetting("showPressureMinMax", false).toBool();
 
@@ -135,17 +134,17 @@ void MapDrawer::updateGraphicsParameters()
     landColor = Util::getSetting("landColor", QColor(239,234,213)).value<QColor>();
 
     seaBordersPen.setCapStyle(Qt::RoundCap);
-    seaBordersPen.setColor(Util::getSetting("seaBordersLineColor", QColor(19,49,71)).value<QColor>());
+    seaBordersPen.setColor(Util::getSetting("seaBordersLineColor", QColor(0,218,250)).value<QColor>());
     seaBordersPen.setWidthF(Util::getSetting("seaBordersLineWidth", 1.4).toDouble());
 
-    boundariesPen.setColor(Util::getSetting("boundariesLineColor", QColor(40,40,40)).value<QColor>());
+    boundariesPen.setColor(Util::getSetting("boundariesLineColor", QColor(66,225,250)).value<QColor>());
     boundariesPen.setWidthF(Util::getSetting("boundariesLineWidth", 1.4).toDouble());
 
-    riversPen.setColor(Util::getSetting("riversLineColor", QColor(50,50,150)).value<QColor>());
+    riversPen.setColor(Util::getSetting("riversLineColor", QColor(93,156,188)).value<QColor>());
     riversPen.setWidthF(Util::getSetting("riversLineWidth", 1.0).toDouble());
 
-    isobarsPen.setColor(Util::getSetting("isobarsLineColor", QColor(80,80,80)).value<QColor>());
-    isobarsPen.setWidthF(Util::getSetting("isobarsLineWidth", 2.0).toDouble());
+    isobarsPen.setColor(Util::getSetting("isobarsLineColor", QColor(242,250,255)).value<QColor>());
+    isobarsPen.setWidthF(Util::getSetting("isobarsLineWidth", 1.1).toDouble());
 
     isotherms0Pen.setColor(Util::getSetting("isotherms0LineColor", QColor(200,120,100)).value<QColor>());
     isotherms0Pen.setWidthF(Util::getSetting("isotherms0LineWidth", 1.6).toDouble());
@@ -233,13 +232,6 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 			gshhsReader.get()->drawBackground(pnt1, proj, seaColor, backgroundColor);
 			gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
 		}
-        // Cache the land overlay with the projection, independently of forecast time.
-        landTint = QPixmap();
-        if (gshhsReader && landColor != seaColor) {
-            landTint = QPixmap(imgEarth->size());
-            landTint.fill(Qt::white);
-            landTint.setMask(imgEarth->createMaskFromColor(landColor, Qt::MaskOutColor));
-        }
     }
     pnt.drawPixmap(0,0, *imgEarth);
 }
@@ -248,18 +240,41 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj)
 {
     if (gshhsReader.get() != nullptr)
 	{
-		QPen halo = seaBordersPen;
-        halo.setColor(QColor(255,255,255,115));
-        halo.setWidthF(seaBordersPen.widthF()+1.8);
-        pnt.setPen(halo);
+        pnt.save();
+        // Keep the bright centre distinct even over turquoise wind colours.
+        QPen coast = seaBordersPen;
+        if (coast.color() == QColor(19,49,71) || coast.color() == QColor(40,45,30))
+            coast.setColor(QColor(0,218,250));
+        QPen glow = coast;
+        QColor tint = coast.color();
+        tint.setAlpha(22);
+        glow.setColor(tint);
+        glow.setWidthF(coast.widthF()+4);
+        pnt.setPen(glow);
         gshhsReader->drawSeaBorders(pnt, proj);
-        pnt.setPen(seaBordersPen);
-		gshhsReader.get()->drawSeaBorders(pnt, proj);
-
-		if (showCountriesBorders) {
-			pnt.setPen(boundariesPen);
-			gshhsReader.get()->drawBoundaries(pnt, proj);
-		}
+        QPen edge = coast;
+        edge.setColor(QColor(3,27,48,195));
+        edge.setWidthF(coast.widthF()+1.6);
+        pnt.setPen(edge);
+        gshhsReader->drawSeaBorders(pnt, proj);
+        pnt.setPen(coast);
+        gshhsReader->drawSeaBorders(pnt, proj);
+        if (showCountriesBorders) {
+            QPen border = boundariesPen;
+            if (border.color() == QColor(40,40,40)) border.setColor(QColor(66,225,250));
+            border.setCapStyle(Qt::RoundCap);
+            border.setDashPattern({0.4,3.0});
+            QPen outline = border;
+            outline.setColor(QColor(4,30,50,170));
+            outline.setWidthF(border.widthF()+1.2);
+            const double ratio = qMax(1.,border.widthF())/outline.widthF();
+            outline.setDashPattern({0.4*ratio,3.0*ratio});
+            pnt.setPen(outline);
+            gshhsReader->drawBoundaries(pnt,proj);
+            pnt.setPen(border);
+            gshhsReader->drawBoundaries(pnt,proj);
+        }
+        pnt.restore();
 		if (showRivers) {
 			pnt.setPen(riversPen);
 			gshhsReader.get()->drawRivers(pnt, proj);
@@ -495,12 +510,6 @@ void MapDrawer::draw_MeteoData_Gridded
 	// draw complete colored map
 	//-------------------------------------------------------
 	plotter->draw_ColoredMapPlain (colorMapData, colorMapSmooth,pnt,proj);
-	if (!landTint.isNull() && colorMapData.dataType != GRB_TYPE_NOT_DEFINED) {
-        pnt.save();
-        pnt.setOpacity(0.14);
-        pnt.drawPixmap(0,0,landTint);
-        pnt.restore();
-    }
     addUsedDataCenterModel (colorMapData, plotter);
 	//-------------------------------------------------------
 

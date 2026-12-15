@@ -1,4 +1,6 @@
 #include "ForecastView.h"
+#include "WindPalette.h"
+#include "ColorScale.h"
 #include "Astro.h"
 #include "MeteoTableWidget.h"
 #include "Util.h"
@@ -30,19 +32,19 @@
 
 namespace {
 // Fixed physical scales keep colours comparable when personal alerts change.
-QColor forecastColor(double value, bool waves)
+QColor waveColor(double value)
 {
-    struct Stop { double knots, metres; QRgb rgb; };
+    struct Stop { double metres; QRgb rgb; };
     static constexpr Stop stops[] = {
-        {0,0,0x235397}, {12,.8,0x007e89}, {15,1.2,0x008e70},
-        {18,1.8,0x079a4e}, {21,2,0x76ac17}, {24,2.1,0xaab400},
-        {27,2.3,0xd3a100}, {29,2.5,0xe18b00}, {31,2.7,0xde5000},
-        {36,3.5,0xc53116}, {45,5,0x902953}
+        {0,0x235397}, {.8,0x007e89}, {1.2,0x008e70},
+        {1.8,0x079a4e}, {2,0x76ac17}, {2.1,0xaab400},
+        {2.3,0xd3a100}, {2.5,0xe18b00}, {2.7,0xde5000},
+        {3.5,0xc53116}, {5,0x902953}
     };
     double previous = 0;
     QColor from(stops[0].rgb);
     for (auto stop : stops) {
-        const double next = waves ? stop.metres : stop.knots;
+        const double next = stop.metres;
         const QColor to(stop.rgb);
         if (value <= next) {
             const double t = next > previous ? (value-previous)/(next-previous) : 0;
@@ -97,6 +99,7 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
       gustLimit(Util::getSetting("forecast/gustKn", 30.).toDouble()),
       waveLimit(Util::getSetting("forecast/waveM", 2.).toDouble())
 {
+    windScale.readFile(windPalettePath(), 1.852/3.6, 0);
     labels = {"Wind · kn", local("Direction · °","Windrichting · °"), local("Gusts · kn","Windstoten · kn"),
               "Beaufort · Bft", local("Wave height · m","Golfhoogte · m"), local("Wave period · s","Golfperiode · s"),
               local("Pressure · hPa","Luchtdruk · hPa"), local("Temperature · °C","Temperatuur · °C"),
@@ -390,6 +393,7 @@ void ForecastView::refresh()
     for (int c=0; c<samples.size(); ++c) {
         for (int r=0; r<Count; ++r) {
             auto *item = grid->item(r,c);
+            QColor ink = light ? QColor("#081f3d") : QColor(Qt::white);
             const auto v = samples[c].raw[r];
             QString text = value(r,c);
             QColor color = light ? QColor(255,255,255,r%2 ? 125 : 70) : QColor(12,23,36,r%2 ? 35 : 12);
@@ -399,8 +403,12 @@ void ForecastView::refresh()
                 const QString arrows = "↓↙←↖↑↗→↘";
                 text = arrows.mid((qRound(v/45)+(r == CurrentDir ? 12 : 8))%8,1) + "  " + text + "°";
             } else if (r == Wind || r == Gust || r == Height || r == SeaHeight || r == SwellHeight || r == MaxHeight) {
-                color = forecastColor(v,r != Wind && r != Gust);
-                if (light) {
+                const bool wind = r == Wind || r == Gust;
+                if (wind) {
+                    color = QColor::fromRgb(windScale.getColor(v * (1.852/3.6), true));
+                    ink = DataColors::getContrastedColor(color);
+                } else color = waveColor(v);
+                if (light && !wind) {
                     // Preserve the weather scale while lifting dark colours behind navy text.
                     color = QColor::fromHslF(color.hslHueF(),color.hslSaturationF()*.90,
                                               .66, .94);
@@ -409,7 +417,7 @@ void ForecastView::refresh()
             }
             item->setText(text);
             item->setBackground(color);
-            item->setForeground(light ? QColor("#081f3d") : QColor(Qt::white));
+            item->setForeground(ink);
         }
     }
 }

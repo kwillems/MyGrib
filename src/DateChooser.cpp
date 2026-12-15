@@ -16,7 +16,6 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
-#include <QPainterPath>
 #include <QPainter>
 #include <QStyle>
 #include <QStyleOptionSlider>
@@ -188,9 +187,6 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
     QColor c1(dark ? "#253b54" : "#d8e8f9");
 	QColor c2(dark ? "#192a3f" : "#eef5fc");
 	QColor c = c2;
-	QPainterPath shape;
-    shape.addRoundedRect(rect(),10,10);
-    pnt.setClipPath(shape);
     pnt.fillRect(rect(),c2);
 
 	if (nbDates > 1 && plotter && plotter->isReaderOk()) 
