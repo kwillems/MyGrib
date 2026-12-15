@@ -11,7 +11,7 @@ https://gihub.com/opengribs/XyGrib/releases or on https://opengribs.org in the d
 ### macOS
 
 - Install [Homebrew](https://brew.sh)
-- Install the requred packages: `brew tap indilib/indi; brew install git cmake libnova openjpeg libpng qt5 proj`
+- Install the required packages: `brew install cmake pkgconf libnova openjpeg libpng qt@5 proj`
 
 ### Linux
 
@@ -40,28 +40,14 @@ Packagers are recommended to test this option.
 Create targets to generate translation files.
 Turning this off removes the need for qt-linguist, part of qttools qt5 submodule, during build.
 ```
-### macOS
+### macOS on Apple Silicon
 
-- Get the source
-```
-git clone https://github.com/opengribs/XyGrib.git
-```
-- Build
-
-To build, you'll need to tell CMake where Qt is located. This will be something like ```/usr/local/Cellar/qt/5.8.1``` The exact version number may differ, check the version you have installed.
-```
-mkdir build
-cd build
-QT5_DIR="/usr/local/Cellar/qt/5.11.1"
-cmake .. -DCMAKE_PREFIX_PATH=$QT5_DIR/
-make
-```
-- Package (To be integrated to the cmake build process)
-```
-cd ..
-mv build/src/XyGrib.app .
-./mac-package.sh
-```
+From a native arm64 terminal with the Homebrew dependencies above, run
+`./mac-arm64.sh` from the checkout. Open the resulting app with
+`open build-arm64/src/XyGrib.app`. It includes maps and translations and
+uses Homebrew libraries on this Mac. Keep those dependencies installed.
+The script does not install or launch the app. A previously configured
+valid data directory still takes precedence.
 
 ### Linux
 

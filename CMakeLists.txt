@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 3.1.0)
+cmake_minimum_required (VERSION 3.5)
 project (XyGrib)
 set(VERSION_MAJOR 1)
 set(VERSION_MINOR 2)
@@ -57,7 +57,7 @@ find_package(Qt5Xml CONFIG REQUIRED)
 include_directories(${Qt5Xml_INCLUDE_DIRS})
 
 find_library(LIBNOVA_LIBRARY
-     NAMES "libnova.a" "libnova.so"
+     NAMES nova "libnova.a" "libnova.so"
      PATHS
      $ENV{EXTERNLIBS}/lib
      ~/Library/Frameworks
@@ -87,6 +87,12 @@ find_path(LIBNOVA_INCLUDE_DIR
  )
 include_directories(${LIBNOVA_INCLUDE_DIR})
 
+if(APPLE)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(OPENJP2 REQUIRED libopenjp2)
+    set(OPENJPEG_INCLUDE_DIR ${OPENJP2_INCLUDE_DIRS})
+    set(OPENJPEG_LIBRARIES ${OPENJP2_LINK_LIBRARIES})
+else()
 #find_package(OpenJPEG REQUIRED)
 find_library(OPENJPEG_LIBRARIES
 #     NAMES "libopenjp2.a" "libopenjp2.so" "libopenjpeg.so.2" "libopenjp2.dll.a"
@@ -119,6 +125,7 @@ find_path(OPENJPEG_INCLUDE_DIR
      PATH_SUFFIXES openjpeg-2.3 openjpeg-2.2 openjpeg-2.1
      REQUIRED
  )
+endif()
 include_directories(${OPENJPEG_INCLUDE_DIR})
 
 if(NOT WIN32)

@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <QCoreApplication>
 #include <QDir>
 #include <QStandardPaths>
 #include <QStringList>
@@ -567,6 +568,15 @@ bool Settings::findAppDataDir ()
             }
         }
     }
+
+#ifdef Q_OS_MACOS
+    // Prefer existing user maps before falling back to bundled data.
+    if (path.isEmpty()) {
+        QDir resources(QCoreApplication::applicationDirPath() + "/../Resources");
+        if (resources.exists("data/maps") && resources.exists("data/gis"))
+            path = resources.absolutePath();
+    }
+#endif
 
     if (path == "")
     {	// third option is to look under application current directory
