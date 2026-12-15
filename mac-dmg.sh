@@ -35,7 +35,12 @@ svg_lib="$(brew --prefix qtsvg)/lib"
 "$deploy" "$app" "-libpath=$svg_lib" -always-overwrite -verbose=1
 test -s "$app/Contents/Frameworks/QtSvg.framework/Versions/A/QtSvg"
 test -s "$app/Contents/PlugIns/platforms/libqcocoa.dylib"
-test -s "$resources/qt.conf"
+# Qt 6.12 resolves Contents/PlugIns directly and macdeployqt can omit
+# qt.conf. Preserve older Qt settings when present, otherwise explicitly
+# point Qt to the bundled plugins before signing the staged copy.
+if [[ ! -s "$resources/qt.conf" ]]; then
+    printf '[Paths]\nPlugins = PlugIns\n' > "$resources/qt.conf"
+fi
 
 # macdeployqt can miss indirect @rpath imports such as libbrotlicommon.
 # Copy only plain dylib names, dereference Homebrew symlinks, and append
