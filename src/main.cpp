@@ -274,10 +274,8 @@ int main (int argc, char *argv[])
                 auto *scale = win->findChild<ColorScaleWidget *>();
                 auto *wind = win->findChild<QAction *>("quickWind");
                 ok = mapSelect && mapSelect->count() == 3 && bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
-                    && bar->appearanceMenu->actions().size() == 3 && bar->mapAppearanceMenu->actions().size() == 3;
+                    && bar->appearanceMenu->actions().size() == 3;
                 if (ok) {
-                    const auto previousMap = Util::getSetting("mapAppearance","auto").toString();
-                    bar->mapAppearanceMenu->actions().first()->trigger();
                     const auto previous = Util::getSetting("mainAppearance","auto").toString();
                     for (auto *mode : bar->appearanceMenu->actions()) {
                         mode->trigger();
@@ -294,24 +292,19 @@ int main (int argc, char *argv[])
                                     ok = ok && !other->geometry().intersects(control->geometry());
                         }
                         ok = ok && wind->isVisible() == (key != "dark");
-                        ok = ok && mode->isChecked() && !win->grab().isNull();
+                        ok = ok && mapSelect->isVisible() && mapSelect->currentData() == key && mode->isChecked() && !win->grab().isNull();
                         if (key != "auto") {
                             const bool night = key == "dark";
                             ok = ok && timeline->property("dark").toBool() == night && MapTheme::dark() == night;
-                            for (auto *choice : bar->mapAppearanceMenu->actions()) {
-                                const auto value = choice->data().toString();
-                                mapSelect->activated(mapSelect->findData(value));
-                                ok = ok && mapSelect->currentData() == value && mapSelect->isVisible();
-                                ok = ok && choice->isChecked() && timeline->property("dark").toBool() == night
-                                    && MapTheme::dark() == (value == "auto" ? night : value == "dark");
-                            }
-                            bar->mapAppearanceMenu->actions().first()->trigger();
                             const QRgb sample = qRgba(100,200,50,175);
                             ok = ok && MapTheme::weather(sample,night) == (night ? qRgba(72,144,36,175) : sample);
                         }
                     }
-                    for (auto *choice : bar->mapAppearanceMenu->actions())
-                        if (choice->data() == previousMap) choice->trigger();
+                    for (int i = 0; i < mapSelect->count(); ++i) {
+                        mapSelect->activated(i);
+                        ok = ok && mapSelect->currentIndex() == i && bar->appearanceMenu->actions().at(i)->isChecked()
+                            && MapTheme::dark() == timeline->property("dark").toBool();
+                    }
                     for (auto *mode : bar->appearanceMenu->actions())
                         if (mode->data().toString() == previous) mode->trigger();
                     const bool shown = panel->isVisible();

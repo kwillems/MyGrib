@@ -426,14 +426,6 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         mode(nl ? "Automatisch" : tr("Automatic"),"auto");
         mode(nl ? "Licht" : tr("Light"),"light");
         mode(nl ? "Donker" : tr("Dark"),"dark");
-        mapAppearanceMenu = menuMap->addMenu(nl ? "Kaartthema" : tr("Map theme"));
-        auto *mapModes = new QActionGroup(mapAppearanceMenu);
-        for (auto *source : appearanceMenu->actions()) {
-            auto *action = mapAppearanceMenu->addAction(source->text());
-            action->setData(source->data());
-            action->setCheckable(true);
-            mapModes->addAction(action);
-        }
         acOptions_GraphicsParams = addAction (menuOptions,
                         tr("Graphical parameters"), "Ctrl+G", "","");
     acOptions_PanSelectToggle = addActionCheck (menuOptions,

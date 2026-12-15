@@ -422,12 +422,6 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(mb->acOptions_Language, SIGNAL(triggered()),
             this, SLOT(slotOptions_Language()));
 
-    for (auto *action : mb->mapAppearanceMenu->actions()) {
-        connect(action,&QAction::triggered,this,[this,action]{
-            Util::setSetting("mapAppearance",action->data());
-            applyAppearance();
-        });
-    }
     for (auto *action : mb->appearanceMenu->actions()) {
         connect(action,&QAction::triggered,this,[this,action]{
             Util::setSetting("mainAppearance",action->data());
@@ -722,7 +716,6 @@ void MainWindow::createToolBar ()
     more->addSeparator();
     more->addAction(menuBar->acView_ShowColorScale);
     more->addAction(menuBar->acOptions_DateChooser);
-    more->addMenu(menuBar->mapAppearanceMenu->title())->addActions(menuBar->mapAppearanceMenu->actions());
     more->addMenu(menuBar->appearanceMenu->title())->addActions(menuBar->appearanceMenu->actions());
     more->addSeparator();
     more->addAction(menuBar->acFile_Quit);
@@ -755,12 +748,12 @@ void MainWindow::createToolBar ()
     mapThemeSelect = new QComboBox(terre);
     mapThemeSelect->setObjectName("mapThemeSelect");
     mapThemeSelect->setCursor(Qt::ArrowCursor);
-    mapThemeSelect->setAccessibleName(menuBar->mapAppearanceMenu->title());
-    mapThemeSelect->setToolTip(menuBar->mapAppearanceMenu->title());
-    for (auto *action : menuBar->mapAppearanceMenu->actions())
+    mapThemeSelect->setAccessibleName(menuBar->appearanceMenu->title());
+    mapThemeSelect->setToolTip(menuBar->appearanceMenu->title());
+    for (auto *action : menuBar->appearanceMenu->actions())
         mapThemeSelect->addItem(action->text(),action->data());
     connect(mapThemeSelect,&QComboBox::activated,this,[this](int index){
-        menuBar->mapAppearanceMenu->actions().at(index)->trigger();
+        menuBar->appearanceMenu->actions().at(index)->trigger();
     });
 
 }
@@ -2125,10 +2118,7 @@ void MainWindow::applyAppearance()
     if (mode != "auto") dark = mode == "dark";
     for (auto *action : menuBar->appearanceMenu->actions())
         action->setChecked(action->data().toString() == mode);
-    const auto mapMode = Util::getSetting("mapAppearance","auto").toString();
-    mapThemeSelect->setCurrentIndex(qMax(0,mapThemeSelect->findData(mapMode)));
-    for (auto *action : menuBar->mapAppearanceMenu->actions())
-        action->setChecked(action->data().toString() == mapMode);
+    mapThemeSelect->setCurrentIndex(qMax(0,mapThemeSelect->findData(mode)));
     Util::setSetting("showDarkSkin",dark);
     terre->updateGraphicsParameters();
     for (auto *view : findChildren<ForecastView *>()) view->refresh();

@@ -299,36 +299,21 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
             pnt.restore();
         }
         pnt.setClipRegion(inside,Qt::IntersectClip);
-        // Keep the bright centre distinct even over turquoise wind colours.
+        // Let the forecast colour show through the coastline.
         QPen coast = seaBordersPen;
-        if (coast.color() == QColor(19,49,71) || coast.color() == QColor(40,45,30))
-            coast.setColor(QColor(0,218,250));
-        QPen glow = coast;
-        QColor tint = coast.color();
-        tint.setAlpha(22);
-        glow.setColor(tint);
-        glow.setWidthF(coast.widthF()+4);
-        pnt.setPen(glow);
-        gshhsReader->drawSeaBorders(pnt, proj);
-        QPen edge = coast;
-        edge.setColor(QColor(3,27,48,195));
-        edge.setWidthF(coast.widthF()+1.6);
-        pnt.setPen(edge);
-        gshhsReader->drawSeaBorders(pnt, proj);
+        if (coast.color() == QColor(0,218,250) || coast.color() == QColor(19,49,71)
+            || coast.color() == QColor(40,45,30))
+            coast.setColor(QColor(9,28,24,176));
+        if (qFuzzyCompare(coast.widthF(),1.4)) coast.setWidthF(1.05);
         pnt.setPen(coast);
-        gshhsReader->drawSeaBorders(pnt, proj);
+        gshhsReader->drawSeaBorders(pnt,proj);
         if (showCountriesBorders) {
             QPen border = boundariesPen;
-            if (border.color() == QColor(40,40,40)) border.setColor(QColor(66,225,250));
+            if (border.color() == QColor(40,40,40) || border.color() == QColor(66,225,250))
+                border.setColor(QColor(8,24,22,182));
+            if (qFuzzyCompare(border.widthF(),1.4)) border.setWidthF(1.);
             border.setCapStyle(Qt::RoundCap);
-            border.setDashPattern({0.4,3.0});
-            QPen outline = border;
-            outline.setColor(QColor(4,30,50,170));
-            outline.setWidthF(border.widthF()+1.2);
-            const double ratio = qMax(1.,border.widthF())/outline.widthF();
-            outline.setDashPattern({0.4*ratio,3.0*ratio});
-            pnt.setPen(outline);
-            gshhsReader->drawBoundaries(pnt,proj);
+            border.setDashPattern({1.0,3.0});
             pnt.setPen(border);
             gshhsReader->drawBoundaries(pnt,proj);
         }
