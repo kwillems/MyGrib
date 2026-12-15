@@ -1,3 +1,4 @@
+#include "MapTheme.h"
 #include "ForecastView.h"
 #include "WindPalette.h"
 #include "ColorScale.h"
@@ -387,6 +388,7 @@ QString ForecastView::value(int r, int c) const
 
 void ForecastView::refresh()
 {
+    const bool night = MapTheme::dark();
     limits->setText(QString("▲ %1 ≥ %2 %3     ▲ %4 ≥ %5 %6")
         .arg(labels[Gust].section(" ·",0,0),QLocale().toString(gustLimit*windFactor,'f',1),labels[Gust].section(" ·",1),
              labels[Height].section(" ·",0,0),QLocale().toString(waveLimit*waveFactor,'f',1),labels[Height].section(" ·",1)));
@@ -405,7 +407,7 @@ void ForecastView::refresh()
             } else if (r == Wind || r == Gust || r == Height || r == SeaHeight || r == SwellHeight || r == MaxHeight) {
                 const bool wind = r == Wind || r == Gust;
                 if (wind) {
-                    color = QColor::fromRgb(windScale.getColor(v * (1.852/3.6), true));
+                    color = QColor::fromRgb(MapTheme::weather(windScale.getColor(v * (1.852/3.6), true),night));
                     ink = DataColors::getContrastedColor(color);
                 } else color = waveColor(v);
                 if (light && !wind) {

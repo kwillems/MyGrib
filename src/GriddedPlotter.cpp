@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MapTheme.h"
 #include "GriddedPlotter.h"
 #include "WindPalette.h"
 #include "DataQString.h"
@@ -413,6 +414,7 @@ void  GriddedPlotter::drawColorMapGeneric_1D (
     QRgb   rgb;
     QImage *image = new QImage(W,H,QImage::Format_ARGB32);
     image->fill( qRgba(0,0,0,0));
+    const bool night = MapTheme::dark();
     for (i=0; i<W-1; i+=2) {
         for (j=0; j<H-1; j+=2)
         {
@@ -424,7 +426,7 @@ void  GriddedPlotter::drawColorMapGeneric_1D (
                 v = rec->getInterpolatedValue (lon, lat, mustInterpolateValues);
                 if (GribDataIsDef(v))
                 {
-                    rgb = (this->*function_getColor) (v, smooth);
+                    rgb = MapTheme::weather((this->*function_getColor)(v, smooth), night);
                     image->setPixel(i,  j, rgb);
                     image->setPixel(i+1,j, rgb);
                     image->setPixel(i,  j+1, rgb);
@@ -458,6 +460,7 @@ void  GriddedPlotter::drawColorMapGeneric_2D (
     QRgb   rgb;
     QImage *image = new QImage(W,H,QImage::Format_ARGB32);
     image->fill( qRgba(0,0,0,0));
+    const bool night = MapTheme::dark();
     for (i=0; i<W-1; i+=2) {
         for (j=0; j<H-1; j+=2)
         {
@@ -473,7 +476,7 @@ void  GriddedPlotter::drawColorMapGeneric_2D (
                 if (GribDataIsDef(vx) && GribDataIsDef(vy))
                 {
                     v = sqrt(vx*vx+vy*vy);
-                    rgb = (this->*function_getColor) (v, smooth);
+                    rgb = MapTheme::weather((this->*function_getColor)(v, smooth), night);
                     image->setPixel(i,  j, rgb);
                     image->setPixel(i+1,j, rgb);
                     image->setPixel(i,  j+1, rgb);
@@ -511,6 +514,7 @@ void  GriddedPlotter::drawColorMapGeneric_Abs_Delta_2D (
     QRgb   rgb;
     QImage *image = new QImage(W,H,QImage::Format_ARGB32);
     image->fill( qRgba(0,0,0,0));
+    const bool night = MapTheme::dark();
     for (i=0; i<W-1; i+=2) {
         for (j=0; j<H-1; j+=2)
         {
@@ -527,7 +531,7 @@ void  GriddedPlotter::drawColorMapGeneric_Abs_Delta_2D (
                 if (GribDataIsDef(vx) && GribDataIsDef(vy) && GribDataIsDef(v2))
                 {
                     double v = fabs(sqrt(vx*vx+vy*vy) -v2);
-                    rgb = (this->*function_getColor) (v, smooth);
+                    rgb = MapTheme::weather((this->*function_getColor)(v, smooth), night);
                     image->setPixel(i,  j, rgb);
                     image->setPixel(i+1,j, rgb);
                     image->setPixel(i,  j+1, rgb);
@@ -560,6 +564,7 @@ void  GriddedPlotter::drawColorMapGeneric_Abs_Delta_Data (
     QRgb   rgb;
     QImage *image = new QImage(W,H,QImage::Format_ARGB32);
     image->fill( qRgba(0,0,0,0));
+    const bool night = MapTheme::dark();
     for (i=0; i<W-1; i+=2) {
         for (j=0; j<H-1; j+=2)
         {
@@ -575,7 +580,7 @@ void  GriddedPlotter::drawColorMapGeneric_Abs_Delta_Data (
                 if (GribDataIsDef(vx) && GribDataIsDef(vy))
                 {
                     double v = fabs(vx-vy);
-                    rgb = (this->*function_getColor) (v, smooth);
+                    rgb = MapTheme::weather((this->*function_getColor)(v, smooth), night);
                     image->setPixel(i,  j, rgb);
                     image->setPixel(i+1,j, rgb);
                     image->setPixel(i,  j+1, rgb);

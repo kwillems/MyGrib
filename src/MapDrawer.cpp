@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MapTheme.h"
 #include <iostream>
 #include <cassert>
 
@@ -132,6 +133,12 @@ void MapDrawer::updateGraphicsParameters()
     backgroundColor  = Util::getSetting("backgroundColor", QColor(0,0,45)).value<QColor>();
     seaColor  = Util::getSetting("seaColor", QColor(157,205,225)).value<QColor>();
     landColor = Util::getSetting("landColor", QColor(239,234,213)).value<QColor>();
+
+    if (MapTheme::dark()) {
+        seaColor = QColor("#0b2338");
+        landColor = QColor("#304455");
+        backgroundColor = QColor("#080f1c");
+    }
 
     seaBordersPen.setCapStyle(Qt::RoundCap);
     seaBordersPen.setColor(Util::getSetting("seaBordersLineColor", QColor(0,218,250)).value<QColor>());
@@ -582,7 +589,8 @@ void MapDrawer::draw_MeteoData_Gridded
 	if (showWindArrows && hasWindForArrows) {
 		if (colorMapData.dataType == GRB_PRV_WIND_XY2D || colorMapData.dataType == GRB_WIND_GUST)
             windArrowsColor = QColor(11,38,61);
-        windArrowsColor.setAlpha(196);
+        if (MapTheme::dark()) windArrowsColor = QColor(232,246,255,210);
+        else windArrowsColor.setAlpha(196);
         plotter->draw_WIND_Arrows (windArrowsAltitude, showBarbules, windArrowsColor, pnt, proj);
 	}
 	if (showCurrentArrows && hasCurrentForArrows) {

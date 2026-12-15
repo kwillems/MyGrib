@@ -2106,6 +2106,9 @@ void MainWindow::applyAppearance()
     for (auto *action : menuBar->appearanceMenu->actions())
         action->setChecked(action->data().toString() == mode);
     Util::setSetting("showDarkSkin",dark);
+    terre->updateGraphicsParameters();
+    for (auto *view : findChildren<ForecastView *>()) view->refresh();
+    colorScaleWidget->update();
     const QString ink = dark ? "#e9f2ff" : "#122b4a";
     setStyleSheet(mainWindowStyle(dark));
     // Keep popup menus and detached docks legible when the system uses the other theme.

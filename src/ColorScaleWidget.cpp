@@ -15,6 +15,7 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
+#include "MapTheme.h"
 #include <QPainter>
 #include <cmath>
 
@@ -44,6 +45,7 @@ void ColorScaleGraph::setColorScale (DataColors *datacolors, const DataCode& dtc
 void ColorScaleGraph::paintEvent (QPaintEvent *)
 {
     if (!sc || sc->colors.empty()) return;
+    const bool night = MapTheme::dark();
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     QColor paper = palette().color(QPalette::Window);
@@ -69,7 +71,7 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
         painter.setRenderHint(QPainter::Antialiasing,false);
         for (int dy=0; dy<=span; ++dy) {
             const double value = low + (high-low)*dy/span;
-            painter.fillRect(8,bottom-dy,18,1,QColor::fromRgba(sc->getColor(value,smooth)));
+            painter.fillRect(8,bottom-dy,18,1,QColor::fromRgba(MapTheme::weather(sc->getColor(value,smooth),night)));
         }
         // Keep ticks proportional to the physical speed, even with uneven colour stops.
         const int ticks = qMin(15,span/line);
@@ -88,7 +90,7 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
         const int y = bottom - (i+1)*span/count;
         const int end = bottom - i*span/count;
         painter.fillRect(9, y, 16, end-y,
-                         QColor::fromRgba(datacolors->getDataCodeColor(dtc, value, true)));
+                         QColor::fromRgba(MapTheme::weather(datacolors->getDataCodeColor(dtc, value, true),night)));
         if (i % stride == 0)
             painter.drawText(28, (y+end-line)/2, width()-34, line,
                              Qt::AlignRight | Qt::AlignVCenter, formatValue(value).trimmed());

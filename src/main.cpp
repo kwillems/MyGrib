@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MapTheme.h"
 #include <QApplication>
 #include <QDir>
 #include <QFile>
@@ -291,7 +292,12 @@ int main (int argc, char *argv[])
                         }
                         ok = ok && wind->isVisible() == (key != "dark");
                         ok = ok && mode->isChecked() && !win->grab().isNull();
-                        if (key != "auto") ok = ok && timeline->property("dark").toBool() == (key == "dark");
+                        if (key != "auto") {
+                            const bool night = key == "dark";
+                            ok = ok && timeline->property("dark").toBool() == night && MapTheme::dark() == night;
+                            const QRgb sample = qRgba(100,200,50,175);
+                            ok = ok && MapTheme::weather(sample,night) == (night ? qRgba(72,144,36,175) : sample);
+                        }
                     }
                     for (auto *mode : bar->appearanceMenu->actions())
                         if (mode->data().toString() == previous) mode->trigger();
@@ -361,7 +367,7 @@ int main (int argc, char *argv[])
                         if (QCoreApplication::arguments().contains("--check-forecast-units")) {
                             // The marine fixture reports 5 m/s as 18 km/h in the table.
                             auto *plot = win->findChild<Terrain *>()->getGriddedPlotter();
-                            ok = ok && windColor == QColor::fromRgb(plot->getWindColor(5.,true));
+                            ok = ok && windColor == QColor::fromRgb(MapTheme::weather(plot->getWindColor(5.,true),MapTheme::dark()));
                         }
                         for (int mode : {1,2,0,initial}) {
                             appearance->setCurrentIndex(mode);
