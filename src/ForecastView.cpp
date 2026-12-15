@@ -10,6 +10,8 @@
 #include <QFormLayout>
 #include <QHeaderView>
 #include <QMenu>
+#include <QActionGroup>
+#include <QSignalBlocker>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
@@ -216,6 +218,9 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     grid->verticalHeader()->setMinimumWidth(166);
     grid->verticalHeader()->setHighlightSections(false);
     grid->verticalHeader()->setSectionsClickable(true);
+    grid->verticalHeader()->setSectionsMovable(true);
+    grid->verticalHeader()->setFirstSectionMovable(true);
+    grid->verticalHeader()->setToolTip(local("Drag a label to move its row","Sleep een rijnaam om de volgorde te wijzigen"));
     grid->verticalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     grid->verticalHeader()->setDefaultSectionSize(32);
     grid->horizontalHeader()->setDefaultSectionSize(86);
@@ -264,16 +269,14 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
         auto *action = menu->addAction(labels[r]);
         rowActions.append(action);
         action->setCheckable(true);
-        const auto key = QString("forecast/row%1").arg(r);
-        action->setChecked(Util::getSetting(key,r < Current).toBool());
-        grid->setRowHidden(r,!action->isChecked());
-        connect(action,&QAction::toggled,this,[this,r,key,action](bool on){
+        connect(action,&QAction::toggled,this,[this,r,action](bool on){
             if (!on && grid->verticalHeader()->hiddenSectionCount() == Count-1) {
+                QSignalBlocker blocker(action);
                 action->setChecked(true);
                 return;
             }
             grid->setRowHidden(r,!on);
-            Util::setSetting(key,on);
+            saveProfile();
             chart->update();
         });
         if (!bearing(r) && r != Gust && r < SnowRisk)
@@ -287,6 +290,7 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
             grid->setItem(r,c,item);
         }
     }
+    setupProfiles(rows->menu());
     auto *footer = new QHBoxLayout;
     layout->addLayout(footer);
     limits = new QLabel;
@@ -640,16 +644,15 @@ bool ForecastView::writeFile(const QString &path, bool pdf) const
 {
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) return false;
+    const auto visible = orderedRows(true);
     if (!pdf) {
         QTextStream out(&file);
         out << zoneName;
-        for (int r=0; r<Count; ++r)
-            if (!grid->isRowHidden(r)) out << ";" << labels[r];
+        for (int r : visible) out << ";" << labels[r];
         out << "\n";
         for (int c=0; c<samples.size(); ++c) {
             out << samples[c].shown.toOffsetFromUtc(samples[c].shown.offsetFromUtc()).toString(Qt::ISODate);
-            for (int r=0; r<Count; ++r)
-                if (!grid->isRowHidden(r)) out << ";" << value(r,c);
+            for (int r : visible) out << ";" << value(r,c);
             out << "\n";
         }
         out.flush();
@@ -663,9 +666,6 @@ bool ForecastView::writeFile(const QString &path, bool pdf) const
         if (!p.isActive()) return false;
         constexpr int perPage = 8;
         const int colWidth = (writer.width()-240)/perPage;
-        QList<int> visible;
-        for (int r=0; r<Count; ++r)
-            if (!grid->isRowHidden(r)) visible.append(r);
         const int pageRows = qMax(1,(writer.height()-110)/46-1);
         for (int start=0; start<samples.size(); start+=perPage) {
           for (int first=0; first<visible.size(); first+=pageRows) {
@@ -846,4 +846,111 @@ QString ForecastView::astronomy(QDate date)
     return dayInfo[date] = QString("%1    ·    %2  ↑ %3   ↓ %4      ·      %5  ↑ %6   ↓ %7    (%8%)")
         .arg(QLocale().toString(date,"ddd d MMM"),local("Sun","Zon"),sunrise,sunset,
              local("Moon","Maan"),moonrise,moonset,QString::number(disk));
+}
+
+QList<int> ForecastView::orderedRows(bool visibleOnly) const
+{
+    QList<int> rows;
+    auto *header = grid->verticalHeader();
+    for (int i=0; i<Count; ++i) {
+        const int row = header->logicalIndex(i);
+        if (!visibleOnly || !grid->isRowHidden(row)) rows.append(row);
+    }
+    return rows;
+}
+
+void ForecastView::setupProfiles(QMenu *menu)
+{
+    profiles["personal"] = {Wind,Direction,Gust,Beaufort,Height,Period,Pressure,Temperature,Rain};
+    profiles["sailing"] = {Wind,Direction,Gust,Beaufort,Height,WaveDir,Period,Current,CurrentDir,Pressure,Rain};
+    profiles["sea"] = {Height,WaveDir,Period,MaxHeight,SeaHeight,SeaPeriod,SeaDir,
+                       SwellHeight,SwellPeriod,SwellDir,Current,CurrentDir,Water};
+    profiles["weather"] = {Temperature,Minimum,Maximum,Clouds,Rain,Humidity,Dew,Wind,Direction,Gust,Pressure};
+
+    const auto selected = Util::getSetting("forecast/profile","personal").toString();
+    const auto first = menu->actions().first();
+    auto *group = new QActionGroup(menu);
+    menu->insertSection(first,local("Profile","Profiel"));
+    auto add = [&](QString id,QString name){
+        auto *action = new QAction(name,group);
+        action->setObjectName("profile_"+id);
+        action->setCheckable(true);
+        action->setChecked(id == (profiles.contains(selected) ? selected : QString("personal")));
+        menu->insertAction(first,action);
+        connect(action,&QAction::triggered,this,[this,id]{ applyProfile(id); });
+    };
+    add("personal",local("Personal","Persoonlijk"));
+    add("sailing",local("Sailing","Zeilen"));
+    add("sea",local("Sea","Zee"));
+    add("weather",local("General","Algemeen"));
+    auto *reset = new QAction(local("Reset this profile","Dit profiel herstellen"),menu);
+    menu->insertAction(first,reset);
+    connect(reset,&QAction::triggered,this,[this]{
+        if (QMessageBox::question(this,local("Reset profile","Profiel herstellen"),
+            local("Restore the default rows and order for this profile?",
+                  "De standaardrijen en volgorde van dit profiel herstellen?")) == QMessageBox::Yes)
+            applyProfile(profile,true);
+    });
+    menu->insertSection(first,local("Visible rows","Zichtbare rijen"));
+    connect(grid->verticalHeader(),&QHeaderView::sectionMoved,this,[this]{ saveProfile(); });
+    applyProfile(profiles.contains(selected) ? selected : QString("personal"));
+}
+
+void ForecastView::applyProfile(const QString &id, bool reset)
+{
+    switchingProfile = true;
+    profile = id;
+    const auto prefix = "forecast/profiles/"+id+"/";
+    QList<int> visible, order;
+    auto read = [&](QString key, QList<int> &rows){
+        const auto saved = Util::getSetting(prefix+key,QStringList()).toStringList();
+        for (const auto &entry : saved) {
+            bool ok;
+            const int r = entry.toInt(&ok);
+            if (ok && r >= 0 && r < Count && !rows.contains(r)) rows.append(r);
+        }
+    };
+    if (!reset) {
+        read("visible",visible);
+        read("order",order);
+        // Import the original visibility choices only on first use.
+        if (id == "personal" && visible.isEmpty()) {
+            for (int r=0; r<Count; ++r)
+                if (Util::getSetting(QString("forecast/row%1").arg(r),r<Current).toBool())
+                    visible.append(r);
+        }
+    }
+    if (visible.isEmpty()) visible = profiles.value(id);
+    if (order.isEmpty() && id != "personal") order = profiles.value(id);
+    for (int r=0; r<Count; ++r)
+        if (!order.contains(r)) order.append(r);
+
+    auto *header = grid->verticalHeader();
+    grid->setUpdatesEnabled(false);
+    for (int i=0; i<Count; ++i) {
+        const int r = order[i];
+        header->moveSection(header->visualIndex(r),i);
+        QSignalBlocker blocker(rowActions[r]);
+        rowActions[r]->setChecked(visible.contains(r));
+        grid->setRowHidden(r,!visible.contains(r));
+    }
+    grid->verticalScrollBar()->setValue(0);
+    grid->setUpdatesEnabled(true);
+    switchingProfile = false;
+    Util::setSetting("forecast/profile",id);
+    if (reset) saveProfile();
+    chart->update();
+}
+
+void ForecastView::saveProfile()
+{
+    if (switchingProfile || profile.isEmpty()) return;
+    const auto prefix = "forecast/profiles/"+profile+"/";
+    QStringList order,visible;
+    for (int r : orderedRows(false)) {
+        order.append(QString::number(r));
+        if (!grid->isRowHidden(r)) visible.append(QString::number(r));
+    }
+    Util::setSetting(prefix+"order",order,false);
+    Util::setSetting(prefix+"visible",visible);
 }

@@ -38,6 +38,13 @@ private:
     QVector<Sample> samples;
     QStringList labels, baseLabels;
     QList<QAction *> rowActions;
+    QMap<QString,QList<int>> profiles;
+    QString profile;
+    bool switchingProfile = false;
+    void setupProfiles(class QMenu *menu);
+    void applyProfile(const QString &id, bool reset = false);
+    void saveProfile();
+    QList<int> orderedRows(bool visibleOnly) const;
     double latitude = 0, longitude = 0;
     double windFactor = 1, waveFactor = 1;
     QString zoneName;

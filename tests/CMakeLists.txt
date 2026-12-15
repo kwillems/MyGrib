@@ -39,3 +39,13 @@ set_tests_properties(forecast_units PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     ENVIRONMENT "HOME=${home};XDG_CONFIG_HOME=${home}/config;XDG_DATA_HOME=${home}/data;QT_QPA_PLATFORM=offscreen"
     TIMEOUT 30)
+
+set(home "${CMAKE_CURRENT_BINARY_DIR}/forecast_profiles")
+file(MAKE_DIRECTORY "${home}")
+add_test(NAME forecast_profiles COMMAND XyGrib --check-startup --check-meteotable
+    --check-profiles -Ini:appLanguage=nl -Ini:forecast/profile=personal
+    -Ini:forecast/unitsTemp=°C "${CMAKE_CURRENT_SOURCE_DIR}/marine.grib2")
+set_tests_properties(forecast_profiles PROPERTIES
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "HOME=${home};XDG_CONFIG_HOME=${home}/config;XDG_DATA_HOME=${home}/data;QT_QPA_PLATFORM=offscreen"
+    TIMEOUT 30)

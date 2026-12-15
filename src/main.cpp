@@ -33,6 +33,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "MainWindow.h"
 #include "ForecastView.h"
 #include <QTableWidget>
+#include <QHeaderView>
+#include <QAction>
 #include <QKeyEvent>
 #include <QWindow>
 #include <QComboBox>
@@ -291,6 +293,26 @@ int main (int argc, char *argv[])
                             && data.at(20) == "4.9" && data.at(28) == "80.0"
                             && data.at(29) == "70.0" && data.at(30) == "41.0"
                             && data.at(31) == "9.0" && data.at(35) == "15.0";
+                    }
+                    if (QCoreApplication::arguments().contains("--check-profiles")) {
+                        auto choose = [view](QString id){
+                            auto *action = view->findChild<QAction *>("profile_"+id);
+                            if (action) action->trigger();
+                            return action && action->isChecked();
+                        };
+                        const int column = grid->currentColumn();
+                        auto *header = grid->verticalHeader();
+                        ok = ok && choose("sea") && !grid->isRowHidden(4) && grid->isRowHidden(0);
+                        header->moveSection(header->visualIndex(11),0);
+                        ok = ok && choose("weather") && header->logicalIndex(0) == 7
+                            && choose("sailing") && !grid->isRowHidden(9) && choose("sea")
+                            && header->logicalIndex(0) == 11 && grid->currentColumn() == column
+                            && view->writeFile(csv,false) && view->writeFile(pdf,true);
+                        QFile exported(csv);
+                        ok = ok && exported.open(QIODevice::ReadOnly)
+                            && exported.readLine().split(';').value(1).startsWith("Watertemperatuur")
+                            && exported.readLine().split(';').value(1) == "13.0";
+                        ok = ok && choose("personal") && header->logicalIndex(0) == 0;
                     }
                     grid->selectColumn(grid->columnCount()-1);
                     auto *appearance = dialog->findChild<QComboBox *>("forecastAppearance");
