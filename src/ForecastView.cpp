@@ -21,6 +21,9 @@
 #include <cmath>
 #include <QToolTip>
 #include <QHelpEvent>
+#include <QApplication>
+#include <QKeyEvent>
+#include <QPainterPath>
 
 namespace {
 // Fixed physical scales keep colours comparable when personal alerts change.
@@ -175,7 +178,6 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     grid->setMinimumHeight(155);
     chart = new QWidget;
     chart->setMinimumHeight(176);
-    chart->installEventFilter(this);
     plot->addWidget(chart,1);
 
     // Keep the table's pixel offset authoritative for keyboard and trackpad scrolling.
@@ -262,6 +264,11 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
         if (on && grid->currentColumn() >= 0)
             emit dateRequested(samples[grid->currentColumn()].utc.toSecsSinceEpoch());
     });
+    setFocusProxy(grid);
+    // Catch arrows before focused controls (including the scroll bar) consume them.
+    window()->installEventFilter(this);
+    for (auto *widget : findChildren<QWidget *>())
+        if (widget->window() == window()) widget->installEventFilter(this);
     refresh();
     if (!samples.empty()) grid->selectColumn(0);
 }
@@ -339,6 +346,22 @@ void ForecastView::editLimits()
 
 bool ForecastView::eventFilter(QObject *obj, QEvent *event)
 {
+    if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
+        && isVisible() && !QApplication::activePopupWidget() && !QApplication::activeModalWidget()) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->modifiers() == Qt::NoModifier &&
+            (key->key() == Qt::Key_Left || key->key() == Qt::Key_Right)) {
+            key->accept();
+            if (event->type() == QEvent::KeyPress) {
+                const int c = grid->currentColumn() + (key->key() == Qt::Key_Left ? -1 : 1);
+                if (c >= 0 && c < samples.size()) {
+                    grid->selectColumn(c);
+                    grid->scrollToItem(grid->currentItem());
+                }
+            }
+            return true;
+        }
+    }
     if (obj == chart && event->type() == QEvent::Paint) {
         QPainter p(chart);
         drawChart(p);
@@ -458,6 +481,29 @@ void ForecastView::drawChart(QPainter &p)
         p.drawText(8,chart->height()/2+(r==Gust ? 18 : -4),labels[r].section(" ·",0,0));
     }
     p.setClipRect(left,0,grid->viewport()->width(),chart->height());
+    // Paint translucent areas first, leaving gaps where samples are missing.
+    for (int r : rows) {
+        QLinearGradient glass(0,top,0,bottom);
+        glass.setColorAt(0,r == Gust ? QColor(255,182,32,115) : QColor(0,224,255,150));
+        glass.setColorAt(.55,r == Gust ? QColor(255,174,10,26) : QColor(0,153,222,90));
+        glass.setColorAt(1,r == Gust ? QColor(255,168,0,0) : QColor(0,105,182,34));
+        QPainterPath area;
+        int first = -1;
+        for (int c=0; c<=samples.size(); ++c) {
+            if (c < samples.size() && std::isfinite(samples[c].values[r])) {
+                if (first < 0) {
+                    first = c;
+                    area.moveTo(x(c),bottom);
+                }
+                area.lineTo(x(c),top+h*(high-samples[c].values[r])/(high-low));
+            } else if (first >= 0) {
+                area.lineTo(x(c-1),bottom);
+                area.closeSubpath();
+                first = -1;
+            }
+        }
+        p.fillPath(area,glass);
+    }
     for (int r : rows) {
         QColor color(r == Gust ? "#ffaf00" : "#00dafa");
         p.setPen(QPen(color,2.4));

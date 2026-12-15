@@ -19,7 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QFileDialog>
 #include <QPainter>
 #ifdef Q_OS_MACOS
-bool installForecastGlass(void *nativeView);
+bool forecastAllowsTransparency();
 #endif
 #include <QTextStream>
 #include <QMessageBox>
@@ -211,6 +211,7 @@ MeteoTableDialog::MeteoTableDialog (
     mainLayout->addWidget(lbdate);
     auto *view = new ForecastView(meteoTableWidget->getListPinfos(), locationName+" "+position, this);
     overview = view;
+    classic->installEventFilter(view);
     view->followDate(plotter->getCurrentDate());
     mainLayout->addWidget(view);
     mainLayout->addWidget(dataTable);
@@ -225,12 +226,13 @@ MeteoTableDialog::MeteoTableDialog (
     });
     resize(Util::getSetting("forecast/size", QSize(1120,730)).toSize());
 #ifdef Q_OS_MACOS
-    if (QGuiApplication::platformName() == "cocoa") {
+    if (QGuiApplication::platformName() == "cocoa" && forecastAllowsTransparency()) {
         setAttribute(Qt::WA_TranslucentBackground);
-        glass = installForecastGlass(reinterpret_cast<void *>(winId()));
+        glass = true;
     }
 #endif
     show();
+    view->setFocus(Qt::OtherFocusReason);
 }
 
 void MeteoTableDialog::paintEvent(QPaintEvent *)
@@ -238,9 +240,9 @@ void MeteoTableDialog::paintEvent(QPaintEvent *)
     QPainter painter(this);
     QLinearGradient tint(0,0,0,height());
     const bool translucent = glass && overview && !overview->isHidden();
-    tint.setColorAt(0, QColor(29,40,55,translucent ? 193 : 255));
-    tint.setColorAt(.28, QColor(12,21,33,translucent ? 178 : 255));
-    tint.setColorAt(1, QColor(18,30,44,translucent ? 190 : 255));
+    tint.setColorAt(0, QColor(29,40,55,translucent ? 239 : 255));
+    tint.setColorAt(.28, QColor(12,21,33,translucent ? 232 : 255));
+    tint.setColorAt(1, QColor(18,30,44,translucent ? 237 : 255));
     painter.fillRect(rect(),tint);
 }
 //-----------------------------------------

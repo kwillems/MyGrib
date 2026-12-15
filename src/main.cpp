@@ -33,6 +33,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "MainWindow.h"
 #include "ForecastView.h"
 #include <QTableWidget>
+#include <QKeyEvent>
+#include <QComboBox>
 #include <QTemporaryDir>
 #include "Settings.h"
 #include "Version.h"
@@ -276,6 +278,12 @@ int main (int argc, char *argv[])
                     grid->selectColumn(grid->columnCount()-1);
                     ok = !dialog->grab().isNull();
                     if (grid->columnCount()>1) {
+                        QKeyEvent left(QEvent::KeyPress,Qt::Key_Left,Qt::NoModifier);
+                        QKeyEvent right(QEvent::KeyPress,Qt::Key_Right,Qt::NoModifier);
+                        QApplication::sendEvent(grid,&left);
+                        ok = ok && grid->currentColumn() == grid->columnCount()-2;
+                        QApplication::sendEvent(view->findChild<QComboBox *>(),&right);
+                        ok = ok && grid->currentColumn() == grid->columnCount()-1;
                         win->slotDateGribChanged_prev();
                         ok = ok && grid->currentColumn() == grid->columnCount()-2;
                     }
