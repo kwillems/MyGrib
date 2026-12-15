@@ -21,7 +21,7 @@ preferences, so quit one before opening the other.
 
 To create a disk image, run `./mac-dmg.sh`. The script packages a temporary
 copy with Qt, projection data and libraries. It verifies the mounted image
-before replacing `build-qt6-arm64/XyGrib-arm64.dmg`. Keep the working Qt 5
+before replacing `build-qt6-arm64/XyGrib-1.3.0-beta.2-arm64.dmg`. Keep the working Qt 5
 app in Applications until you have tested the new one.
 
 This test build has an ad-hoc signature. It has no Developer ID signature

@@ -19,14 +19,17 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef VERSION_H
 #define VERSION_H
 
-// TODO - need to clean up this file
+#include <QString>
+#include <QSysInfo>
+#include <QVersionNumber>
+
 
 #define XYGRIB_VERSION_NUM   "${XYGRIB_VERSION}"
 #define XYGRIB_VERSION_DATE  "${XYGRIB_VERSION_DATE}"
 
 #if defined(Q_OS_WIN32)
     #define XYGRIB_APP_NAME   "XyGrib_win"
-#elif defined(Q_OS_MAC)
+#elif defined(Q_OS_MACOS)
     #define XYGRIB_APP_NAME   "XyGrib_mac"
 #else
     #define XYGRIB_APP_NAME   "XyGrib_unx"
@@ -38,7 +41,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #if defined(Q_OS_WIN32)
     #define ZYGRIB_APP_NAME   "zyGrib_win"
-#elif defined(Q_OS_MAC)
+#elif defined(Q_OS_MACOS)
     #define ZYGRIB_APP_NAME   "zyGrib_mac"
 #else
     #define ZYGRIB_APP_NAME   "zyGrib_unx"
@@ -51,6 +54,28 @@ class Version {
     public:
         static QString getVersion() {
             return QString(XYGRIB_VERSION_NUM);
+        }
+        static QString runtimeInfo() {
+            return QStringLiteral("Qt %1 · %2").arg(QString::fromLatin1(qVersion()),
+                                                   QSysInfo::buildCpuArchitecture());
+        }
+        // OpenGribs reports numeric releases. A final version sorts after
+        // its betas, and beta.10 sorts after beta.2.
+        static int compare(const QString &a, const QString &b) {
+            const auto left = QVersionNumber::fromString(a).normalized();
+            const auto right = QVersionNumber::fromString(b).normalized();
+            if (left != right)
+                return left > right ? 1 : -1;
+            const auto marker = QStringLiteral("-beta.");
+            const bool aBeta = a.contains(marker);
+            const bool bBeta = b.contains(marker);
+            if (aBeta != bBeta)
+                return aBeta ? -1 : 1;
+            if (!aBeta)
+                return 0;
+            const int x = a.section(marker, 1).toInt();
+            const int y = b.section(marker, 1).toInt();
+            return (x > y) - (x < y);
         }
         static QString getAppName() {
             return QString(XYGRIB_APP_NAME);

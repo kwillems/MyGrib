@@ -47,6 +47,11 @@ int main (int argc, char *argv[])
     QCoreApplication::setOrganizationName("openGribs");
     QCoreApplication::setOrganizationDomain("opengribs.org");
     QCoreApplication::setApplicationName("XyGrib");
+    QCoreApplication::setApplicationVersion(Version::getVersion());
+    if (app.arguments().contains("--version")) {
+        qInfo().noquote() << Version::getShortName() << Version::getDate() << Version::runtimeInfo();
+        return 0;
+    }
 
 #ifdef Q_OS_MACOS
     const QString projData = QDir(QCoreApplication::applicationDirPath()

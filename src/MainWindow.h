@@ -229,7 +229,6 @@ public slots:
 		void resizeEvent(QResizeEvent *event);
 		void createToolBar ();
 		void autoClose ();
-        int versionCompare(QString v1, QString v2);
         QString findMaintenanceTool();
         const double modelRectangles[7][4] = {{-8, 38, 12, 53 },                // Arome 0.025
                                         {-23.5, 29.5, 45.0, 70.5 },             // ICON-EU Nest

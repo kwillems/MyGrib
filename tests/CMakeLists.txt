@@ -11,3 +11,12 @@ foreach(edition IN ITEMS 1 2)
         ENVIRONMENT "HOME=${home};XDG_CONFIG_HOME=${home}/config;XDG_DATA_HOME=${home}/data;QT_QPA_PLATFORM=offscreen"
         TIMEOUT 30)
 endforeach()
+
+add_test(NAME version_info COMMAND XyGrib --version)
+set_tests_properties(version_info PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    PASS_REGULAR_EXPRESSION "XyGrib-${XYGRIB_VERSION} ${XYGRIB_VERSION_DATE} Qt 6[.][0-9.]+ · [A-Za-z0-9_]+")
+
+add_executable(version_test version.cpp)
+target_link_libraries(version_test PRIVATE Qt6::Core)
+add_test(NAME version_order COMMAND version_test)

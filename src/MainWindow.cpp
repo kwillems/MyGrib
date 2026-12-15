@@ -1614,6 +1614,7 @@ void MainWindow::slotHelp_APropos()
             +"\n"+
             tr("Version : ")+Version::getVersion()
                     +"      "+Version::getDate()
+            +"\n"+Version::runtimeInfo()
             +"\n"+ tr("Licence : GNU GPL v3")
             +"\n"+ tr("https://OpenGribs.org")
         );
@@ -2648,7 +2649,7 @@ void MainWindow::slotFinished()
     QString newVer = jsondata["version"].toString();
     QString thisVer = Version::getVersion();
 
-    int result = versionCompare(newVer, thisVer);
+    int result = Version::compare(newVer, thisVer);
 
     if (result == 1) // new version available
     {
@@ -2694,46 +2695,3 @@ void MainWindow::slotNetworkError(QNetworkReply::NetworkError)
     }
 
 }
-//----------------------------------------------------------
-//  Method to compare two versions. Returns 1 if v2 is
-// smaller, -1 if v1 is smaller, 0 if equal
-int MainWindow::versionCompare(QString v1, QString v2)
-{
-    //  vnum stores each numeric part of version
-    int vnum1 = 0, vnum2 = 0;
-
-    //  loop untill both string are processed
-    for (int i=0,j=0; (i<v1.length() || j<v2.length()); )
-    {
-        //  storing numeric part of version 1 in vnum1
-        while (i < v1.length() && v1[i] != '.')
-        {
-//            vnum1 = vnum1 * 10 + (v1[i] - '0');
-            vnum1 = vnum1 * 10 + (v1[i].digitValue());
-            i++;
-        }
-
-        //  storing numeric part of version 2 in vnum2
-        while (j < v2.length() && v2[j] != '.')
-        {
-            vnum2 = vnum2 * 10 + (v2[j].digitValue());
-            j++;
-        }
-
-        if (vnum1 > vnum2)
-            return 1;
-        if (vnum2 > vnum1)
-            return -1;
-
-        //  if equal, reset variables and go for next numeric
-        // part
-        vnum1 = vnum2 = 0;
-        i++;
-        j++;
-    }
-    return 0;
-}
-
-
-
-

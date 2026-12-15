@@ -105,7 +105,12 @@ done < "$stage/files"
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
 ln -s /Applications "$stage/image/Applications"
-name=XyGrib-arm64.dmg
+version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleLongVersionString' "$app/Contents/Info.plist")
+[[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$ ]] || {
+    echo "Unexpected bundle version: $version" >&2
+    exit 1
+}
+name="XyGrib-$version-arm64.dmg"
 hdiutil create -volname XyGrib -srcfolder "$stage/image" -format UDZO "$stage/$name"
 hdiutil verify "$stage/$name"
 hdiutil attach -readonly -nobrowse -mountpoint "$stage/mount" "$stage/$name"
@@ -113,6 +118,12 @@ mounted=true
 (
     cd "$stage/mount"
     codesign --verify --deep --strict XyGrib.app
+    info=$(./XyGrib.app/Contents/MacOS/XyGrib --version 2>&1)
+    echo "$info"
+    [[ "$info" == *"XyGrib-$version "* && "$info" == *"Qt 6."*"arm64"* ]] || {
+        echo 'Unexpected app version, Qt runtime or architecture.' >&2
+        exit 1
+    }
     env -i HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" PATH=/usr/bin:/bin \
         DYLD_PRINT_LIBRARIES=1 ./XyGrib.app/Contents/MacOS/XyGrib --check-bundle \
         2>"$stage/loaded" || { cat "$stage/loaded" >&2; exit 1; }
