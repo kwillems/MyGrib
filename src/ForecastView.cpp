@@ -349,7 +349,8 @@ bool ForecastView::eventFilter(QObject *obj, QEvent *event)
     if ((event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
         && isVisible() && !QApplication::activePopupWidget() && !QApplication::activeModalWidget()) {
         auto *key = static_cast<QKeyEvent *>(event);
-        if (key->modifiers() == Qt::NoModifier &&
+        // On macOS Qt also sets KeypadModifier for the dedicated arrow keys.
+        if ((key->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier &&
             (key->key() == Qt::Key_Left || key->key() == Qt::Key_Right)) {
             key->accept();
             if (event->type() == QEvent::KeyPress) {

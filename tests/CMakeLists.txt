@@ -1,5 +1,6 @@
 # Synthetic regular lat/lon grids generated with ecCodes. Both editions
 # contain 10 m wind components, with u = index % 7 and v = u + 1.
+# GRIB2 repeats the fields at +3 h to exercise timeline navigation.
 foreach(edition IN ITEMS 1 2)
     set(test_name "startup_grib${edition}")
     set(home "${CMAKE_CURRENT_BINARY_DIR}/${test_name}")

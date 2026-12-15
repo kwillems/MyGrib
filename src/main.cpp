@@ -34,6 +34,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "ForecastView.h"
 #include <QTableWidget>
 #include <QKeyEvent>
+#include <QWindow>
 #include <QComboBox>
 #include <QTemporaryDir>
 #include "Settings.h"
@@ -283,6 +284,13 @@ int main (int argc, char *argv[])
                         QApplication::sendEvent(grid,&left);
                         ok = ok && grid->currentColumn() == grid->columnCount()-2;
                         QApplication::sendEvent(view->findChild<QComboBox *>(),&right);
+                        ok = ok && grid->currentColumn() == grid->columnCount()-1;
+                        // Qt on macOS marks ordinary arrows as keypad events.
+                        QKeyEvent macLeft(QEvent::KeyPress,Qt::Key_Left,Qt::KeypadModifier);
+                        QKeyEvent macRight(QEvent::KeyPress,Qt::Key_Right,Qt::KeypadModifier);
+                        QApplication::sendEvent(dialog,&macLeft);
+                        ok = ok && grid->currentColumn() == grid->columnCount()-2;
+                        QApplication::sendEvent(dialog->windowHandle(),&macRight);
                         ok = ok && grid->currentColumn() == grid->columnCount()-1;
                         win->slotDateGribChanged_prev();
                         ok = ok && grid->currentColumn() == grid->columnCount()-2;
