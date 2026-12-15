@@ -214,7 +214,7 @@ QString GshhsReader::getNameExtension(int quality)
     return ext;
 }
 //-----------------------------------------------------------------------
-QString GshhsReader::getFileName_gshhs (int quality)
+QString GshhsReader::getFileName_gshhs (const QString &fpath, int quality)
 {
     // Lit le .rim de RANGS à la place du fichier initial
     char txtn[16];
@@ -226,31 +226,45 @@ QString GshhsReader::getFileName_gshhs (int quality)
 	//printf("%s\n", fname.c_str());
     return fname;
 }
-QString GshhsReader::getFileName_boundaries (int quality) {
+QString GshhsReader::getFileName_boundaries (const QString &fpath, int quality) {
     QString fname;
     auto ext = getNameExtension(quality);
     fname = fpath+"/"+"wdb_borders_" + ext + ".b";
     return fname;
 }
-QString GshhsReader::getFileName_rivers (int quality) {
+QString GshhsReader::getFileName_rivers (const QString &fpath, int quality) {
     QString fname;
     auto  ext = getNameExtension(quality);
     fname = fpath+"/"+"wdb_rivers_" + ext + ".b";
     return fname;
 }
 //-----------------------------------------------------------------------
-bool GshhsReader::gshhsFilesExists(int quality)
+bool GshhsReader::hasMapLevel(const QString &directory, int quality)
 {
-    const QString base = fpath + "/rangs_" + QString::number(4-quality);
-    if (!QFileInfo(base + ".cat").isReadable() || !QFileInfo(base + ".cel").isReadable())
-        return false;
-    if (zu_can_read_file (qPrintable(getFileName_gshhs(quality))) == 0)
-        return false;
-    if (zu_can_read_file (qPrintable(getFileName_boundaries(quality))) == 0)
-        return false;
-    if (zu_can_read_file (qPrintable(getFileName_rivers(quality))) == 0)
-        return false;
+    const QString base = directory + "/rangs_" + QString::number(4-quality);
+    for (const QString &path : {base + ".cat", base + ".cel",
+            getFileName_gshhs(directory, quality), getFileName_boundaries(directory, quality),
+            getFileName_rivers(directory, quality)}) {
+        const QFileInfo file(path);
+        if (!file.isFile() || !file.isReadable() || file.size() == 0)
+            return false;
+    }
     return true;
+}
+
+bool GshhsReader::gshhsFilesExists(int quality) const
+{
+    return hasMapLevel(fpath, quality);
+}
+
+QString GshhsReader::preferredMapPath(const QString &configured, const QString &bundled)
+{
+    // Zooming can request every level below the selected maximum.
+    for (int level = 0; level <= 4; ++level) {
+        if (!hasMapLevel(bundled, level)) break;
+        if (!hasMapLevel(configured, level)) return bundled;
+    }
+    return configured;
 }
 //-----------------------------------------------------------------------
 void GshhsReader::readGshhsFiles()
@@ -261,7 +275,7 @@ void GshhsReader::readGshhsFiles()
 
 	// Bordures des continents (4 niveaux) (gshhs_[clihf].b)
 	if (lsPoly_level1[quality]->empty()) { // on ne lit qu'une fois le fichier
-		fname = getFileName_gshhs(quality);
+		fname = getFileName_gshhs(fpath, quality);
 		file = zu_open(qPrintable(fname), "rb");
         if (file != nullptr) {
 			
@@ -312,7 +326,7 @@ void GshhsReader::setQuality(int quality_) // 5 levels: 0=low ... 4=full
         
     // Frontières politiques
     if (lsPoly_boundaries[quality]->empty()) { // on ne lit qu'une fois le fichier
-        fname = getFileName_boundaries(quality);
+        fname = getFileName_boundaries(fpath, quality);
         file = zu_open(qPrintable(fname), "rb");
         if (file != nullptr) {
             ok = true;
@@ -331,7 +345,7 @@ void GshhsReader::setQuality(int quality_) // 5 levels: 0=low ... 4=full
     }
     // Rivières
     if (lsPoly_rivers[quality]->empty()) { // on ne lit qu'une fois le fichier
-        fname = getFileName_rivers(quality);
+        fname = getFileName_rivers(fpath, quality);
         file = zu_open(qPrintable(fname), "rb");
         if (file != nullptr) {
             ok = true;

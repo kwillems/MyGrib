@@ -117,7 +117,8 @@ class GshhsReader
         void drawBoundaries (QPainter &pnt, Projection *proj);
         void drawRivers (QPainter &pnt, Projection *proj);
         
-        bool gshhsFilesExists(int quality);
+        bool gshhsFilesExists(int quality) const;
+        static QString preferredMapPath(const QString &configured, const QString &bundled);
         
     private:
         int quality, userPreferredQuality;  // 5 levels: 0=low ... 4=full
@@ -130,10 +131,11 @@ class GshhsReader
         GshhsRangsReader * gshhsRangsReader;
         bool               isUsingRangsReader;
         
-        QString getNameExtension (int quality);
-        QString getFileName_gshhs (int quality);
-        QString getFileName_boundaries (int quality);
-        QString getFileName_rivers (int quality);
+        static bool hasMapLevel(const QString &directory, int quality);
+        static QString getNameExtension (int quality);
+        static QString getFileName_gshhs (const QString &fpath, int quality);
+        static QString getFileName_boundaries (const QString &fpath, int quality);
+        static QString getFileName_rivers (const QString &fpath, int quality);
         void		readGshhsFiles ();
         
         //-----------------------------------------------------

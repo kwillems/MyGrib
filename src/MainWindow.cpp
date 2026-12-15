@@ -509,7 +509,12 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
 	
     //--------------------------------------------------
     int mapQuality = 0;
-    gshhsReader =  std::make_shared<GshhsReader>(Util::pathGshhs(), mapQuality);
+    QString mapPath = Util::pathGshhs();
+#ifdef Q_OS_MACOS
+    const QString bundled = QCoreApplication::applicationDirPath() + "/../Resources/data/maps/gshhs/";
+    mapPath = GshhsReader::preferredMapPath(mapPath, bundled);
+#endif
+    gshhsReader = std::make_shared<GshhsReader>(mapPath, mapQuality);
 	
     //--------------------------------------------------
     terre = new Terrain (this, proj, gshhsReader);
