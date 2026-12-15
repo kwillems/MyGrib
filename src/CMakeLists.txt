@@ -125,8 +125,11 @@ target_link_libraries(${CMAKE_PROJECT_NAME} g2clib gui util map ${LIBNOVA_LIBRAR
 # Homebrew installs QtSvg separately. Make its framework and rpath visible
 # to macdeployqt before it starts processing the SVG icon plugin.
 if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(${CMAKE_PROJECT_NAME} PRIVATE ForecastGlass.mm)
+    set_source_files_properties(ForecastGlass.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     find_package(Qt6 REQUIRED COMPONENTS Svg)
-    target_link_libraries(${CMAKE_PROJECT_NAME} Qt6::Svg)
+    target_link_libraries(${CMAKE_PROJECT_NAME} Qt6::Svg "-framework AppKit")
 endif()
 
 # Sanitizers, part 2/2

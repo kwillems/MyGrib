@@ -53,6 +53,8 @@ class MeteoTableDialog : public QWidget
 		QWidget                 *createDataTable ();
 		QWidget * dataTable;
         QWidget *overview = nullptr;
+        bool glass = false;
+        void paintEvent(QPaintEvent *) override;
 		QVBoxLayout *mainLayout;
 		
 		QScrollArea *hdrscroll;

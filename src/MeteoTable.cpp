@@ -17,6 +17,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include <QFileDialog>
+#include <QPainter>
+#ifdef Q_OS_MACOS
+bool installForecastGlass(void *nativeView);
+#endif
 #include <QTextStream>
 #include <QMessageBox>
 #include <QScrollBar>
@@ -196,10 +200,10 @@ MeteoTableDialog::MeteoTableDialog (
     auto *classic = new QPushButton(nl ? "Klassiek" : "Classic");
     classic->setCheckable(true);
     setStyleSheet(styleSheet() + QStringLiteral(
-        "#mtd {background:#162233;} #lbpos, #lbdate {background:#162233;color:#ebf3ff; padding-left:10px;}"
+        "#mtd {background:transparent;} #lbpos, #lbdate {background:transparent;color:#ebf3ff; padding-left:10px;}"
         "#lbpos {font-weight:bold;font-size:16px;}"
         "#lbdate {color:#bacde5;} #mtd QPushButton {min-width:0;}"
-        "#mtd > QPushButton {background:#293c54;color:white;border:1px solid #405672;border-radius:6px;padding:7px 16px;}"));
+        "#mtd > QPushButton {background:rgba(255,255,255,12);color:white;border:1px solid #8392a5;border-radius:6px;padding:7px 16px;}"));
     auto *top = new QHBoxLayout;
     top->addWidget(lbpos,1);
     top->addWidget(classic);
@@ -220,8 +224,24 @@ MeteoTableDialog::MeteoTableDialog (
         framebts->setVisible(on);
     });
     resize(Util::getSetting("forecast/size", QSize(1120,730)).toSize());
+#ifdef Q_OS_MACOS
+    if (QGuiApplication::platformName() == "cocoa") {
+        setAttribute(Qt::WA_TranslucentBackground);
+        glass = installForecastGlass(reinterpret_cast<void *>(winId()));
+    }
+#endif
     show();
+}
 
+void MeteoTableDialog::paintEvent(QPaintEvent *)
+{
+    QPainter painter(this);
+    QLinearGradient tint(0,0,0,height());
+    const bool translucent = glass && overview && !overview->isHidden();
+    tint.setColorAt(0, QColor(29,40,55,translucent ? 193 : 255));
+    tint.setColorAt(.28, QColor(12,21,33,translucent ? 178 : 255));
+    tint.setColorAt(1, QColor(18,30,44,translucent ? 190 : 255));
+    painter.fillRect(rect(),tint);
 }
 //-----------------------------------------
 MeteoTableDialog::~MeteoTableDialog()

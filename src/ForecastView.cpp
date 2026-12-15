@@ -17,9 +17,34 @@
 #include <QSaveFile>
 #include <QScrollBar>
 #include <QTableWidget>
+#include <QStyledItemDelegate>
 #include <cmath>
 
 namespace {
+class ForecastCell final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    void paint(QPainter *p, const QStyleOptionViewItem &option, const QModelIndex &index) const override
+    {
+        const auto rect = option.rect;
+        p->save();
+        p->fillRect(rect,index.data(Qt::BackgroundRole).value<QBrush>());
+        if (option.state & QStyle::State_Selected) {
+            p->fillRect(rect,QColor(0,132,255,60));
+            p->setPen(QColor("#36acff"));
+            p->drawLine(rect.topLeft(),rect.bottomLeft());
+            p->drawLine(rect.topRight(),rect.bottomRight());
+        }
+        p->setPen(Qt::white);
+        auto font = option.font;
+        font.setWeight(QFont::DemiBold);
+        p->setFont(font);
+        p->drawText(rect,Qt::AlignCenter,index.data().toString());
+        p->restore();
+    }
+};
+
 QString local(const char *en, const char *nl)
 {
     static const bool dutch = QLocale().language() == QLocale::Dutch;
@@ -58,12 +83,14 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     setObjectName("forecast");
     setAttribute(Qt::WA_StyledBackground);
     setStyleSheet(R"(
-        #forecast, #forecast QWidget {background:#162233;color:#edf5ff;}
-        #forecast QPushButton, #forecast QComboBox {background:#293c54;border:1px solid #405672;border-radius:6px;padding:6px 12px;}
+        #forecast, #forecast QWidget {background:transparent;color:#edf5ff;}
+        #forecast QPushButton, #forecast QComboBox {background:rgba(255,255,255,12);border:1px solid #8392a5;border-radius:6px;padding:6px 12px;}
         #forecast QPushButton:hover {background:#33557c;}
-        #forecast QHeaderView::section {background:#22344b;color:#e3efff;border:0;padding:6px;}
-        #forecast QHeaderView::section:checked {background:#185db0;}
-        #forecast QTableWidget {gridline-color:#304259;border:0;selection-background-color:#2467af;selection-color:white;}
+        #forecast QHeaderView::section {background:rgba(20,33,48,105);color:#e3efff;border:0;padding:6px;}
+        #forecast QHeaderView::section:checked {background:#006ee8;}
+        #forecast QTableCornerButton::section {background:#142131;border:0;}
+        #forecast QTableWidget {selection-background-color:transparent;gridline-color:rgba(203,225,249,75);border:0;}
+        #forecast QMenu, #forecast QDialog, #forecast QComboBox QAbstractItemView {background:#172536;}
         #forecast QMenu::item:selected {background:#2467af;}
     )");
     auto *layout = new QVBoxLayout(this);
@@ -89,6 +116,8 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     bar->addWidget(exportButton);
 
     grid = new QTableWidget(Count, samples.size());
+    grid->setItemDelegate(new ForecastCell(grid));
+    grid->viewport()->setAutoFillBackground(false);
     grid->setVerticalHeaderLabels(labels);
     grid->verticalHeader()->setHighlightSections(false);
     grid->verticalHeader()->setSectionsClickable(true);
@@ -207,15 +236,16 @@ void ForecastView::refresh()
             auto *item = grid->item(r,c);
             const auto v = samples[c].values[r];
             QString text = value(r,c);
-            QColor color(r%2 ? "#19283b" : "#1d2e43");
+            QColor color(12,23,36,r%2 ? 35 : 12);
             if (text.isEmpty()) text = "–";
             else if (r == Direction) {
                 const QString arrows = "↓↙←↖↑↗→↘";
                 text = arrows.mid((qRound(v/45)+8)%8,1) + "  " + text + "°";
             } else if (r == Wind || r == Gust || r == Height) {
                 const double ratio = v / (r == Height ? waveLimit : gustLimit);
-                color = QColor(ratio >= 1 ? "#ae432d" : ratio >= .8 ? "#865419" :
-                               ratio >= .5 ? "#156660" : "#18465a");
+                color = QColor(ratio >= 1 ? "#bd4908" : ratio >= .8 ? "#996509" :
+                               ratio >= .5 ? "#087653" : "#006978");
+                color.setAlpha(215);
                 if (ratio >= 1 && r != Wind) text.prepend("▲ ");
             }
             item->setText(text);
@@ -267,7 +297,7 @@ bool ForecastView::eventFilter(QObject *obj, QEvent *event)
 
 void ForecastView::drawChart(QPainter &p)
 {
-    p.fillRect(chart->rect(),QColor("#111d2c"));
+    p.fillRect(chart->rect(),QColor(8,18,30,45));
     p.setRenderHint(QPainter::Antialiasing);
     int metric = series->currentData().toInt();
     QList<int> rows{metric};
@@ -300,9 +330,12 @@ void ForecastView::drawChart(QPainter &p)
     }
     p.setClipRect(left,0,grid->viewport()->width(),chart->height());
     if (grid->currentColumn() >= 0) {
-        p.setPen(QPen(QColor("#398aff"),2));
-        int pos = x(grid->currentColumn());
-        p.drawLine(pos,0,pos,chart->height());
+        const int c = grid->currentColumn();
+        QRect band(left+grid->columnViewportPosition(c),0,grid->columnWidth(c)-1,chart->height());
+        p.fillRect(band,QColor(0,132,255,46));
+        p.setPen(QColor("#36acff"));
+        p.drawLine(band.topLeft(),band.bottomLeft());
+        p.drawLine(band.topRight(),band.bottomRight());
     }
     for (int r : rows) {
         QColor color(r == Gust ? "#ffcc66" : "#51dbec");
@@ -315,7 +348,11 @@ void ForecastView::drawChart(QPainter &p)
             if (!std::isfinite(v)) { connected = false; continue; }
             QPointF pt(x(c),16+h*(high-v)/(high-low));
             if (connected) p.drawLine(prev,pt);
-            p.drawEllipse(pt,2.5,2.5);
+            p.save();
+            p.setPen(QPen(Qt::white,c == grid->currentColumn() ? 2 : .6));
+            const double radius = c == grid->currentColumn() ? 5 : 3.5;
+            p.drawEllipse(pt,radius,radius);
+            p.restore();
             prev = pt;
             connected = true;
         }
