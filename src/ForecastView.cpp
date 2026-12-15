@@ -101,6 +101,12 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     follow->setChecked(true);
     bar->addWidget(follow);
     bar->addStretch();
+    series = new QComboBox;
+    auto *caption = new QLabel(local("Chart","Grafiek"));
+    caption->setBuddy(series);
+    bar->addWidget(caption);
+    bar->addWidget(series);
+    bar->addSpacing(12);
     auto *rows = new QPushButton(local("Rows","Rijen"));
     auto *menu = new QMenu(rows);
     rows->setMenu(menu);
@@ -128,23 +134,41 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     grid->setSelectionMode(QAbstractItemView::SingleSelection);
     grid->setEditTriggers(QAbstractItemView::NoEditTriggers);
     grid->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
-    layout->addWidget(grid,3);
-    auto *legend = new QHBoxLayout;
-    layout->addLayout(legend);
-    series = new QComboBox;
-    legend->addWidget(series);
-    legend->addStretch();
-    limits = new QLabel;
-    legend->addWidget(limits);
+    grid->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto *plot = new QVBoxLayout;
+    plot->setSpacing(0);
+    layout->addLayout(plot,1);
+    plot->addWidget(grid,3);
+    grid->setMinimumHeight(155);
     chart = new QWidget;
     chart->setMinimumHeight(120);
-    chart->setMaximumHeight(155);
-    chart->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
     chart->installEventFilter(this);
-    layout->addWidget(chart);
-    layout->setStretchFactor(chart, 1);
-    grid->setMinimumHeight(250);
-    grid->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Preferred);
+    plot->addWidget(chart,1);
+
+    // Keep the table's pixel offset authoritative for keyboard and trackpad scrolling.
+    auto *offset = grid->horizontalScrollBar();
+    auto *scroll = new QScrollBar(Qt::Horizontal);
+    layout->addWidget(scroll);
+    scroll->setFixedHeight(0);
+    connect(offset,&QScrollBar::rangeChanged,scroll,[scroll,offset](int min,int max){
+        scroll->setRange(min,max);
+        scroll->setPageStep(offset->pageStep());
+        scroll->setSingleStep(offset->singleStep());
+        scroll->setFixedHeight(max > min ? scroll->sizeHint().height() : 0);
+    });
+    connect(scroll,&QScrollBar::valueChanged,offset,&QScrollBar::setValue);
+    connect(offset,&QScrollBar::valueChanged,scroll,&QScrollBar::setValue);
+
+    // Give surplus space to the chart, including when rows are hidden.
+    auto fitRows = [this]{
+        const int height = grid->horizontalHeader()->height() + grid->verticalHeader()->length();
+        grid->setMinimumHeight(qMin(155,height));
+        grid->setMaximumHeight(height);
+        chart->update();
+    };
+    connect(grid->verticalHeader(),&QHeaderView::geometriesChanged,this,fitRows);
+    connect(grid->horizontalHeader(),&QHeaderView::geometriesChanged,this,fitRows);
+    connect(grid->verticalHeader(),&QHeaderView::sectionResized,this,fitRows);
     for (int r = 0; r < Count; ++r) {
         auto *action = menu->addAction(labels[r]);
         action->setCheckable(true);
@@ -175,12 +199,14 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
     }
     auto *footer = new QHBoxLayout;
     layout->addLayout(footer);
-    timestamp = new QLabel;
-    footer->addWidget(timestamp);
+    limits = new QLabel;
+    footer->addWidget(limits);
     footer->addStretch();
+    timestamp = new QLabel;
     for (int step : {-1,1}) {
         auto *button = new QPushButton(step < 0 ? "❮" : "❯");
         footer->addWidget(button);
+        if (step < 0) footer->addWidget(timestamp);
         connect(button,&QPushButton::clicked,this,[this,step]{
             int c = grid->currentColumn()+step;
             if (c >= 0 && c < samples.size()) grid->selectColumn(c);
@@ -309,13 +335,24 @@ void ForecastView::drawChart(QPainter &p)
                 low = std::min(low,s.values[r]);
                 high = std::max(high,s.values[r]);
             }
+    const int left = grid->viewport()->x(), h = chart->height()-32;
+    if (grid->currentColumn() >= 0) {
+        p.save();
+        p.setClipRect(left,0,grid->viewport()->width(),chart->height());
+        const int c = grid->currentColumn();
+        QRect band(left+grid->columnViewportPosition(c),0,grid->columnWidth(c)-1,chart->height());
+        p.fillRect(band,QColor(0,132,255,60));
+        p.setPen(QColor("#36acff"));
+        p.drawLine(band.topLeft(),band.bottomLeft());
+        p.drawLine(band.topRight(),band.bottomRight());
+        p.restore();
+    }
     if (!std::isfinite(low)) {
         p.setPen(Qt::white);
         p.drawText(chart->rect(),Qt::AlignCenter,local("No data","Geen gegevens"));
         return;
     }
     if (high == low) { high += 1; low -= 1; }
-    const int left = grid->viewport()->x(), h = chart->height()-32;
     const auto x = [this,left](int c){ return left + grid->columnViewportPosition(c)+grid->columnWidth(c)/2; };
     for (int i=0; i<=2; ++i) {
         int y = 16+h*i/2;
@@ -329,14 +366,6 @@ void ForecastView::drawChart(QPainter &p)
         p.drawText(8,chart->height()/2+(r==Gust ? 18 : -4),labels[r].section(" ·",0,0));
     }
     p.setClipRect(left,0,grid->viewport()->width(),chart->height());
-    if (grid->currentColumn() >= 0) {
-        const int c = grid->currentColumn();
-        QRect band(left+grid->columnViewportPosition(c),0,grid->columnWidth(c)-1,chart->height());
-        p.fillRect(band,QColor(0,132,255,46));
-        p.setPen(QColor("#36acff"));
-        p.drawLine(band.topLeft(),band.bottomLeft());
-        p.drawLine(band.topRight(),band.bottomRight());
-    }
     for (int r : rows) {
         QColor color(r == Gust ? "#ffcc66" : "#51dbec");
         p.setPen(QPen(color,2.4));
