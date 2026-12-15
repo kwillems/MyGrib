@@ -46,7 +46,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "DataMeteoAbstract.h"
 #include "ColorScale.h"
 
-#include "Stylesheet.h"
+
 
 //===========================================================
 int main (int argc, char *argv[])
@@ -222,11 +222,6 @@ int main (int argc, char *argv[])
 		win->move (x, y);
 	}
 	//---------------------
-    // dark skin?
-    if (Util::getSetting("showDarkSkin", true).toBool()){
-        app.setStyleSheet(menuStyleSheetDef);
-        win->setStyleSheet(styleSheetDef);
-    }
     win->show();
     //-------------------------------------------------------------------
     // Open file (command line parameter or last open)
@@ -267,6 +262,38 @@ int main (int argc, char *argv[])
         QTimer::singleShot(0, win, [win, opened, foundAppData, &trXygrib, &locales, lang]() {
             bool ok = opened && foundAppData && win->isVisible() && !win->grab().isNull()
                 && (!locales.contains(lang) || !trXygrib.isEmpty());
+            if (ok && QCoreApplication::arguments().contains("--check-window")) {
+                win->resize(1280,720);
+                auto *bar = win->findChild<MenuBar *>();
+                auto *panel = win->findChild<BoardPanel *>();
+                auto *timeline = win->findChild<DateChooser *>();
+                auto *wind = win->findChild<QAction *>("quickWind");
+                ok = bar && panel && timeline && wind && wind->isEnabled()
+                    && bar->appearanceMenu->actions().size() == 3;
+                if (ok) {
+                    const auto previous = Util::getSetting("mainAppearance","auto").toString();
+                    for (auto *mode : bar->appearanceMenu->actions()) {
+                        mode->trigger();
+                        const auto key = mode->data().toString();
+                        win->resize(key=="dark" ? 800 : 1280,720);
+                        QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
+                        ok = ok && wind->isVisible() == (key != "dark");
+                        ok = ok && mode->isChecked() && !win->grab().isNull();
+                        if (key != "auto") ok = ok && timeline->property("dark").toBool() == (key == "dark");
+                    }
+                    for (auto *mode : bar->appearanceMenu->actions())
+                        if (mode->data().toString() == previous) mode->trigger();
+                    const bool shown = panel->isVisible();
+                    bar->acView_ShowBoardPanel->trigger();
+                    ok = ok && panel->isVisible() != shown;
+                    bar->acView_ShowBoardPanel->trigger();
+                    const bool active = wind->isChecked();
+                    wind->trigger();
+                    ok = ok && wind->isChecked() != active && wind->isChecked() == bar->acView_WindColors->isChecked();
+                    wind->trigger();
+                    ok = ok && wind->isChecked() == active && panel->isVisible() == shown;
+                }
+            }
             if (ok && QCoreApplication::arguments().contains("--check-meteotable")) {
                 auto *dialog = win->openForecast(10,40,"Test");
                 auto *view = dialog ? dialog->findChild<ForecastView *>() : nullptr;

@@ -342,7 +342,9 @@ BoardPanel::BoardPanel (QWidget *parent)
 
 	createInterface ();
 	createMenuPopup ();
-	mainFrame->adjustSize();
+	for (auto *label : mainFrame->findChildren<QLabel *>())
+        if (label->frameShape() == QFrame::Panel) label->setProperty("readingValue",true);
+    mainFrame->adjustSize();
 
     	// Clear "0"
         lbPres.setText("");
@@ -502,7 +504,7 @@ void BoardPanel::addWidget (QWidget *widget)
 BoardPanelCell::BoardPanelCell (QWidget *parent, QLayout *lay)
 	: QFrame (parent)
 {
-	setFrameStyle (QFrame::Panel | QFrame::Sunken);
+	setObjectName("reading");
     BoardPanelCell::setVisible (true); // virtual in CTOR
     lay->addWidget (this);
 }
@@ -594,7 +596,7 @@ void BoardPanel::actionTriggered (bool b)
 	Util::setSetting (settingName, b);
 	cell->setVisible (b);
  //DBGQS(settingName);
- mainFrame->adjustSize();
+    mainFrame->adjustSize();
 }
 //=================================================================
 void BoardPanel::createInterface ()
@@ -605,8 +607,9 @@ void BoardPanel::createInterface ()
     assert (mainFrame);
     mainFrameLay = new QVBoxLayout();
     assert (mainFrameLay);
-	mainFrameLay->setSpacing (0);
-	mainFrameLay->setContentsMargins (0,0,0,0);
+	mainFrame->setObjectName("weatherReadings");
+    mainFrameLay->setSpacing(4);
+	mainFrameLay->setContentsMargins(5,5,5,5);
 	mainFrame->setLayout (mainFrameLay);
 	
 	// put the main frame in a scrollarea
@@ -615,6 +618,7 @@ void BoardPanel::createInterface ()
 	scrollarea->setFrameStyle(QFrame::NoFrame);
 	this->setWidget (scrollarea);
 	scrollarea->setWidget (mainFrame);
+    scrollarea->setWidgetResizable(true);
 	
 	cellPosition = new BoardPanelCell (mainFrame, mainFrameLay);
 	cellWind = new BoardPanelCell (mainFrame, mainFrameLay);

@@ -23,6 +23,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QGridLayout>
 #include <QStatusBar>
 #include <QToolBar>
+#include <QToolButton>
+#include <QStyleHints>
+#ifdef QT_SVG_LIB
+#include <QSvgRenderer>
+#endif
+#include "Stylesheet.h"
 #include <QMenu>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -181,7 +187,7 @@ void MainWindow::InitActionsStatus ()
 
     menuBar->acOptions_DateChooser->setChecked(Util::getSetting("showDateChooser", true).toBool());
 
-    menuBar->acOptions_DarkSkin->setChecked(Util::getSetting("showDarkSkin", true).toBool());
+
 
     setSelectPanToggle(true);
 
@@ -415,7 +421,17 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(mb->acOptions_Language, SIGNAL(triggered()),
             this, SLOT(slotOptions_Language()));
 
-    connect(mb->acOptions_DarkSkin, SIGNAL(triggered(bool)), this, SLOT(slotChangeSkin(bool)));
+    for (auto *action : mb->appearanceMenu->actions()) {
+        connect(action,&QAction::triggered,this,[this,action]{
+            Util::setSetting("mainAppearance",action->data());
+            applyAppearance();
+        });
+    }
+#if QT_VERSION >= QT_VERSION_CHECK(6,5,0)
+    connect(QGuiApplication::styleHints(),&QStyleHints::colorSchemeChanged,this,&MainWindow::applyAppearance);
+#else
+    connect(qApp,&QApplication::paletteChanged,this,&MainWindow::applyAppearance);
+#endif
 
     //-------------------------------------------------------
     connect(mb->acHelp_Help, SIGNAL(triggered()), this, SLOT(slotHelp_Help()));
@@ -503,10 +519,14 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
 
     QWidget *mainFrame = new QWidget ();
     assert (mainFrame);
+    setObjectName("workspace");
+    mainFrame->setObjectName("mapFrame");
+    dateChooser->setObjectName("mapTime");
     QGridLayout *lay = new QGridLayout (mainFrame);
     assert (lay);
 	
 		lay->setContentsMargins (0,0,0,0);
+        lay->setSpacing(0);
         lay->addWidget (terre, 0, 0);	
     
         lay->addWidget (dateChooser, 1, 0);	
@@ -547,6 +567,7 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
 	
     //--------------------------------------------------
     setMenuBar   (menuBar);
+    statusBar->setObjectName("mapStatus");
     setStatusBar (statusBar);
 	
     //---------------------------------------------------------
@@ -559,6 +580,7 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     //---------------------------------------------------------
     InitActionsStatus ();
     connectSignals ();
+    applyAppearance();
 	
     //---------------------------------------------------------
     // METAR's
@@ -591,34 +613,107 @@ void MainWindow::createToolBar ()
 	toolBar->setObjectName ("mainToolBar");
     toolBar->setFloatable(false);
     toolBar->setMovable(false);
-    toolBar->addAction(menuBar->acFile_Quit);
+    toolBar->setIconSize(QSize(21,21));
+    auto icon = [this](QAction *action, const char *path) {
+        toolBar->addAction(action);
+        auto *button = qobject_cast<QToolButton *>(toolBar->widgetForAction(action));
+        button->setProperty("symbol",QString::fromLatin1(path));
+        button->setAutoRaise(true);
+    };
+    icon(menuBar->acFile_Open,"M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8Z");
+    icon(menuBar->acFile_Load_GRIB,"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4");
     toolBar->addSeparator();
-    toolBar->addAction(menuBar->acFile_Open);
+    icon(menuBar->acSelectToggle,"M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M12 8v8m-4-4h8");
+    icon(menuBar->acPanToggle,"M7 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7q0 6-6 6h-2q-3 0-5-4l-3-5q0-3 4 1Z");
     toolBar->addSeparator();
+    icon(menuBar->acDatesGrib_prev,"M15 5l-7 7 7 7");
     toolBar->addWidget(menuBar->cbDatesGrib);
-    toolBar->addAction(menuBar->acDatesGrib_prev);
-    toolBar->addAction(menuBar->acDatesGrib_next);
+    icon(menuBar->acDatesGrib_next,"M9 5l7 7-7 7");
     toolBar->addSeparator();
-    toolBar->addAction(menuBar->acMap_Zoom_In);
-    toolBar->addAction(menuBar->acMap_Zoom_Out);
-    toolBar->addAction(menuBar->acMap_Zoom_Sel);
-    toolBar->addAction(menuBar->acMap_Zoom_All);
+
+    const bool nl = QLocale().language() == QLocale::Dutch;
+    compactLayers = new QMenu(nl ? "Lagen" : "Layers",toolBar);
+    toolBar->addAction(compactLayers->menuAction());
+    auto *layersButton = qobject_cast<QToolButton *>(toolBar->widgetForAction(compactLayers->menuAction()));
+    layersButton->setPopupMode(QToolButton::InstantPopup);
+    // Keep each shortcut in sync with its original action, including data availability.
+    auto layer = [this](QAction *source,const QString &label) {
+        compactLayers->addAction(source);
+        auto *shortcut = toolBar->addAction(label);
+        quickLayers.append(shortcut);
+        if (source == menuBar->acView_WindColors) shortcut->setObjectName("quickWind");
+        shortcut->setCheckable(true);
+        shortcut->setToolTip(source->text());
+        auto sync = [source,shortcut]{
+            shortcut->setChecked(source->isChecked());
+            shortcut->setEnabled(source->isEnabled());
+        };
+        connect(source,&QAction::changed,shortcut,sync);
+        connect(shortcut,&QAction::triggered,source,[source,sync]{ source->trigger(); sync(); });
+        sync();
+    };
+    layer(menuBar->acView_WindColors,"Wind");
+    layer(menuBar->acView_SigWaveHeight,nl ? "Golven" : "Waves");
+    layer(menuBar->acView_TempColors,nl ? "Temperatuur" : "Temperature");
+    layer(menuBar->acView_RainColors,nl ? "Neerslag" : "Rain");
     toolBar->addSeparator();
-    toolBar->addAction(menuBar->acMap_Go_Left);
-    toolBar->addAction(menuBar->acMap_Go_Right);
-    toolBar->addAction(menuBar->acMap_Go_Up);
-    toolBar->addAction(menuBar->acMap_Go_Down);
-    toolBar->addSeparator();
-    toolBar->addWidget(menuBar->cbModelRect);
-    toolBar->addAction(menuBar->acFile_Load_GRIB);
-    toolBar->addAction(menuBar->acFile_GribServerStatus);
-    toolBar->addAction(menuBar->acFile_Info_GRIB);
-    toolBar->addSeparator();
-    toolBar->addAction(menuBar->ac_CreateAnimation);
-    toolBar->addSeparator();
-    toolBar->addAction(menuBar->acSelectToggle);
-    toolBar->addAction(menuBar->acPanToggle);
-    toolBar->addSeparator();
+    icon(menuBar->ac_CreateAnimation,"M6 4l13 8-13 8Z");
+    icon(menuBar->acView_ShowBoardPanel,"M3 4h18v16H3ZM9 4v16");
+
+    auto *more = new QMenu(nl ? "Meer" : "More",toolBar);
+    more->addAction(menuBar->acFile_Info_GRIB);
+    more->addAction(menuBar->acFile_GribServerStatus);
+    auto *models = more->addMenu(menuBar->cbModelRect->itemText(0));
+    auto *modelGroup = new QActionGroup(models);
+    auto *combo = menuBar->cbModelRect;
+    combo->setParent(toolBar);
+    combo->hide();
+    for (int i=0; i<combo->count(); ++i) {
+        auto *action = models->addAction(i ? combo->itemText(i) : (nl ? "Uit" : "Off"));
+        modelGroup->addAction(action);
+        action->setCheckable(true);
+        action->setChecked(i == combo->currentIndex());
+        connect(action,&QAction::triggered,this,[this,combo,i]{
+            combo->setCurrentIndex(i);
+            slotModelRectChanged(i);
+        });
+        connect(combo,&QComboBox::currentIndexChanged,action,[action,i](int index){
+            action->setChecked(i == index);
+        });
+    }
+    more->addSeparator();
+    more->addAction(menuBar->acView_ShowColorScale);
+    more->addAction(menuBar->acOptions_DateChooser);
+    more->addMenu(menuBar->appearanceMenu->title())->addActions(menuBar->appearanceMenu->actions());
+    more->addSeparator();
+    more->addAction(menuBar->acFile_Quit);
+    toolBar->addAction(more->menuAction());
+    auto *button = qobject_cast<QToolButton *>(toolBar->widgetForAction(more->menuAction()));
+    button->setPopupMode(QToolButton::InstantPopup);
+
+    auto *zoom = new QFrame(terre);
+    zoom->setObjectName("mapZoom");
+    zoom->setCursor(Qt::ArrowCursor);
+    auto *stack = new QVBoxLayout(zoom);
+    stack->setContentsMargins(3,3,3,3);
+    stack->setSpacing(1);
+    auto zoomButton = [zoom,stack](QAction *action,const QString &text){
+        auto *b = new QToolButton(zoom);
+        b->setDefaultAction(action);
+        b->setToolButtonStyle(Qt::ToolButtonTextOnly);
+        b->setText(text);
+        b->setFixedSize(32,32);
+        b->setFocusPolicy(Qt::NoFocus);
+        connect(action,&QAction::changed,b,[b,text]{ b->setText(text); });
+        stack->addWidget(b);
+    };
+    zoomButton(menuBar->acMap_Zoom_In,"+");
+    zoomButton(menuBar->acMap_Zoom_Out,"−");
+    zoomButton(menuBar->acMap_Zoom_Sel,"⌖");
+    zoomButton(menuBar->acMap_Zoom_All,"⤢");
+    zoom->adjustSize();
+    zoom->move(12,48);
+
 }
 //-----------------------------------------------
 void MainWindow::moveEvent (QMoveEvent *)
@@ -626,8 +721,14 @@ void MainWindow::moveEvent (QMoveEvent *)
     Util::setSetting("mainWindowPos", pos());
 }
 //-----------------------------------------------
-void MainWindow::resizeEvent (QResizeEvent *)
+void MainWindow::resizeEvent (QResizeEvent *event)
 {
+    QMainWindow::resizeEvent(event);
+    if (compactLayers) {
+        const bool compact = width() < 1100;
+        compactLayers->menuAction()->setVisible(compact);
+        for (auto *action : quickLayers) action->setVisible(!compact);
+    }
     Util::setSetting("mainWindowSize", size());
 }
 
@@ -1910,18 +2011,66 @@ void MainWindow::slotWindArrows(bool b)
     menuBar->acView_Barbules->setEnabled(b);
 }
 //-------------------------------------------------
-void MainWindow::slotChangeSkin(bool b)
+void MainWindow::applyAppearance()
 {
-    if (b){
-        Util::setSetting("showDarkSkin", true);
-    } else {
-        Util::setSetting("showDarkSkin", false);
+    const auto mode = Util::getSetting("mainAppearance","auto").toString();
+    bool dark = qApp->palette().color(QPalette::Window).lightness() < 128;
+#if QT_VERSION >= QT_VERSION_CHECK(6,5,0)
+    const auto scheme = QGuiApplication::styleHints()->colorScheme();
+    if (scheme != Qt::ColorScheme::Unknown) dark = scheme == Qt::ColorScheme::Dark;
+#endif
+    if (mode != "auto") dark = mode == "dark";
+    for (auto *action : menuBar->appearanceMenu->actions())
+        action->setChecked(action->data().toString() == mode);
+    Util::setSetting("showDarkSkin",dark);
+    const QString ink = dark ? "#e9f2ff" : "#122b4a";
+    setStyleSheet(mainWindowStyle(dark));
+    // Keep popup menus and detached docks legible when the system uses the other theme.
+    const auto menuStyle = QStringLiteral(
+        "QMenuBar,QMenu {color:%1;background:%2;}"
+        "QMenuBar::item:selected,QMenu::item:selected {color:white;background:#096edc;}"
+        "QMenu::item:disabled {color:%3;}")
+        .arg(ink,dark ? "#192a3f" : "#f8fbff",dark ? "#91a4ba" : "#758597");
+    menuBar->setStyleSheet(menuStyle);
+    for (auto *menu : toolBar->findChildren<QMenu *>()) menu->setStyleSheet(menuStyle);
+    auto palette = colorScaleWidget->palette();
+    palette.setColor(QPalette::WindowText,QColor(ink));
+    palette.setColor(QPalette::Window,QColor(dark ? "#1e3045" : "#fafcff"));
+    colorScaleWidget->widget()->setPalette(palette);
+    for (auto *button : toolBar->findChildren<QToolButton *>()) {
+        auto path = button->property("symbol").toString();
+        if (path.isEmpty()) continue;
+        QIcon icon;
+        for (auto state : {QIcon::Off,QIcon::On}) {
+            const auto svg = QStringLiteral(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'>"
+                "<path d='%1' stroke='%2' stroke-width='1.8' stroke-linecap='round' "
+                "stroke-linejoin='round' fill='none'/></svg>").arg(path,state == QIcon::On ? "#ffffff" : ink);
+            QPixmap image;
+#ifdef QT_SVG_LIB
+            QSvgRenderer renderer(svg.toUtf8());
+            if (!renderer.isValid()) continue;
+            image = QPixmap(48,48);
+            image.fill(Qt::transparent);
+            QPainter painter(&image);
+            renderer.render(&painter);
+            painter.end();
+#else
+            if (!image.loadFromData(svg.toUtf8(),"SVG")) continue;
+#endif
+            icon.addPixmap(image,QIcon::Normal,state);
+        }
+        if (!icon.isNull()) button->defaultAction()->setIcon(icon);
+        else if (button->defaultAction() == menuBar->acView_ShowBoardPanel)
+            button->setText(QLocale().language() == QLocale::Dutch ? "Paneel" : "Panel");
     }
-    QMessageBox::information(this,tr("Change Skin"),
-                             tr("For skin change to take effect XyGrib needs to be restarted"));
-
+    dateChooser->setProperty("dark",dark);
+    dateChooser->update();
+    boardPanel->widget()->updateGeometry();
+    auto *readings = boardPanel->findChild<QWidget *>("weatherReadings");
+    if (readings) boardPanel->setMinimumWidth(qMin(360,readings->minimumSizeHint().width()+20));
 }
-//-------------------------------------------------
+
 void MainWindow::statusBar_showSelectedZone()
 {
     double x0,y0,  x1,y1;

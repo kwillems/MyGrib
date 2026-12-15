@@ -414,9 +414,18 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
                         tr("Units"), "Ctrl+U", "","");
         acOptions_Fonts = addAction (menuOptions,
                         tr("Fonts"), "Ctrl+E", "","");
-        // for dark skin selection
-        acOptions_DarkSkin = addActionCheck (menuOptions,
-                        tr("Dark Skin"), "", "","");
+        const bool nl = QLocale().language() == QLocale::Dutch;
+        appearanceMenu = menuOptions->addMenu(nl ? "Weergave" : tr("Appearance"));
+        auto *modes = new QActionGroup(appearanceMenu);
+        auto mode = [this,modes](QString name, QString key){
+            auto *action = appearanceMenu->addAction(name);
+            action->setData(key);
+            action->setCheckable(true);
+            modes->addAction(action);
+        };
+        mode(nl ? "Automatisch" : tr("Automatic"),"auto");
+        mode(nl ? "Licht" : tr("Light"),"light");
+        mode(nl ? "Donker" : tr("Dark"),"dark");
         acOptions_GraphicsParams = addAction (menuOptions,
                         tr("Graphical parameters"), "Ctrl+G", "","");
     acOptions_PanSelectToggle = addActionCheck (menuOptions,

@@ -131,7 +131,7 @@ public slots:
         void slotWindArrows (bool b);
         void slotChangeFonts ();
 
-        void slotChangeSkin (bool b);
+        void applyAppearance();
 
 		void slotShowDateChooser (bool b);
 		void slotShowColorScale (bool b);
@@ -176,6 +176,8 @@ public slots:
         Terrain      *terre;
         MenuBar      *menuBar;
         QToolBar     *toolBar;
+        QMenu *compactLayers = nullptr;
+        QList<QAction *> quickLayers;
         BoardPanel   *boardPanel;
         QStatusBar   *statusBar;
 		DateChooser  *dateChooser;

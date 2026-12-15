@@ -129,7 +129,12 @@ if(APPLE)
     target_sources(${CMAKE_PROJECT_NAME} PRIVATE ForecastGlass.mm)
     set_source_files_properties(ForecastGlass.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     find_package(Qt6 REQUIRED COMPONENTS Svg)
-    target_link_libraries(${CMAKE_PROJECT_NAME} Qt6::Svg "-framework AppKit")
+    target_link_libraries(${CMAKE_PROJECT_NAME} "-framework AppKit")
+else()
+    find_package(Qt6Svg QUIET)
+endif()
+if(TARGET Qt6::Svg)
+    target_link_libraries(${CMAKE_PROJECT_NAME} Qt6::Svg)
 endif()
 
 # Sanitizers, part 2/2

@@ -18,30 +18,48 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef STYLESHEET_H
 #define STYLESHEET_H
 
-QString styleSheetDef =
-        "QStatusBar,QScrollBar,QDialog,QMainWindow, QFrame {color: #ffffff; background: #666666}"
-        "QPushButton {background-color: #666666; border-style: outset; border-width: 2px;"
-                    "border-color: #777777; padding: 6px;min-width: 6em; color: #ffffff;}"
-        "QPushButton:pressed {border-width: 2px; border-style: inset;}"
-        "QPushButton:disabled {color: #aaaaaa;}"
-        "QProgressBar{border: 2px solid grey; border-radius: 5px; text-align: center;}"
-        "QProgressBar::chunk{background-color: #ff6600; width: 10px; margin: 0.5px;}"
-        "QCheckBox, QRadioButton{color: #ffffff; background-color: #666666}"
-        "QCheckBox:disabled{color: #aaaaaa;}"
-        "QToolBar {background: #666666;}"
-        "QToolBar::separator{width: 2px; background: #aaaaaa;}"
-        "QTabBar::tab {background: #666666; color: #ffffff;}"
-        "QTabBar::tab:selected {background: #ffffff; color: #666666; }"
-        "QTabBar::tab:hover {background: #aaaaaa; color: #666666; }"
-        "QDockWidget {color: #ffffff;}"
-        ;
-
-QString menuStyleSheetDef =
-        "QMenu,QMenuBar {color: #ffffff; background: #666666;}"
-        "QMenuBar::item:selected, QMenu::item::selected {color: #666666; background-color: #dddddd;}"
-        "QMenu::item:disabled {color: #aaaaaa;}"
-        ;
-
-
-
-#endif // STYLESHEET_H
+inline QString mainWindowStyle(bool dark)
+{
+    return QStringLiteral(R"(
+        QMainWindow#workspace, #mapFrame, #BoardPanel, #ColorScaleWidget,
+        #BoardPanel QScrollArea, #BoardPanel QWidget#qt_scrollarea_viewport, #weatherReadings {
+            background:%1; color:%2;
+        }
+        QMainWindow#workspace::separator {background:%3;width:1px;height:1px;}
+        #mainToolBar {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 %4,stop:1 %1);
+                      border:0;border-bottom:1px solid %3;padding:6px;spacing:3px;}
+        #mainToolBar::separator {background:%3;width:1px;margin:6px 5px;}
+        #mainToolBar QToolButton, #mapZoom QToolButton {
+            color:%2;background:transparent;border:1px solid transparent;
+            border-radius:6px;padding:5px 7px;min-height:21px;
+        }
+        #mainToolBar QToolButton#qt_toolbar_ext_button {padding:0;}
+        #mainToolBar QToolButton:hover, #mapZoom QToolButton:hover {background:%5;}
+        #mainToolBar QToolButton:checked, #mapZoom QToolButton:pressed {background:#086cdb;color:white;}
+        #mainToolBar QToolButton:disabled, #mainToolBar QComboBox:disabled {color:%6;}
+        #mainToolBar QComboBox {background:%4;color:%2;border:1px solid %3;
+                                border-radius:7px;padding:6px 10px;}
+        #mainToolBar QComboBox QAbstractItemView {background:%4;color:%2;selection-background-color:#086cdb;selection-color:white;}
+        #mapZoom {background:%7;border:1px solid %3;border-radius:10px;}
+        #mapZoom QToolButton {font-size:21px;padding:0;}
+        #BoardPanel::title, #ColorScaleWidget::title {background:%4;color:%2;padding:6px;}
+        #BoardPanel QFrame#reading {background:%4;border:1px solid %3;border-radius:6px;padding:4px;}
+        #BoardPanel QScrollBar:vertical {background:%1;width:10px;margin:0;}
+        #BoardPanel QScrollBar::handle:vertical {background:%6;min-height:26px;border-radius:4px;}
+        #BoardPanel QScrollBar::add-line:vertical,#BoardPanel QScrollBar::sub-line:vertical {height:0;}
+        #BoardPanel QScrollBar::add-page:vertical,#BoardPanel QScrollBar::sub-page:vertical {background:none;}
+        #BoardPanel QLabel {color:%2;background:transparent;border:0;}
+        #BoardPanel QLabel[readingValue="true"] {color:%8;font-weight:600;}
+        #mapStatus {background:%1;color:%2;border-top:1px solid %3;padding:3px 6px;}
+        #mapStatus::item {border:0;}
+        #mapTime QSlider::groove:horizontal {height:4px;background:%3;border-radius:2px;}
+        #mapTime QSlider::sub-page:horizontal {background:#268aff;border-radius:2px;}
+        #mapTime QSlider::handle:horizontal {width:14px;margin:-6px 0;background:#0876ef;
+                                            border:2px solid white;border-radius:8px;}
+    )").arg(dark ? "#142030" : "#ebf2fa",dark ? "#e9f2ff" : "#122b4a",
+             dark ? "#34465b" : "#c5d4e5",dark ? "#1e3045" : "#fafcff",
+             dark ? "#314b69" : "#d6e7fa",dark ? "#8596ae" : "#728299",
+             dark ? "rgba(14,28,44,220)" : "rgba(248,252,255,225)",
+             dark ? "#89d9ff" : "#0058a9");
+}
+#endif

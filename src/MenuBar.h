@@ -307,7 +307,7 @@ public:
     QAction *acOptions_DateChooser;
     QAction *acOptions_Fonts;
     // for dark skin
-    QAction *acOptions_DarkSkin;
+    QMenu *appearanceMenu;
 
     QAction *acOptions_GraphicsParams;
     QAction *acOptions_Language;

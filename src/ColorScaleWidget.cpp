@@ -47,12 +47,12 @@ void ColorScaleGraph::paintEvent (QPaintEvent *)
     QPainter pnt(this);
 	QColor bgcolor, fgcolor;
 	int dh = 16;
-	pnt.fillRect (0,0,W,dh, QColor(210,210,255));
+	pnt.fillRect (0,0,W,dh, palette().color(QPalette::Window));
 	bgcolor = Util::getSetting("landColor", QColor(200,200,120)).value<QColor>();
 	pnt.fillRect (0,dh,W,H-dh, bgcolor);
 	int i;
 	if (sc) {
-		pnt.setPen (QColor(0,0,0));
+		pnt.setPen(palette().color(QPalette::WindowText));
 		QFont font = Font::getFont(FONT_ColorScale);
 		font.setBold (true);
 		pnt.setFont (font);

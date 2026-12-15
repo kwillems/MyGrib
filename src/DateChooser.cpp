@@ -54,13 +54,14 @@ DateChooser::DateChooser ()
 	
     QVBoxLayout *lay = new QVBoxLayout();
     assert (lay);
-	lay->setContentsMargins (0,3,0,0);
+	lay->setContentsMargins(0,20,0,3);
 	
 	slider = new QSlider (Qt::Horizontal, this);
     assert (slider);
 	slider->setRange (0, 0);
 	slider->setTickInterval (1);
-	slider->setTickPosition (QSlider::TicksAbove);
+	slider->setTickPosition(QSlider::NoTicks);
+    slider->setFixedHeight(19);
 	
 	slider->setSingleStep (0);	// ignore keyboard events
 	slider->setPageStep (0);
@@ -182,8 +183,9 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
 	int W = width();
 	int H = height();
 
-	QColor c1 (200,220,100);
-	QColor c2 (100,220,200);
+	const bool dark = property("dark").toBool();
+    QColor c1(dark ? "#253b54" : "#d8e8f9");
+	QColor c2(dark ? "#192a3f" : "#eef5fc");
 	QColor c = c2;
 	pnt.fillRect(0,0,W,H, QBrush(c2));
 
@@ -194,7 +196,8 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
 		time_t closestDate = plotter->getClosestDateFromNow();
 
 		QStyleOptionSlider slopt;
-		slopt.initFrom(this);
+		slopt.initFrom(slider);
+        slopt.rect = slider->rect();
 		QStyle *st = slider->style();
 		int slen = st->pixelMetric (QStyle::PM_SliderLength, &slopt);
 		int slspace = st->pixelMetric (QStyle::PM_SliderSpaceAvailable, &slopt);
@@ -224,11 +227,11 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
 		}
 		// mark closest date from now
 		if (markToday && xclosest != -1)
-			pnt.fillRect((int)xclosest-5,0,10,H-8, QBrush(QColor(250,250,0)));
+			pnt.fillRect((int)xclosest-5,0,10,H-8, QBrush(QColor("#e9aa31")));
 		
 		// mark the current position
 		if (xcurrent != -1) {
-			pnt.fillRect((int)xcurrent-3,0,6,H-8, QBrush(QColor(255,0,0)));
+			pnt.fillRect((int)xcurrent-3,0,6,H-8, QBrush(QColor("#218cff")));
 		}
 		
 		// show the date in a popup
@@ -256,8 +259,8 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
 		// draw the short name of each day
 		QFont fontTitle = Font::getFont(FONT_DateChooser);
 		pnt.setFont (fontTitle);
-		int y = 10;
-		c = QColor(0,0,0);
+		int y = 15;
+		c = QColor(dark ? "#ecf4ff" : "#14365b");
 		pnt.setPen(c);
 		t1 = Util::getDayNum (tabDates[0]);
 
