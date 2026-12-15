@@ -9,8 +9,16 @@ fi
 qt=$(brew --prefix qtbase)
 svg=$(brew --prefix qtsvg)
 prefix=$(brew --prefix)
+# Qt restricts component discovery to its own prefix by default. Homebrew
+# installs QtSvg separately, so a normal CMAKE_PREFIX_PATH alone can fail.
+svg_config="$svg/lib/cmake/Qt6Svg"
+if [[ ! -f "$svg_config/Qt6SvgConfig.cmake" ]]; then
+    echo "Missing $svg_config/Qt6SvgConfig.cmake. Check brew install qtsvg." >&2
+    exit 1
+fi
 cmake -S . -B build-qt6-arm64 -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_OSX_ARCHITECTURES=arm64 -DGEN_TRANSLATIONS=OFF \
+    -DQt6Svg_DIR="$svg_config" -DQT_ADDITIONAL_PACKAGES_PREFIX_PATH="$svg" \
     -DCMAKE_PREFIX_PATH="$qt;$svg;$prefix"
 cmake --build build-qt6-arm64 --parallel 4
 
