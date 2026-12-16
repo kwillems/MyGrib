@@ -71,6 +71,20 @@ zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md)
 - The macOS workflow pairs the disk image with source from the same
   commit. See [source for binary releases](#source-for-binary-releases).
 
+## Maritime map preview
+
+Select **Maritime** below the theme selector to load coastlines, settlements
+and water names via [OpenFreeMap](https://openfreemap.org/). Under **Earth →
+Maritime layers**, enable OpenSeaMap seamarks or the Rijkswaterstaat layer
+for the IJsselmeer area. Zoom in for details. Hide forecast colours to see
+the bed layer and consult its online legend. Bed elevation relative to NAP
+(2022) does not give current water depth. Never use these maps for navigation.
+
+Tile providers receive your IP address and the requested map areas.
+**Cached maps only** prevents new tile requests. Recently viewed tiles are
+cached per zoom level. Missing base tiles and unsupported views fall back to
+the default **Classic** map, which works without online map services.
+
 ## Example forecast for the IJsselmeer
 
 Open a forecast covering the IJsselmeer and select **Wind**.

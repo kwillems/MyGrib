@@ -34,6 +34,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 
 //==============================================================================
+#include "MarineMap.h"
 class MapDrawer : public QObject
 { Q_OBJECT
 
@@ -82,6 +83,7 @@ friend class Terrain;	// TODO (or not) getters setters
 					
 	private:
 		QImage       coastShadow;
+        MarineMap marine;
         QPixmap     *imgEarth;   // images précalculées pour accélérer l'affichage
 		QPixmap     *imgAll;
 		

@@ -270,12 +270,13 @@ int main (int argc, char *argv[])
                 auto *bar = win->findChild<MenuBar *>();
                 auto *panel = win->findChild<BoardPanel *>();
                 auto *timeline = win->findChild<DateChooser *>();
+                auto *styleSelect = win->findChild<QComboBox *>("mapStyleSelect");
                 auto *mapSelect = win->findChild<QComboBox *>("mapThemeSelect");
                 auto *zoom = win->findChild<QFrame *>("mapZoom");
                 auto *badge = win->findChild<QFrame *>("mapBadge");
                 auto *scale = win->findChild<ColorScaleWidget *>();
                 auto *wind = win->findChild<QAction *>("quickWind");
-                ok = mapSelect && mapSelect->count() == 3 && bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
+                ok = styleSelect && styleSelect->findData("marine") >= 0 && mapSelect && mapSelect->count() == 3 && bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
                     && bar->appearanceMenu->actions().size() == 3;
                 if (ok) {
                     auto *popup = win->findChild<QMenu *>("mapContextMenu");
@@ -312,7 +313,7 @@ int main (int argc, char *argv[])
                             ok = ok && timeline->geometry().bottom() == map.bottom()
                                 && timeline->width() == map.width() && timeline->height() >= 71;
                         }
-                        const QList<QWidget *> controls{panel,zoom,mapSelect,badge,scale,timeline};
+                        const QList<QWidget *> controls{panel,zoom,mapSelect,styleSelect,badge,scale,timeline};
                         for (auto *control : controls) {
                             if (!control->isVisible()) continue;
                             ok = ok && control->parentWidget() == zoom->parentWidget()

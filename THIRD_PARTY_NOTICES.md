@@ -51,3 +51,19 @@ tree. In the Mac app, look under `Contents/Resources` for the data and notices.
    Include any additional material required by the applicable licenses.
    The repository archive covers tracked files only. This inventory is not
    a complete license clearance for a particular DMG.
+
+## Optional online maritime layers
+
+These layers are fetched at runtime. The application does not ship a copy of the
+online tiles. Requests disclose the visible tile coordinates and client IP to
+the selected providers. A local cache is for viewing recently visited areas.
+
+* [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/),
+  data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+  under the Open Database License (ODbL).
+* [OpenSeaMap](https://www.openseamap.org/) seamark tiles, based on OpenStreetMap.
+* [Rijkswaterstaat](https://geo.rijkswaterstaat.nl/services/ogc/gdr/bodemhoogte_ijsselmeergebied/ows?service=WMS&request=GetCapabilities),
+  Algemeen Dieptebestand IJsselmeergebied 2022, bed elevation relative to NAP.
+
+Retain map credits on exports. Review provider terms before redistributing
+tiles or derivative datasets. The layers are for orientation only.

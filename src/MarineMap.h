@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <QImage>
+#include <QRegion>
+#include <QTimer>
+class Projection;
+class QPainter;
+
+struct MarineMap {
+    static QTimer *updates();
+    bool render(Projection *, QPainter &, QColor land, QColor sea);
+    void overlay(QPainter &, QRegion avoid) const;
+    QImage details, symbols, bottom;
+    QList<QPair<QPoint, QString>> names;
+    QString credit;
+    bool active = false;
+};

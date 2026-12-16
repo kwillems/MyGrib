@@ -224,6 +224,7 @@ public slots:
         void updateMapBadge(DataCode layer);
         bool eventFilter(QObject *, QEvent *) override;
         QFrame *mapZoom = nullptr;
+        QComboBox *mapStyleSelect = nullptr;
         QComboBox *mapThemeSelect = nullptr;
         QFrame *mapBadge = nullptr;
         QLabel *mapLayer = nullptr;

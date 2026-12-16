@@ -282,7 +282,8 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 			QPainter pnt1(imgEarth);
 			pnt1.setRenderHint(QPainter::Antialiasing, false);
 			gshhsReader.get()->drawBackground(pnt1, proj, seaColor, backgroundColor);
-			gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
+			if (!marine.render(proj,pnt1,landColor,seaColor))
+                gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
             pnt1.end();
             const int radius = qBound(2,qRound(std::sqrt(proj->getScale())/3),9);
             coastShadow = coastalShadow(imgEarth->toImage().convertToFormat(QImage::Format_RGB32),
@@ -290,6 +291,7 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 		}
     }
     pnt.drawPixmap(0,0, *imgEarth);
+    if (!marine.bottom.isNull()) pnt.drawImage(0,0,marine.bottom);
 }
 //----------------------------------------------------------------------
 // All supported projections are cylindrical. Scan each axis independently
@@ -340,7 +342,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
             pnt.setClipRegion(outside,Qt::IntersectClip);
             const QColor ink = MapTheme::dark() ? QColor(186,201,206,145) : QColor(35,51,49,155);
             pnt.setPen(QPen(ink,0.9));
-            gshhsReader->drawSeaBorders(pnt,proj);
+            if (!marine.active) gshhsReader->drawSeaBorders(pnt,proj);
             if (showCountriesBorders) {
                 pnt.setPen(QPen(ink,0.8,Qt::DashLine));
                 gshhsReader->drawBoundaries(pnt,proj);
@@ -355,7 +357,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
             coast.setColor(QColor(9,28,24,176));
         if (qFuzzyCompare(coast.widthF(),1.4)) coast.setWidthF(1.05);
         pnt.setPen(coast);
-        gshhsReader->drawSeaBorders(pnt,proj);
+        if (!marine.active) gshhsReader->drawSeaBorders(pnt,proj);
         if (showCountriesBorders) {
             QPen border = boundariesPen;
             if (border.color() == QColor(40,40,40) || border.color() == QColor(66,225,250))
@@ -367,11 +369,12 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
             gshhsReader->drawBoundaries(pnt,proj);
         }
         pnt.restore();
-		if (showRivers) {
+		if (showRivers && !marine.active) {
 			pnt.setPen(riversPen);
 			gshhsReader.get()->drawRivers(pnt, proj);
 		}
 	}
+	marine.overlay(pnt,mapControls);
 	if (showLonLatGrid) {
 		LonLatGrid gr;
 		gr.drawLonLatGrid(pnt, proj);

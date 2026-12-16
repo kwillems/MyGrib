@@ -93,6 +93,8 @@ LongTaskMessage.cpp
 LongTaskProgress.cpp
 MainWindow.cpp
 MapDrawer.cpp
+MarineTile.cpp
+MarineMap.cpp
 MenuBar.cpp
 Metar.cpp
 MeteoTable.cpp

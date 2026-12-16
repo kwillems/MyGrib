@@ -742,6 +742,39 @@ void MainWindow::createToolBar ()
     zoomButton(menuBar->acMap_Zoom_All,"⤢");
     zoom->adjustSize();
     mapZoom = zoom;
+    mapStyleSelect = new QComboBox(terre);
+    mapStyleSelect->setObjectName("mapStyleSelect");
+    mapStyleSelect->setAccessibleName(nl ? "Kaartstijl" : "Map style");
+    mapStyleSelect->setCursor(Qt::ArrowCursor);
+    mapStyleSelect->addItem(nl ? "Klassiek" : "Classic","classic");
+    mapStyleSelect->addItem(nl ? "Maritiem" : "Maritime","marine");
+    mapStyleSelect->setCurrentIndex(qMax(0,mapStyleSelect->findData(Util::getSetting("baseMap","classic"))));
+    mapStyleSelect->setToolTip(nl ? "Maritiem laadt kaartdelen via OpenFreeMap. Extra lagen staan in het kaartmenu."
+                                 : "Maritime loads tiles from OpenFreeMap. See the map menu for additional layers.");
+    auto *layers = menuBar->menuMap->addMenu(nl ? "Maritieme lagen" : "Maritime layers");
+    layers->setEnabled(mapStyleSelect->currentData()=="marine");
+    auto addLayer = [this,layers](QString title,QString key) {
+        auto *action=layers->addAction(title);
+        action->setCheckable(true);
+        action->setChecked(Util::getSetting(key,false).toBool());
+        connect(action,&QAction::toggled,this,[this,key](bool on) {
+            Util::setSetting(key,on);
+            terre->updateGraphicsParameters();
+        });
+    };
+    addLayer(nl ? "Alleen lokaal bewaarde kaarten" : "Cached maps only","marineOffline");
+    addLayer(nl ? "OpenSeaMap · nautische tekens" : "OpenSeaMap · seamarks","marineMarks");
+    addLayer(nl ? "RWS · bodemhoogte IJsselmeergebied (2022, NAP)" : "RWS · IJsselmeer bed elevation (2022, NAP)","marineBottom");
+    layers->addAction(nl ? "Legenda bodemhoogte (online)" : "Bed elevation legend (online)",this,[]{
+        QDesktopServices::openUrl(QUrl("https://geo.rijkswaterstaat.nl/services/ogc/gdr/bodemhoogte_ijsselmeergebied/ows?"
+            "service=WMS&version=1.1.1&request=GetLegendGraphic&layer=bodemhoogte_ijg_2022&format=image/png"));
+    });
+    connect(mapStyleSelect,&QComboBox::activated,this,[this,layers](int index){
+        auto key=mapStyleSelect->itemData(index).toString();
+        Util::setSetting("baseMap",key);
+        layers->setEnabled(key=="marine");
+        terre->updateGraphicsParameters();
+    });
     mapThemeSelect = new QComboBox(terre);
     mapThemeSelect->setObjectName("mapThemeSelect");
     mapThemeSelect->setCursor(Qt::ArrowCursor);
@@ -789,7 +822,9 @@ void MainWindow::layoutMapControls()
     const int bottom = h - margin - (dateChooser->isHidden() ? 0 : timelineHeight);
     mapThemeSelect->adjustSize();
     mapThemeSelect->move(w-margin-mapThemeSelect->width(),margin);
-    const int scaleTop = mapThemeSelect->geometry().bottom()+1+margin;
+    mapStyleSelect->adjustSize();
+    mapStyleSelect->move(w-margin-mapStyleSelect->width(),mapThemeSelect->geometry().bottom()+7);
+    const int scaleTop = mapStyleSelect->geometry().bottom()+1+margin;
     const int scaleHeight = qBound(80,bottom-scaleTop,560);
     colorScaleWidget->setGeometry(w-margin-colorScaleWidget->width(),
         (bottom+scaleTop-scaleHeight)/2,colorScaleWidget->width(),scaleHeight);
@@ -800,7 +835,7 @@ void MainWindow::layoutMapControls()
     boardPanel->setGeometry(margin,margin,panelWidth,panelHeight);
     mapZoom->move(margin,boardPanel->isHidden() ? margin : panelHeight+2*margin);
     const int left = (boardPanel->isHidden() ? mapZoom->geometry() : boardPanel->geometry()).right()+1+margin;
-    const int available = qMax(1,mapThemeSelect->x()-margin-left);
+    const int available = qMax(1,qMin(mapThemeSelect->x(),mapStyleSelect->x())-margin-left);
     mapLayer->setVisible(available > 500);
     mapBadge->layout()->activate();
     const int bw = qMin(available,mapBadge->sizeHint().width());

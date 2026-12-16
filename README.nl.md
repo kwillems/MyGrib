@@ -70,6 +70,22 @@ oorspronkelijke makers en andere bijdragers.
 - De macOS-workflow bewaart de DMG en de [broncode](#broncode-bij-releases)
   van dezelfde commit samen.
 
+## Maritieme kaart (proefversie)
+
+Kies rechtsboven onder de themakeuze **Maritiem**. De kaart gebruikt
+[OpenFreeMap](https://openfreemap.org/) voor kustlijnen, bebouwing en waternamen.
+Via **Kaart → Maritieme lagen** kun je tekens van OpenSeaMap en de bodemhoogte
+van Rijkswaterstaat voor het IJsselmeergebied aanzetten. Zoom in voor detail.
+De bodemlaag ligt onder de weerkleuren. Bekijk haar zonder weerkleuren en
+gebruik de online legenda. De hoogte ten opzichte van NAP (2022) is geen
+actuele waterdiepte. Gebruik deze kaart nooit voor navigatie.
+
+De kaartdiensten ontvangen je IP-adres en de opgevraagde kaartgebieden.
+**Alleen lokaal bewaarde kaarten** stopt nieuwe tegelverzoeken. De tijdelijke
+cache bevat eerder bekeken uitsneden per zoomniveau. Als er kaartdelen
+ontbreken of de projectie buiten de dekking valt, zie je de klassieke kaart.
+**Klassiek** is de standaard en werkt zonder kaartdiensten.
+
 ## Voorbeeld op het IJsselmeer
 
 Open een GRIB-bestand voor het IJsselmeer en kies **Wind**. Sleep de

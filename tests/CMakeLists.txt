@@ -58,3 +58,8 @@ set_tests_properties(main_window PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     ENVIRONMENT "HOME=${home};XDG_CONFIG_HOME=${home}/config;XDG_DATA_HOME=${home}/data;QT_QPA_PLATFORM=offscreen"
     TIMEOUT 30)
+
+add_executable(marine_tile_test marine_tile.cpp ../src/MarineTile.cpp)
+target_include_directories(marine_tile_test PRIVATE ../src)
+target_link_libraries(marine_tile_test PRIVATE Qt6::Gui ${ZLIB_LIBRARIES})
+add_test(NAME marine_tile COMMAND marine_tile_test)

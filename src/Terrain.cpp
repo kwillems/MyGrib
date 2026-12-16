@@ -61,6 +61,12 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
     
 	//---------------------------------------------------
 	drawer = new MapDrawer(gshhsReader);
+    connect(MarineMap::updates(), &QTimer::timeout, this, [this] {
+        if (Util::getSetting("baseMap","classic").toString() != "marine") return;
+        isEarthMapValid = false;
+        mustRedraw = true;
+        update();
+    });
 	assert(drawer);
 	currentFileType = DATATYPE_NONE;
     
