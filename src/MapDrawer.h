@@ -167,7 +167,7 @@ friend class Terrain;	// TODO (or not) getters setters
 						( QPainter &pnt, Projection *proj,
 						GriddedPlotter   *plotter );
 
-		void	draw_Map_Background  (bool isEarthMapValid, Projection *proj);
+		void	draw_Map_Background  (bool isEarthMapValid, Projection *proj, qreal ratio);
 		void	draw_Map_Foreground (QPainter &pnt, Projection *proj, const GriddedReader *reader = nullptr);
 };
 

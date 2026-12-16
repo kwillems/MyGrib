@@ -213,7 +213,7 @@ static double screen(const QVector<double> &axis, double value) {
 
 void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> &xs,
                        const QVector<double> &ys, int x, int y, QColor sea, QColor shore,
-                       QColor urban) const {
+                       QColor urban, double detail) const {
     // Adjacent tiles share one integer clip boundary, even at fractional zoom.
     auto boundary = [](const QVector<double> &axis, int edge) {
         return int(std::lower_bound(axis.cbegin(), axis.cend(), edge) - axis.cbegin());
@@ -225,10 +225,18 @@ void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> 
         p->setClipRect(clip);
         p->setRenderHint(QPainter::Antialiasing);
     }
-    const QPen pen(shore, 1.1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    const QPen pen(shore, 0.65 + 0.45 * detail, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     for (const auto *paths : {&settlements, &water}) {
         const bool wet = paths == &water;
         for (const auto &path : *paths) {
+            const auto box = path.boundingRect().translated(x, y);
+            if (box.right() < xs.first() || box.left() > xs.last() ||
+                box.bottom() < ys.first() || box.top() > ys.last())
+                continue;
+            // Keep narrow channels, suppress only small settlement clutter.
+            if (!wet && (screen(xs, box.right()) - screen(xs, box.left())) *
+                        (screen(ys, box.bottom()) - screen(ys, box.top())) < 12 * (1 - detail))
+                continue;
             QPainterPath fill, outline;
             QPointF previous;
             for (int k = 0; k < path.elementCount(); ++k) {

@@ -200,6 +200,28 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
     int z = int(qBound(0., std::round(std::log2(w / span / 420)), 14.));
     while (z > 0 && (2 + span * (1 << z)) * (2 + (ys.last() - ys.first()) * (1 << z)) > 30)
         --z;
+    // While zooming in, keep a complete cached overview until all finer
+    // tiles are ready. Never mix different resolutions within a frame.
+    const int desired = z;
+    auto cached = [&](int level) {
+        const int count = 1 << level;
+        for (int y = int(floor(ys.first() * count)); y <= floor(ys.last() * count); ++y)
+            for (int i = int(floor(xs.first() * count)); i <= floor(xs.last() * count); ++i) {
+                const int x = (i % count + count) % count;
+                if (!store().cache.contains(QString("v%1-%2-%3").arg(level).arg(x).arg(y)))
+                    return false;
+            }
+        return true;
+    };
+    if (z > 0 && !cached(z) && cached(z - 1)) {
+        const int count = 1 << z;
+        bool ready = true;
+        for (int y = int(floor(ys.first() * count)); y <= floor(ys.last() * count); ++y)
+            for (int i = int(floor(xs.first() * count)); i <= floor(xs.last() * count); ++i)
+                ready &= store().get('v', z, (i % count + count) % count, y).decoded;
+        if (!ready)
+            --z;
+    }
     const int n = 1 << z;
     const bool marks = Util::getSetting("marineMarks", false).toBool();
     const bool depth = Util::getSetting("marineBottom", false).toBool();
@@ -207,7 +229,7 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
     const int cols = int(floor(xs.last() * n)) - x0 + 1, rows = int(floor(ys.last() * n)) - y0 + 1;
     QVector<Cell> cells(rows * cols);
     // A missing nautical tile must not look like unmarked or unsurveyed water.
-    bool complete = true, hasMarks = marks && z >= 8, hasDepth = false, missingDepth = false;
+    bool complete = true, hasMarks = marks && z == desired && z >= 8, hasDepth = false, missingDepth = false;
     for (int j = 0; j < rows; ++j)
         for (int i = 0; i < cols; ++i) {
             Cell &cell = cells[j * cols + i];
@@ -217,7 +239,7 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
                 complete = false;
                 continue;
             }
-            if (marks && z >= 8) {
+            if (marks && z == desired && z >= 8) {
                 cell.marks = store().get('s', z, x, y).raster;
                 hasMarks &= !cell.marks.isNull();
             }
@@ -225,7 +247,7 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
             auto latitude = [n](int y) {
                 return qRadiansToDegrees(std::atan(std::sinh(M_PI * (1 - 2. * y / n))));
             };
-            if (depth && z >= 9 && west < 6.1 && west + 360. / n > 4.75 && latitude(y) > 52.25 &&
+            if (depth && z == desired && z >= 9 && west < 6.1 && west + 360. / n > 4.75 && latitude(y) > 52.25 &&
                 latitude(y + 1) < 53.12) {
                 cell.depth = store().get('d', z, x, y).raster;
                 hasDepth = true;
@@ -249,6 +271,8 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
     hasDepth = hasDepth && !missingDepth;
     active = true;
     credit = "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · openstreetmap.org/copyright";
+    if (z != desired)
+        credit += nl ? " · Overzicht" : " · Overview";
     if (hasMarks)
         credit += " · OpenSeaMap";
     if (hasDepth)
@@ -260,28 +284,32 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
     if (marks || depth)
         credit += nl ? " · Niet voor navigatie" : " · Not for navigation";
     const bool dark = MapTheme::dark();
-    QImage base(w, h, QImage::Format_RGB32);
-    details = QImage(w, h, QImage::Format_ARGB32_Premultiplied);
+    const qreal ratio = p.device()->devicePixelRatioF();
+    details = QImage(qCeil(w * ratio), qCeil(h * ratio), QImage::Format_ARGB32_Premultiplied);
+    details.setDevicePixelRatio(ratio);
     if (hasMarks)
         symbols = QImage(w, h, QImage::Format_ARGB32_Premultiplied);
     if (hasDepth)
         bottom = QImage(w, h, QImage::Format_ARGB32_Premultiplied);
-    if (base.isNull() || details.isNull() || (hasMarks && symbols.isNull()) ||
+    if (details.isNull() || (hasMarks && symbols.isNull()) ||
         (hasDepth && bottom.isNull())) {
         *this = MarineMap{};
         return false;
     }
-    const QColor shore = dark ? QColor(202, 230, 240, 150) : QColor(13, 49, 58, 155);
-    const QColor urban = dark ? QColor(205, 219, 230, 36) : QColor(38, 54, 76, 45);
-    base.fill(land);
+    // Continuous display scale, independent of which source zoom is cached.
+    const double detail = qBound(0., (std::log2(w / span / 420) - 7.) / 6., 1.);
+    const QColor shore = dark ? QColor(186, 218, 228, 135) : QColor(24, 58, 64, 145);
+    const QColor urban = dark ? QColor(180, 207, 220, 18 + qRound(20 * detail))
+                              : QColor(65, 73, 82, 22 + qRound(24 * detail));
+    p.fillRect(QRect(0, 0, w, h), land);
     details.fill(Qt::transparent);
     for (auto &u : xs) u = u * n - x0;
     for (auto &v : ys) v = v * n - y0;
     {
-        QPainter ground(&base), lines(&details);
+        QPainter lines(&details);
         for (int j = 0; j < rows; ++j)
             for (int i = 0; i < cols; ++i)
-                cells[j * cols + i].base.paint(ground, lines, xs, ys, i, j, sea, shore, urban);
+                cells[j * cols + i].base.paint(p, lines, xs, ys, i, j, sea, shore, urban, detail);
     }
     if (hasMarks || hasDepth) {
         for (int j = 0; j < h; ++j) {
@@ -296,7 +324,7 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
             }
         }
     }
-    p.drawImage(0, 0, base);
+
     return true;
 }
 
@@ -310,7 +338,8 @@ QRegion MarineMap::overlay(QPainter &p, QRegion avoid) const {
     font.setPixelSize(12);
     font.setBold(false);
     p.setFont(font);
-    const int w = p.device()->width(), h = p.device()->height();
+    const qreal ratio = p.device()->devicePixelRatioF();
+    const int w = qRound(p.device()->width()/ratio), h = qRound(p.device()->height()/ratio);
     QRect box = p.fontMetrics()
                     .boundingRect(QRect(0, 0, qMax(80, w - 36), h), Qt::TextWordWrap, credit)
                     .adjusted(-6, -3, 6, 3);
@@ -325,8 +354,9 @@ QRegion MarineMap::overlay(QPainter &p, QRegion avoid) const {
     avoid += box;
     if (active) {
         font.setItalic(true);
-        font.setBold(true);
-        font.setPixelSize(14);
+        font.setWeight(QFont::DemiBold);
+        font.setLetterSpacing(QFont::AbsoluteSpacing, 0.4);
+        font.setPixelSize(15);
         p.setFont(font);
         QSet<QString> drawn;
         for (auto label : names) {

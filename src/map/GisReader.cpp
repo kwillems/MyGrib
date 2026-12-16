@@ -224,6 +224,10 @@ void GisCity::getRectName (QPainter *pnt, Projection *proj, QRect *rectName)
 	proj->map2screen(x, y, &x0, &y0);
 	QFont font = Font::getFont(fontCode);
     font.setWeight(QFont::DemiBold);
+    if (font.pixelSize() > 0)
+        font.setPixelSize(qMax(12, font.pixelSize()));
+    else if (font.pointSizeF() > 0)
+        font.setPointSizeF(qMax(10., font.pointSizeF()));
     pnt->setFont(font);
     const QFontMetrics metrics(font);
     const int w = metrics.horizontalAdvance(name)+10;
@@ -249,7 +253,7 @@ void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRe
         QRect label;
         city->getRectName(&pnt,proj,&label);
         const QRect bounds = label.adjusted(-3,-2,3,10);
-        if (!pnt.viewport().contains(bounds) || occupied.intersects(bounds)) continue;
+        if (!QRect(0, 0, proj->getW(), proj->getH()).contains(bounds) || occupied.intersects(bounds)) continue;
         city->drawCityName(&pnt,&label);
         occupied += bounds;
     }

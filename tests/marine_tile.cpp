@@ -28,6 +28,20 @@ int main() {
         !qGreen(base.pixel(1023, 50)) || !qRed(base.pixel(1023, 50)) ||
         !qAlpha(lines.pixel(1023, 50)) || qAlpha(lines.pixel(0, 50)))
         return 5;
+    // Half a logical pixel becomes a whole physical pixel at 2x.
+    base = QImage(2200, 2200, QImage::Format_RGB32);
+    lines = QImage(base.size(), QImage::Format_ARGB32_Premultiplied);
+    base.setDevicePixelRatio(2);
+    lines.setDevicePixelRatio(2);
+    base.fill(Qt::red);
+    lines.fill(Qt::transparent);
+    {
+        QPainter ground(&base), details(&lines);
+        tile.paint(ground, details, axis, axis, 0, 0, Qt::green, Qt::black, Qt::blue, 0.0);
+    }
+    if (base.pixel(2046, 100) != qRgb(0, 255, 0) || base.pixel(2047, 100) != qRgb(255, 0, 0) ||
+        !qAlpha(lines.pixel(2046, 100)) || qAlpha(lines.pixel(2044, 100)))
+        return 6;
     for (int n = 0; n < data.size(); ++n)
         if (MarineTile::decode(data.left(n)).decoded)
             return 2;

@@ -244,7 +244,7 @@ static QImage coastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius
         const auto *pixels = reinterpret_cast<const QRgb *>(earth.constScanLine(y));
         auto *row = mask.scanLine(y);
         for (int x = 0; x < w; ++x)
-            row[x] = pixels[x] == land ? 255 : 0;
+            row[x] = pixels[x] == land ? 255 : pixels[x] == sea ? 0 : 128;
     }
     const int diameter = 2*radius+1;
     auto blur = [=](const uchar *src, uchar *dst, int length, qsizetype stride) {
@@ -267,18 +267,30 @@ static QImage coastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius
         const auto *row = mask.constScanLine(qMax(0,y-radius/4));
         auto *out = reinterpret_cast<QRgb *>(shadow.scanLine(y));
         for (int x = 0; x < w; ++x) {
-            const int alpha = pixels[x] == sea ? qMin(65,int(row[x])/2) : 0;
+            const int alpha = pixels[x] == sea ? qMin(56,(int(row[x])*3)/8) : 0;
             out[x] = qRgba(0,0,0,alpha);
         }
     }
     return shadow;
 }
 
-void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
+// Store the interactive vector map at the target display density. Export
+// painters retain their own resolution. Limit memory on very large canvases.
+static qreal mapDensity(const QPainter &target, const Projection *proj)
+{
+    const qreal ratio = target.device()->devicePixelRatioF();
+    if (ratio <= 1 || Util::getSetting("baseMap", "classic").toString() != "marine")
+        return 1;
+    return ratio * ratio * proj->getW() * proj->getH() <= 16000000 ? ratio : 1;
+}
+
+void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj, qreal ratio)
 {
 
     delete imgAll;
-	imgAll = new QPixmap(proj->getW(), proj->getH());
+	const QSize pixels(qCeil(proj->getW() * ratio), qCeil(proj->getH() * ratio));
+    imgAll = new QPixmap(pixels);
+    imgAll->setDevicePixelRatio(ratio);
 	assert(imgAll);
 
 	QPainter pnt(imgAll);
@@ -288,7 +300,8 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 	{
 
         delete imgEarth;
-		imgEarth = new QPixmap(proj->getW(), proj->getH());
+		imgEarth = new QPixmap(pixels);
+        imgEarth->setDevicePixelRatio(ratio);
 		assert(imgEarth);
 
         if (gshhsReader.get() != nullptr)
@@ -301,7 +314,8 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
             pnt1.end();
             const int radius = qBound(2,qRound(std::sqrt(proj->getScale())/3),9);
             coastShadow = coastalShadow(imgEarth->toImage().convertToFormat(QImage::Format_RGB32),
-                                        landColor.rgb(),seaColor.rgb(),radius);
+                                        landColor.rgb(),seaColor.rgb(),qRound(radius * ratio));
+            coastShadow.setDevicePixelRatio(ratio);
 		}
     }
     pnt.drawPixmap(0,0, *imgEarth);
@@ -410,12 +424,15 @@ void MapDrawer::draw_GSHHS (
 			Projection *proj
 	)
 {
+    const qreal ratio = mapDensity(pntGlobal, proj);
+    if (!imgEarth || !qFuzzyCompare(imgEarth->devicePixelRatio(), ratio))
+        isEarthMapValid = false;
     if (mustRedraw  ||  !isEarthMapValid)
     {
 		//===================================================
 		// Dessin du fond de carte
 		//===================================================
-		draw_Map_Background (isEarthMapValid, proj);
+		draw_Map_Background (isEarthMapValid, proj, ratio);
 		//===================================================
 		// Dessin des bordures et frontières
 		//===================================================
@@ -438,12 +455,15 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 			bool drawCartouche
 	)
 {
+    const qreal ratio = mapDensity(pntGlobal, proj);
+    if (!imgEarth || !qFuzzyCompare(imgEarth->devicePixelRatio(), ratio))
+        isEarthMapValid = false;
     if (mustRedraw  ||  !isEarthMapValid)
     {
 		//===================================================
 		// Dessin du fond de carte
 		//===================================================
-		draw_Map_Background (isEarthMapValid, proj);
+		draw_Map_Background (isEarthMapValid, proj, ratio);
 		//===================================================
 		// Dessin des données Meteo
 		//===================================================
