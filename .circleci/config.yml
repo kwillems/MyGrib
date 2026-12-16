@@ -1,0 +1,48 @@
+version: 2.1
+
+jobs:
+  apple-silicon:
+    macos:
+      xcode: "27.1.0"
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Install Qt 6 and build dependencies
+          command: brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
+      - run:
+          name: Build MyGrib for Apple Silicon
+          command: ./mac-arm64.sh
+      - run:
+          name: Run application tests
+          command: ctest --test-dir build-qt6-arm64 --output-on-failure --output-junit /tmp/mygrib-tests.xml
+      - store_test_results:
+          path: /tmp/mygrib-tests.xml
+      - run:
+          name: Check bundled resources outside the checkout
+          command: |
+            app="$PWD/build-qt6-arm64/src/MyGrib.app"
+            cd "$(mktemp -d)"
+            "$app/Contents/MacOS/MyGrib" --check-bundle
+      - run:
+          name: Package and test the mounted disk image
+          command: ./mac-dmg.sh
+      - run:
+          name: Collect verified DMG and matching source
+          command: |
+            git diff --exit-code HEAD --
+            mkdir -p /tmp/mygrib-artifacts
+            cp build-qt6-arm64/MyGrib-*-arm64.dmg /tmp/mygrib-artifacts/
+            git archive --format=tar.gz --prefix="MyGrib-$CIRCLE_SHA1/" \
+              -o "/tmp/mygrib-artifacts/MyGrib-$CIRCLE_SHA1-source.tar.gz" "$CIRCLE_SHA1"
+      - store_artifacts:
+          path: /tmp/mygrib-artifacts
+          destination: MyGrib
+
+workflows:
+  macos-beta:
+    jobs:
+      - apple-silicon:
+          filters:
+            branches:
+              only: release/beta-2
