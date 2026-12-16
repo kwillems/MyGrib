@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <QProgressDialog>
 #include "WindMetal.h"
 #include "MetalShadow.h"
 #include <QMenu>
@@ -272,7 +273,26 @@ int main (int argc, char *argv[])
 		}
 		if (QFile::exists(filename))
 		{
-			win->openMeteoDataFile (filename);
+            // Cocoa may repaint the map synchronously while hiding the load dialog.
+            struct LoadCheck : QObject {
+                bool consistent = true;
+                bool eventFilter(QObject *obj, QEvent *event) override {
+                    if (event->type() == QEvent::Hide && qobject_cast<QProgressDialog *>(obj)) {
+                        if (auto *map = qobject_cast<Terrain *>(obj->parent())) {
+                            if (map->getMeteoFileType() == DATATYPE_GRIB && !map->getGriddedPlotter())
+                                consistent = false;
+                        }
+                    }
+                    return false;
+                }
+            } check;
+            if (cmdLineArgs.contains("--check-startup"))
+                qApp->installEventFilter(&check);
+            win->openMeteoDataFile(filename);
+            if (!check.consistent) {
+                qCritical() << "GRIB map exposed before its plotter was ready";
+                return 1;
+            }
 		}
 
 	}

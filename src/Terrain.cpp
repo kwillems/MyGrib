@@ -875,7 +875,6 @@ FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
     if (buildingMap) commitView(proj);
     indicateWaitingMap();
 	currentFileType = DATATYPE_NONE;
-	bool ok = false;
 	
 	taskProgress = new LongTaskProgress (this);
 	assert (taskProgress);
@@ -908,7 +907,7 @@ FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
 
     //----------------------------------------------
     GriddedPlotter  *griddedPlot_Temp = nullptr;
-	if (nbrecs>0 && !ok && taskProgress->continueDownload) {	// try to load a GRIB file
+	if (nbrecs>0 && taskProgress->continueDownload) {	// try to load a GRIB file
 		//DBGQS("try to load a GRIB file: "+fileName);
 		taskProgress->setWindowTitle (tr("Open file")+" GRIB");
 		taskProgress->setVisible (true);
@@ -916,45 +915,34 @@ FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
 		griddedPlot_Temp = new GribPlot ();
 		assert(griddedPlot_Temp);
 		griddedPlot_Temp->loadFile (fileName, taskProgress, nbrecs);    // GRIB file ?
-		if (griddedPlot_Temp->isReaderOk()) {
-			currentFileType = DATATYPE_GRIB;
-			ok = true;
-		}
-		else {
+        if (!griddedPlot_Temp->isReaderOk() || !taskProgress->continueDownload) {
 			delete griddedPlot_Temp;
             griddedPlot_Temp = nullptr;
 		}
 	}
 	taskProgress->setVisible (false);
 	
-	griddedPlot = griddedPlot_Temp;
-    if (griddedPlot) griddedPlot->symbols.options = loadWindOptions();
-    if (griddedPlot) griddedPlot->symbols.style = WindSymbols::Style(
-        qBound(0,Util::getSetting("windSymbolStyle",0).toInt(),2));
-	if (ok) {	// initializes data plotter
-		switch (currentFileType) {
-			case DATATYPE_GRIB :
-				griddedPlot_Temp->setInterpolateValues (interpolateValues);
-				griddedPlot_Temp->setWindArrowsOnGrid  (windArrowsOnGribGrid);
-				griddedPlot_Temp->setCurrentArrowsOnGrid  (currentArrowsOnGribGrid);
-				griddedPlot_Temp->interpolateMissingRecords (interpolateMissingRecords);
-				griddedPlot_Temp->duplicateFirstCumulativeRecord (duplicateFirstCumulativeRecord);
-				griddedPlot_Temp->duplicateMissingWaveRecords (duplicateMissingWaveRecords);
-				griddedPlot_Temp->setCurrentDateClosestFromNow ();
-				griddedPlot_Temp->setUseJetStreamColorMap (
-								Util::getSetting("useJetStreamColorMap", false).toBool());
-				griddedPlot_Temp->setUseGustColorAbsolute (
-								Util::getSetting("useAbsoluteGustSpeed", false).toBool());
+    // Hiding the dialog processes events and can repaint the map. Publish
+    // the GRIB type only once the new plotter is fully initialized.
+    if (griddedPlot_Temp) {
+        griddedPlot_Temp->symbols.options = loadWindOptions();
+        griddedPlot_Temp->symbols.style = WindSymbols::Style(
+            qBound(0,Util::getSetting("windSymbolStyle",0).toInt(),2));
+        griddedPlot_Temp->setInterpolateValues (interpolateValues);
+        griddedPlot_Temp->setWindArrowsOnGrid  (windArrowsOnGribGrid);
+        griddedPlot_Temp->setCurrentArrowsOnGrid  (currentArrowsOnGribGrid);
+        griddedPlot_Temp->interpolateMissingRecords (interpolateMissingRecords);
+        griddedPlot_Temp->duplicateFirstCumulativeRecord (duplicateFirstCumulativeRecord);
+        griddedPlot_Temp->duplicateMissingWaveRecords (duplicateMissingWaveRecords);
+        griddedPlot_Temp->setCurrentDateClosestFromNow ();
+        griddedPlot_Temp->setUseJetStreamColorMap (
+                Util::getSetting("useJetStreamColorMap", false).toBool());
+        griddedPlot_Temp->setUseGustColorAbsolute (
+                Util::getSetting("useAbsoluteGustSpeed", false).toBool());
+        griddedPlot = griddedPlot_Temp;
+        currentFileType = DATATYPE_GRIB;
+    }
 
-				break;
-			default :
-				break;
-		}
-	}
-	else {
-		//DBG("ERROR: unknown file type");
-	}
-	
 	isSelectionZoneEnCours = false;
 	isDraggingMapEnCours = false;
     selX0 = selY0 = 0;
@@ -1436,7 +1424,7 @@ void Terrain::paintEvent(QPaintEvent *)
     {
 		firstDrawingIsDone = true;
         // Draw the map and the GRIB data
-        switch (currentFileType) {
+        switch (griddedPlot ? currentFileType : DATATYPE_NONE) {
 			case DATATYPE_GRIB :
 #ifdef Q_OS_MACOS
                 if (mustRedraw || !isEarthMapValid)
