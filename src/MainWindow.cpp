@@ -423,6 +423,15 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
 
 #ifdef Q_OS_MACOS
     const bool dutchGPU = QLocale().language() == QLocale::Dutch;
+    auto *particlesGPU = mb->menuOptions->addAction(dutchGPU
+        ? "GPU-versnelling voor winddeeltjes (Metal, experimenteel)"
+        : "GPU acceleration for wind particles (Metal, experimental)");
+    particlesGPU->setCheckable(true);
+    particlesGPU->setChecked(Util::getSetting("metalParticles",true).toBool());
+    connect(particlesGPU,&QAction::triggered,this,[this](bool on) {
+        Util::setSetting("metalParticles",on);
+        terre->slotMustRedraw();
+    });
     auto *windGPU = mb->menuOptions->addAction(dutchGPU
         ? "GPU-versnelling voor windkleuren (Metal, experimenteel)"
         : "GPU acceleration for wind colours (Metal, experimental)");

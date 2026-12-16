@@ -10,6 +10,12 @@ struct WindSymbols {
     struct Particle { QPointF centre, travel; double phase; };
     QVector<Particle> particles;
     QElapsedTimer clock;
+    bool useMetal = false;
+    bool usedMetal = false;
+    double testPhase = -1;
+#ifdef Q_OS_MACOS
+    bool drawMetal(QPainter &p, QSize view, double time) const;
+#endif
 
     static QString name(Style s, bool nl) {
         if (s == Dynamic) return nl ? "Dynamisch" : "Dynamic";
@@ -27,11 +33,21 @@ struct WindSymbols {
         if (!clock.isValid()) clock.start();
     }
 
-    void animate(QPainter &p) const {
+    void animate(QPainter &p, QSize view) {
+        usedMetal = false;
         if (particles.isEmpty()) return;
+        const double time = testPhase >= 0 ? testPhase : (clock.elapsed()%1800)/1800.;
+#ifdef Q_OS_MACOS
+        if (useMetal && drawMetal(p,view,time)) {
+            usedMetal = true;
+            return;
+        }
+#else
+        Q_UNUSED(view)
+#endif
         p.save();
         p.setRenderHint(QPainter::Antialiasing);
-        const double time = clock.elapsed()/1800.;
+
         QPen pen(Qt::white,1.6,Qt::SolidLine,Qt::RoundCap);
         for (const auto &s : particles) {
             const double phase = std::fmod(time+s.phase,1.);

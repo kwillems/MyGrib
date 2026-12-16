@@ -687,7 +687,7 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
     pntGlobal.drawPixmap(0,0, *imgAll);
     if (auto *t = MapTiming::active) t->mark(MapTiming::Copy);
     if (!plotter->symbols.particles.isEmpty()) {
-        plotter->symbols.animate(pntGlobal);
+        plotter->symbols.animate(pntGlobal,QSize(proj->getW(),proj->getH()));
         if (auto *t = MapTiming::active) {
             const auto start = t->last;
             t->mark(MapTiming::WindArrows);

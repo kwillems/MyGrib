@@ -399,13 +399,30 @@ int main (int argc, char *argv[])
                             ok = ok && terrain->grab().toImage() != image;
                         }
                     }
-                    ok = ok && timing.contains("Modern maritime") && timing.contains("Animation frame");
+                    ok = ok && timing.contains("Modern maritime") && timing.contains("Animation frame")
+                        && timing.contains("Dynamic (CPU)") && !timing.contains("· 0 particles");
                     auto *shadow = bar->menuMap->findChild<QAction *>("coastShadowAction");
                     ok = ok && shadow && shadow->isCheckable();
                     if (shadow) {
                         const bool enabled = shadow->isChecked();
                         shadow->setChecked(false);
+                        const auto before = terrain->grab().toImage();
+                        const auto &symbols = terrain->getGriddedPlotter()->symbols;
+                        const bool beforeMetal = symbols.useMetal;
                         const auto flat = terrain->benchmarkMap(false);
+                        const auto after = terrain->grab().toImage();
+                        // Cached transparent layers can round colour channels differently.
+                        ok = ok && before.size() == after.size();
+                        int maxDelta = 0;
+                        for (int y=0;ok && y<after.height();++y)
+                            for (int x=0;x<after.width();++x) {
+                                const auto a = before.pixel(x,y), b = after.pixel(x,y);
+                                for (int shift : {0,8,16})
+                                    maxDelta = qMax(maxDelta,qAbs(int((a>>shift)&255)-int((b>>shift)&255)));
+                            }
+                        qInfo() << "Map benchmark max RGB difference" << maxDelta;
+                        ok = ok && maxDelta <= 4 && symbols.style == WindSymbols::Classic && symbols.particles.isEmpty()
+                            && symbols.testPhase < 0 && symbols.useMetal == beforeMetal;
                         ok = ok && flat.contains("Shadow calculation 0.00")
                             && flat.count("Shadow overlay 0.00") == 2;
                         shadow->setChecked(enabled);

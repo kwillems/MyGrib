@@ -1325,6 +1325,10 @@ void Terrain::paintEvent(QPaintEvent *)
         // Draw the map and the GRIB data
         switch (currentFileType) {
 			case DATATYPE_GRIB :
+#ifdef Q_OS_MACOS
+                if (mustRedraw || !isEarthMapValid)
+                    griddedPlot->symbols.useMetal = Util::getSetting("metalParticles",true).toBool();
+#endif
 				drawer->draw_GSHHS_and_GriddedData 
 					(pnt, mustRedraw, isEarthMapValid, proj, griddedPlot, drawCartouche);
                 if (!griddedPlot->symbols.particles.isEmpty() && !windFrame.isActive())
@@ -1479,13 +1483,23 @@ QString Terrain::benchmarkMap(bool dutch)
         report += dutch ? "\n\nWindstijlen met bewaarde achtergrond (ms)"
                         : "\n\nWind styles with cached background (ms)";
         auto &symbols = griddedPlot->symbols;
+        QScopedValueRollback<bool> restoreMetal(symbols.useMetal);
+        QScopedValueRollback<double> restorePhase(symbols.testPhase);
         QScopedValueRollback<WindSymbols::Style> restoreStyle(symbols.style);
         QScopedValueRollback<bool> restoreBarbs(drawer->showBarbules,true);
         const auto ms = [](qint64 ns) { return QString::number(ns/5e6,'f',2); };
-        for (auto style : {WindSymbols::Classic, WindSymbols::Maritime, WindSymbols::Dynamic}) {
+        int passes = 3;
+#ifdef Q_OS_MACOS
+        if (Util::getSetting("metalParticles",true).toBool()) ++passes;
+#endif
+        for (int pass=0; pass<passes; ++pass) {
+            const auto style = WindSymbols::Style(qMin(pass,2));
+            symbols.useMetal = pass == 3;
+            int metalDraws = 0, metalFrames = 0;
             symbols.style = style;
             qint64 total = 0, arrows = 0, animation = 0;
             for (int i=-1;i<5;++i) {
+                symbols.testPhase = (i+1)*.15;
                 MapTiming t;
                 QScopedValueRollback<MapTiming *> scope(MapTiming::active,&t);
                 t.clock.start();
@@ -1496,14 +1510,26 @@ QString Terrain::benchmarkMap(bool dutch)
                 total += t.clock.nsecsElapsed();
                 arrows += t.times[MapTiming::WindArrows];
                 if (style == WindSymbols::Dynamic) {
+                    metalDraws += symbols.usedMetal;
+                    symbols.testPhase += .02;
                     t.clock.restart();
                     QPainter frame(&target);
                     drawer->draw_GSHHS_and_GriddedData(frame,false,true,proj,griddedPlot,drawCartouche);
                     frame.end();
                     animation += t.clock.nsecsElapsed();
+                    metalFrames += symbols.usedMetal;
                 }
             }
-            report += "\n" + WindSymbols::name(style,dutch)
+            if (symbols.useMetal && (metalDraws != 5 || metalFrames != 5)) {
+                report += QString(dutch ? "\nMetal-deeltjes niet volledig actief (%1/5 · %2/5). CPU-terugval."
+                                        : "\nMetal particles incomplete (%1/5 · %2/5). CPU fallback.")
+                              .arg(metalDraws).arg(metalFrames);
+                continue;
+            }
+            QString name = WindSymbols::name(style,dutch);
+            if (style == WindSymbols::Dynamic)
+                name += symbols.useMetal ? " (Metal 5/5)" : " (CPU)";
+            report += "\n" + name
                 + QString(dutch ? "   symbolen %1 · totaal %2" : "   symbols %1 · total %2")
                     .arg(ms(arrows),ms(total));
             if (style == WindSymbols::Dynamic)
