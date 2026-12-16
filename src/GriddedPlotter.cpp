@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "WindMetal.h"
 #include "MapTheme.h"
 #include "GriddedPlotter.h"
 #include "WindPalette.h"
@@ -453,6 +454,19 @@ void  GriddedPlotter::drawColorMapGeneric_2D (
 	GriddedRecord *recY = getReader()->getRecord (dtcY, currentDate);
     if (recX == nullptr || recY == nullptr)
         return;
+#ifdef Q_OS_MACOS
+    // Motion previews use QImage. Leave these small, latency-sensitive draws on the CPU.
+    if (pnt.device()->devType() == QInternal::Pixmap && smooth &&
+        dtcX.dataType == GRB_WIND_VX && dtcY.dataType == GRB_WIND_VY &&
+        function_getColor == &DataColors::getWindColor &&
+        Util::getSetting("metalWind",false).toBool() && verifyMetalWind()) {
+        const auto layer = windMetalImage(*recX,*recY,*proj,colors_Wind,mustInterpolateValues,MapTheme::dark());
+        if (!layer.isNull()) {
+            pnt.drawImage(0,0,layer);
+            return;
+        }
+    }
+#endif
     int i, j;
     double lon, lat, vx, vy, v;
     int W = proj->getW();

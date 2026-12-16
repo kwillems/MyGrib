@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "WindMetal.h"
 #include "MetalShadow.h"
 #include <QMenu>
 #include <QToolButton>
@@ -119,6 +120,12 @@ int main (int argc, char *argv[])
     // Find application data files
     //----------------------------------------------------------
     foundAppData = Settings::findAppDataDir();
+#ifdef Q_OS_MACOS
+    if (app.arguments().contains("--check-metal-wind")) {
+        if (!hasMetalDevice()) { qWarning() << "No Metal device"; return 77; }
+        return benchmarkMetalWind();
+    }
+#endif
 
    //----------------------------------------------------------
     // Fonts

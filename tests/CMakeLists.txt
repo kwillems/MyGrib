@@ -66,5 +66,7 @@ add_test(NAME marine_tile COMMAND marine_tile_test)
 
 if(APPLE)
     add_test(NAME metal_shadow COMMAND MyGrib --check-metal)
-    set_tests_properties(metal_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+    add_test(NAME metal_wind COMMAND MyGrib --check-metal-wind)
+    set_tests_properties(metal_wind PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    set_tests_properties(metal_shadow metal_wind PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 endif()

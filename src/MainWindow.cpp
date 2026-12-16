@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "WindMetal.h"
 #include "MetalShadow.h"
 #include <cmath>
 
@@ -418,6 +419,22 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
 
 #ifdef Q_OS_MACOS
     const bool dutchGPU = QLocale().language() == QLocale::Dutch;
+    auto *windGPU = mb->menuOptions->addAction(dutchGPU
+        ? "GPU-versnelling voor windkleuren (Metal, experimenteel)"
+        : "GPU acceleration for wind colours (Metal, experimental)");
+    windGPU->setCheckable(true);
+    windGPU->setChecked(Util::getSetting("metalWind",false).toBool());
+    connect(windGPU, &QAction::triggered, this, [this,windGPU,dutchGPU](bool enabled) {
+        if (enabled && !verifyMetalWind()) {
+            windGPU->setChecked(false);
+            enabled = false;
+            QMessageBox::warning(this, "MyGrib", dutchGPU
+                ? "De Metal-windtest is mislukt. MyGrib gebruikt de CPU."
+                : "Metal wind self-test failed. MyGrib will use the CPU.");
+        }
+        Util::setSetting("metalWind",enabled);
+        terre->slotMustRedraw();
+    });
     auto *gpu = mb->menuOptions->addAction(dutchGPU
         ? "GPU-versnelling voor kustschaduw (Metal, experimenteel)"
         : "GPU acceleration for coastal shadows (Metal, experimental)");

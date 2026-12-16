@@ -51,6 +51,8 @@ class GribRecord : public RegularGridRecord
         void   average(const GribRecord &rec);
 
         bool  isOk ()  const override {return ok;}
+        bool hasPlateCarreeGrid() const { return ok && data && dynamic_cast<const PlateCarree *>(grid.get()); }
+        const data_t *windSamples() const { return data.get(); }
         bool  isDataKnown ()  const {return knownData;}
         int   getId ()  const   	{return id;}
 		bool  isOrientationAmbiguous () const 
