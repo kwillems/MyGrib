@@ -21,6 +21,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 
 #include <QApplication>
+#include <QNetworkReply>
+#include <QCheckBox>
+#include <QProgressDialog>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QRegularExpression>
 #include "GribTools.h"
 #include <QClipboard>
 #include <QListWidget>
@@ -321,6 +327,89 @@ void MainWindow::connectSignals()
 
     auto *mail = new QAction(dutch ? "GFS aanvragen via Saildocs…" : "Request GFS via Saildocs…",mb);
     mb->menuFile->insertAction(mb->acFile_GribServerStatus,mail);
+    auto *harmonie = new QAction("HARMONIE · Euros Zeilen…",mb);
+    harmonie->setObjectName("downloadHarmonie");
+    mb->menuFile->insertAction(mail,harmonie);
+    connect(harmonie,&QAction::triggered,this,[this,dutch] {
+        QDialog options(this);
+        options.setWindowTitle("HARMONIE · Euros Zeilen");
+        auto *layout = new QVBoxLayout(&options);
+        auto *source = new QLabel("<a href=\"https://www.euroszeilen.utwente.nl/weer/grib/\">"
+                                  "Euros Zeilen</a> · KNMI (CC BY 4.0)");
+        source->setOpenExternalLinks(true);
+        layout->addWidget(source);
+        auto *area = new QComboBox;
+        area->addItem("IJsselmeer","_ijmg");
+        area->addItem(dutch ? "Waddenzee" : "Wadden Sea","_wad");
+        area->addItem("Zeeland","_zld");
+        area->addItem(dutch ? "Nederland" : "Netherlands","_nl");
+        area->addItem(dutch ? "Noordzee" : "North Sea","_nz");
+        area->addItem(dutch ? "Duitse Bocht" : "German Bight","_db");
+        area->addItem("Dover","_dov");
+        area->addItem(dutch ? "Hele modelgebied" : "Entire model domain","");
+        area->setCurrentIndex(qMax(0,area->findData(Util::getSetting("eurosArea","_ijmg"))));
+        layout->addWidget(area);
+        auto *wind = new QCheckBox(dutch ? "Alleen wind" : "Wind only");
+        layout->addWidget(wind);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+        buttons->button(QDialogButtonBox::Ok)->setText("Download");
+        layout->addWidget(buttons);
+        connect(buttons,&QDialogButtonBox::accepted,&options,&QDialog::accept);
+        connect(buttons,&QDialogButtonBox::rejected,&options,&QDialog::reject);
+        if (options.exec() != QDialog::Accepted) return;
+        const QString region = area->currentData().toString();
+        Util::setSetting("eurosArea",region);
+        const auto name = "harmonie_xy" + region + (wind->isChecked() ? "_wind.grb" : ".grb");
+        QNetworkRequest request(QUrl("https://www.euroszeilen.utwente.nl/weer/grib/download/" + name));
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
+        request.setTransferTimeout(60000);
+        request.setRawHeader("User-Agent","MyGrib (https://github.com/kwillems/MyGrib)");
+        QProgressDialog progress("HARMONIE · "+area->currentText(),tr("Cancel"),0,0,this);
+        progress.setWindowTitle("Euros Zeilen");
+        progress.setAutoClose(false);
+        progress.setAutoReset(false);
+        progress.setMinimumDuration(0);
+        auto *reply = networkManager->get(request);
+        connect(reply,&QNetworkReply::downloadProgress,&progress,[&progress,reply](qint64 done,qint64 total) {
+            if (qMax(done,total) > 256LL*1024*1024) { reply->abort(); return; }
+            if (total > 0) {
+                progress.setMaximum(100);
+                progress.setValue(int(done*100/total));
+            }
+        });
+        connect(reply,&QNetworkReply::finished,&progress,&QDialog::accept);
+        if (!reply->isFinished() && progress.exec() != QDialog::Accepted) {
+            reply->abort();
+            reply->deleteLater();
+            return;
+        }
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError) {
+            QMessageBox::warning(this,"Euros Zeilen",reply->errorString());
+            return;
+        }
+        const auto bytes = reply->readAll();
+        if (!GribTools::completeEurosFile(bytes)) {
+            QMessageBox::warning(this,"Euros Zeilen",dutch ? "Ongeldig of onvolledig GRIB-bestand." :
+                                 "Invalid or incomplete GRIB file.");
+            return;
+        }
+        auto suggested = reply->url().fileName();
+        if (!QRegularExpression("^harmonie_xy_[0-9A-Za-z_-]+[.]grb$").match(suggested).hasMatch())
+            suggested = name;
+        const auto dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+        const auto path = Util::getSaveFileName(this,tr("Save GRIB file"),
+            QDir(gribFilePath.isEmpty() ? dir : gribFilePath).filePath(suggested));
+        if (path.isEmpty()) return;
+        QSaveFile output(path);
+        if (!output.open(QIODevice::WriteOnly) || output.write(bytes)!=bytes.size() || !output.commit()) {
+            QMessageBox::warning(this,"Euros Zeilen",output.errorString());
+            return;
+        }
+        gribFilePath = QFileInfo(path).absolutePath();
+        Util::setSetting("gribFilePath",gribFilePath);
+        openMeteoDataFile(path);
+    });
     connect(mail,&QAction::triggered,this,[this,dutch,mail] {
         double w,s,e,n;
         const QString request = terre->getSelectedRectangle(&w,&s,&e,&n)

@@ -2,6 +2,10 @@
 int main()
 {
     using namespace GribTools;
+    QByteArray sample("GRIB\0\0\050\1",8);
+    sample += QByteArray(28,0) + "7777";
+    if (!completeEurosFile(sample + sample) || completeEurosFile(sample.left(39))
+        || completeEurosFile(sample + "x") || completeEurosFile("<html>error</html>")) return 2;
     if (saildocs(4.9,52.1,5.6,53.0) != "send gfs:52N,53N,4E,6E|0.5,0.5|0,3..72|PRESS,WIND"
         || !saildocs(-3.2,-4.1,-1.3,-1.1).startsWith("send gfs:5S,1S,4W,1W|")
         || !saildocs(-179,0,179,1).isEmpty()

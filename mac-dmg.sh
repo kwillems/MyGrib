@@ -158,7 +158,7 @@ mounted=false
     codesign --verify --deep --strict MyGrib.app
     for sample in "$samples"/wind.grib{1,2}; do
         env -i HOME="$stage/home" TMPDIR="${TMPDIR:-/tmp}" PATH=/usr/bin:/bin \
-            ./MyGrib.app/Contents/MacOS/MyGrib --check-startup --check-meteotable "$sample"
+            ./MyGrib.app/Contents/MacOS/MyGrib --check-startup --check-meteotable -Ini:appLanguage=nl "$sample"
     done
 )
 mv -f "$stage/$name" "$out/$name"

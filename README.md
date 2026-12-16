@@ -123,6 +123,13 @@ shadows (both off by default).
 
 ### GRIB files in 1.0.0-beta.2
 
+Choose **File → HARMONIE · Euros Zeilen** for
+[KNMI forecasts](https://www.knmidata.nl/open-data/harmonie)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) converted by
+[Euros Zeilen](https://www.euroszeilen.utwente.nl/weer/grib/).
+Choose one of eight regions and optionally select **Wind only**. MyGrib
+opens the saved file. Check the forecast reference time before use.
+
 **File → Recent GRIB files** lists the last 15 files you opened. **Forget**
 keeps the file on disk. Close the active file before moving it to the Trash.
 

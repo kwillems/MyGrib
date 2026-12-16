@@ -125,6 +125,13 @@ windkleuren en kustschaduw (standaard uit).
 
 ### GRIB-bestanden in 1.0.0-beta.2
 
+Kies **Bestand → HARMONIE · Euros Zeilen** voor de door
+[Euros Zeilen](https://www.euroszeilen.utwente.nl/weer/grib/)
+omgezette [KNMI-gegevens](https://www.knmidata.nl/open-data/harmonie)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Kies een van
+de acht gebieden en eventueel **Alleen wind**. MyGrib opent het bestand na
+het opslaan. Controleer de referentietijd van de verwachting.
+
 **Bestand → Recente GRIB-bestanden** toont de laatste 15 geopende bestanden.
 **Uit lijst halen** laat het bestand op schijf staan. Sluit een geopend bestand
 voordat je het via dit venster naar de prullenmand verplaatst.
