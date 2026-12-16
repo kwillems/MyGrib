@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MapTiming.h"
 #include "MetalShadow.h"
 #include <QElapsedTimer>
 #include <QDebug>
@@ -349,7 +350,10 @@ static QImage renderCoastalShadow(const QImage &earth, QRgb land, QRgb sea, int 
     if (land != sea && Util::getSetting("metalCoastShadow", false).toBool()) {
         if (verifyMetalShadow()) {
             auto result = metalShadow(earth, land, sea, radius);
-            if (!result.isNull()) return result;
+            if (!result.isNull()) {
+                if (MapTiming::active) MapTiming::active->metalShadow = true;
+                return result;
+            }
         }
         qWarning() << "Metal shadow unavailable, falling back to CPU";
     }
@@ -550,9 +554,11 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 		//===================================================
 		// Dessin des données Meteo
 		//===================================================
-		QPainter pnt (imgAll);
-		pnt.setRenderHint (QPainter::Antialiasing, true);
-		draw_MeteoData_Gridded (pnt, proj, plotter);
+		if (auto *t = MapTiming::active) t->background = t->clock.nsecsElapsed();
+        QPainter pnt (imgAll);
+        pnt.setRenderHint (QPainter::Antialiasing, true);
+        draw_MeteoData_Gridded (pnt, proj, plotter);
+        if (auto *t = MapTiming::active) t->weather = t->clock.nsecsElapsed() - t->background;
 
 		//===================================================
 		// Dessin des bordures et frontières

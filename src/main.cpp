@@ -378,6 +378,9 @@ int main (int argc, char *argv[])
                         }
                     };
                     terrain->grab();
+                    const QString timing = terrain->benchmarkMap(false);
+                    qInfo().noquote() << timing;
+                    ok = ok && timing.contains("Full map") && timing.contains("Cached background");
                     const double initialScale = terrain->getProjection()->getScale();
                     terrain->slot_Zoom_In();
                     const double intermediate = terrain->getProjection()->getScale();

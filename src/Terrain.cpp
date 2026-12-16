@@ -16,6 +16,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MapTiming.h"
+#include <QScopedValueRollback>
 #include <iostream>
 #include <cassert>
 
@@ -1319,6 +1321,46 @@ void Terrain::paintEvent(QPaintEvent *)
     }
 }
 //------------------------------------------------------------------
+QString Terrain::benchmarkMap(bool dutch)
+{
+    if (currentFileType != DATATYPE_GRIB || !griddedPlot || !griddedPlot->isReaderOk())
+        return dutch ? "Open eerst een GRIB-bestand." : "Open a GRIB file first.";
+    const qreal ratio = devicePixelRatioF();
+    QPixmap target(QSize(qCeil(proj->getW()*ratio), qCeil(proj->getH()*ratio)));
+    if (target.isNull()) return dutch ? "Geen tekenruimte beschikbaar." : "Cannot allocate map buffer.";
+    target.setDevicePixelRatio(ratio);
+    target.fill(Qt::transparent);
+    QString report = QString(dutch ? "%1 × %2 pixels, gemiddelde van 5 metingen" :
+                                     "%1 × %2 pixels, mean of 5 draws").arg(target.width()).arg(target.height());
+    for (bool cached : {false,true}) {
+        qint64 total = 0, base = 0, weather = 0;
+        int wind = 0, shadow = 0;
+        for (int i = -1; i < 5; ++i) {
+            MapTiming t;
+            QScopedValueRollback<MapTiming *> scope(MapTiming::active, &t);
+            t.clock.start();
+            QPainter painter(&target);
+            drawer->draw_GSHHS_and_GriddedData(painter,true,cached,proj,griddedPlot,drawCartouche);
+            painter.end();
+            const auto elapsed = t.clock.nsecsElapsed();
+            if (i < 0) continue; // warm up caches and Metal
+            total += elapsed;
+            base += t.background;
+            weather += t.weather;
+            wind += t.metalWind;
+            shadow += t.metalShadow;
+        }
+        report += cached ? (dutch ? "\n\nMet bewaarde achtergrond" : "\n\nCached background")
+                         : (dutch ? "\n\nVolledige kaart" : "\n\nFull map");
+        auto ms = [](qint64 ns) { return QString::number(ns/5e6,'f',2); };
+        report += QString(dutch ? "  %1 ms\nAchtergrond %2 · Weer %3 · Overig %4 ms\nMetal wind %5/5"
+                                : "  %1 ms\nBackground %2 · Weather %3 · Other %4 ms\nMetal wind %5/5")
+            .arg(ms(total),ms(base),ms(weather),ms(total-base-weather)).arg(wind);
+        if (!cached) report += QString(dutch ? " · Metal kustschaduw %1/5" : " · Metal shadow %1/5").arg(shadow);
+    }
+    return report;
+}
+
 time_t Terrain::getCurrentDate()
 {
 	switch (currentFileType) {

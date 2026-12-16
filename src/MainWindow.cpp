@@ -35,6 +35,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMenu>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QClipboard>
+#include <QPushButton>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QUrl>
@@ -452,6 +454,18 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
         terre->slotMustRedraw();
     });
 #endif
+    const bool nlMap = QLocale().language() == QLocale::Dutch;
+    auto *measure = mb->menuOptions->addAction(nlMap ? "Kaartsnelheid meten" : "Measure map rendering");
+    connect(measure, &QAction::triggered, this, [this,nlMap] {
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        const QString report = terre->benchmarkMap(nlMap);
+        QApplication::restoreOverrideCursor();
+        QMessageBox box(QMessageBox::Information, nlMap ? "Kaartsnelheid" : "Map rendering",
+                        report, QMessageBox::Ok, this);
+        auto *copy = box.addButton(nlMap ? "Kopieer" : "Copy", QMessageBox::ActionRole);
+        box.exec();
+        if (box.clickedButton() == copy) QApplication::clipboard()->setText(report);
+    });
     for (auto *action : mb->appearanceMenu->actions()) {
         connect(action,&QAction::triggered,this,[this,action]{
             Util::setSetting("mainAppearance",action->data());

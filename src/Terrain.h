@@ -49,6 +49,7 @@ public:
 	void    setCurrentDate (time_t t);
 	time_t  getCurrentDate ();
     
+    QString benchmarkMap(bool dutch);
     MapDrawer   *getDrawer()      {return drawer;}
     Projection  *getProjection()  {return proj;}
     
