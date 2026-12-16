@@ -236,6 +236,7 @@ void Terrain::setProjection(Projection *proj)
 { 
     indicateWaitingMap();
     settleMap.stop();
+    motionOverview = {};
     previewOffset = {};
     previewScale = 1;
     this->proj = proj;
@@ -1125,17 +1126,67 @@ void Terrain::slotTimerResize () {
 }
 
 //---------------------------------------------------------
+// Keep the full-detail frame in the centre and fill only exposed strips
+// from a small offline map. Both rectangles are in the original frame's
+// coordinates so the overview follows the same drag and zoom transform.
+void Terrain::drawMotionPreview(QPainter &painter)
+{
+    const QPointF center(width() / 2., height() / 2.);
+    const QRectF frame(-center, QSizeF(size()));
+    painter.translate(center + previewOffset);
+    painter.scale(previewScale, previewScale);
+    const QRectF visible((-center - previewOffset) / previewScale, QSizeF(size()) / previewScale);
+    if (!frame.contains(visible)) {
+        if (motionOverview.isNull() || !overviewBounds.contains(visible)) {
+            std::unique_ptr<Projection> overview(proj->clone());
+            // Approximately 1/5 linear resolution, with spare area for the
+            // next wheel events. Respect the projection's minimum scale.
+            const int w = 2 * qCeil(width() / 5.);
+            const int h = 2 * qCeil(height() / 5.);
+            overview->setScreenSize(w, h);
+            overview->setScale(proj->getScale() / 5.);
+            const double scale = proj->getScale() / overview->getScale();
+            if (w * scale < width() || h * scale < height()) {
+                overview->setScreenSize(width(), height());
+                overview->setScale(proj->getScale());
+            }
+            const double pixel = proj->getScale() / overview->getScale() / previewScale;
+            overviewBounds = QRectF(QPointF(), QSizeF(overview->getW(), overview->getH()) * pixel);
+            overviewBounds.moveCenter(visible.center());
+            motionOverview = QImage(overview->getW(), overview->getH(), QImage::Format_RGB32);
+            motionOverview.fill(drawer->seaColor);
+            QPainter map(&motionOverview);
+            if (drawer->gshhsReader) {
+                drawer->gshhsReader->drawBackground(map, overview.get(), drawer->seaColor, drawer->backgroundColor);
+                drawer->gshhsReader->drawContinents(map, overview.get(), drawer->seaColor, drawer->landColor);
+            }
+            if (currentFileType == DATATYPE_GRIB && griddedPlot) {
+                griddedPlot->draw_ColoredMapPlain(drawer->colorMapData, drawer->colorMapSmooth, map, overview.get());
+                if (drawer->gshhsReader) {
+                    map.setPen(QPen(QColor(18, 45, 54, 100), 0));
+                    drawer->gshhsReader->drawSeaBorders(map, overview.get());
+                }
+            }
+        }
+        painter.save();
+        QPainterPath exposed;
+        exposed.addRect(visible);
+        exposed.addRect(frame);
+        painter.setClipPath(exposed);
+        painter.drawImage(overviewBounds, motionOverview);
+        painter.restore();
+    }
+    painter.drawPixmap(-center, *drawer->imgAll);
+}
+
+//---------------------------------------------------------
 // paintEvent
 //---------------------------------------------------------
 void Terrain::paintEvent(QPaintEvent *)
 {
     if (settleMap.isActive() && drawer->imgAll && !isResizing) {
         QPainter preview(this);
-        preview.fillRect(rect(), palette().window());
-        const QPointF center(width() / 2., height() / 2.);
-        preview.translate(center + previewOffset);
-        preview.scale(previewScale, previewScale);
-        preview.drawPixmap(-center, *drawer->imgAll);
+        drawMotionPreview(preview);
         return;
     }
     // Exclude the floating panels from label placement on the interactive map.

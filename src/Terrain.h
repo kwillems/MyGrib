@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QWidget>
 #include <QToolBar>
 #include <QBitmap>
+#include <QPainterPath>
 #include <QTimer>
 #include <QPen>
 
@@ -179,6 +180,9 @@ private:
     QTimer      *timerResize;
     QTimer      *timerZoomWheel;
     QTimer settleMap;
+    QImage motionOverview;
+    QRectF overviewBounds;
+    void drawMotionPreview(QPainter &painter);
     QPointF previewOffset;
     double previewScale = 1;
     void previewMotion(QPointF shift, double factor);

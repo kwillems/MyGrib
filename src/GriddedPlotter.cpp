@@ -459,10 +459,14 @@ void  GriddedPlotter::drawColorMapGeneric_2D (
     int H = proj->getH();
     QRgb   rgb;
     QImage *image = new QImage(W,H,QImage::Format_ARGB32);
+    if (image->isNull()) { delete image; return; }
     image->fill( qRgba(0,0,0,0));
     const bool night = MapTheme::dark();
-    for (i=0; i<W-1; i+=2) {
-        for (j=0; j<H-1; j+=2)
+    // Write adjacent wind samples into contiguous scanlines.
+    for (j=0; j<H-1; j+=2) {
+        auto *top = reinterpret_cast<QRgb *>(image->scanLine(j));
+        auto *bottom = reinterpret_cast<QRgb *>(image->scanLine(j+1));
+        for (i=0; i<W-1; i+=2)
         {
             proj->screen2map(i,j, &lon, &lat);
             
@@ -477,10 +481,7 @@ void  GriddedPlotter::drawColorMapGeneric_2D (
                 {
                     v = sqrt(vx*vx+vy*vy);
                     rgb = MapTheme::weather((this->*function_getColor)(v, smooth), night);
-                    image->setPixel(i,  j, rgb);
-                    image->setPixel(i+1,j, rgb);
-                    image->setPixel(i,  j+1, rgb);
-                    image->setPixel(i+1,j+1, rgb);
+                    top[i] = top[i+1] = bottom[i] = bottom[i+1] = rgb;
                 }
             }
         }

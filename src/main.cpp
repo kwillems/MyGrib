@@ -362,6 +362,20 @@ int main (int argc, char *argv[])
                     QTimer::singleShot(220, &loop, &QEventLoop::quit);
                     loop.exec();
                     ok = ok && settle && !settle->isActive() && !terrain->grab().isNull();
+                    // A zoom-out must render map pixels in the newly exposed margins.
+                    const QPalette original = terrain->palette();
+                    QPalette sentinel = original;
+                    sentinel.setColor(QPalette::Window, Qt::magenta);
+                    terrain->setPalette(sentinel);
+                    terrain->slot_Zoom_Out();
+                    const QImage preview = terrain->grab().toImage();
+                    ok = ok && settle && settle->isActive() && !preview.isNull();
+                    for (int x : {3, preview.width()-4})
+                        ok = ok && preview.pixelColor(x, preview.height()/2) != QColor(Qt::magenta);
+                    terrain->setPalette(original);
+                    QTimer::singleShot(220, &loop, &QEventLoop::quit);
+                    loop.exec();
+                    ok = ok && settle && !settle->isActive();
                     if (QCoreApplication::arguments().contains("--check-wind-default")) {
                         auto *drawer = win->findChild<Terrain *>()->getDrawer();
                         if (wind->isChecked()) wind->trigger();
