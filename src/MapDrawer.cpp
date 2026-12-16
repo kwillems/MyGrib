@@ -349,10 +349,12 @@ int benchmarkMetalShadow()
 }
 #endif
 
-static QImage renderCoastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius)
+static QImage renderCoastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius, bool useMetal)
 {
-#ifdef Q_OS_MACOS
-    if (land != sea && Util::getSetting("metalCoastShadow", false).toBool()) {
+#ifndef Q_OS_MACOS
+    Q_UNUSED(useMetal)
+#else
+    if (land != sea && useMetal) {
         if (verifyMetalShadow()) {
             auto result = metalShadow(earth, land, sea, radius);
             if (!result.isNull()) {
@@ -368,12 +370,36 @@ static QImage renderCoastalShadow(const QImage &earth, QRgb land, QRgb sea, int 
 
 // Store the interactive vector map at the target display density. Export
 // painters retain their own resolution. Limit memory on very large canvases.
-static qreal mapDensity(const QPainter &target, const Projection *proj)
+static qreal mapDensity(qreal ratio, const Projection *proj)
 {
-    const qreal ratio = target.device()->devicePixelRatioF();
     if (ratio <= 1 || Util::getSetting("baseMap", "classic").toString() != "marine")
         return 1;
     return ratio * ratio * proj->getW() * proj->getH() <= 16000000 ? ratio : 1;
+}
+
+std::function<void()> MapDrawer::prepareBackground(Projection *proj, qreal density,
+                                                     std::shared_ptr<Background> frame)
+{
+    const auto ratio = mapDensity(density, proj);
+    auto paint = frame->map.prepare(proj, ratio, landColor, seaColor);
+    if (!paint) return {};
+    const QSize size(qCeil(proj->getW()*ratio), qCeil(proj->getH()*ratio));
+    const auto land = landColor.rgb(), sea = seaColor.rgb();
+    const int radius = qRound(qBound(2,qRound(std::sqrt(proj->getScale())/3),9) * ratio);
+    const bool shadow = Util::getSetting("showCoastShadow", true).toBool();
+    const bool metal = Util::getSetting("metalCoastShadow", false).toBool();
+    return [=] {
+        frame->earth = QImage(size, QImage::Format_RGB32);
+        if (frame->earth.isNull()) return;
+        frame->earth.setDevicePixelRatio(ratio);
+        QPainter painter(&frame->earth);
+        paint(painter, frame->map);
+        painter.end();
+        if (shadow && frame->map.active) {
+            frame->shadow = renderCoastalShadow(frame->earth, land, sea, radius, metal);
+            frame->shadow.setDevicePixelRatio(ratio);
+        }
+    };
 }
 
 void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj, qreal ratio)
@@ -409,12 +435,16 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj, qrea
             pnt1.end();
             const int radius = qBound(2,qRound(std::sqrt(proj->getScale())/3),9);
             if (auto *t = MapTiming::active) t->mark(maritime ? MapTiming::Layers : MapTiming::Classic);
-            const auto earth = imgEarth->toImage().convertToFormat(QImage::Format_RGB32);
-            if (auto *t = MapTiming::active) t->mark(MapTiming::Conversion);
-            coastShadow = renderCoastalShadow(earth,
-                                        landColor.rgb(),seaColor.rgb(),qRound(radius * ratio));
-            coastShadow.setDevicePixelRatio(ratio);
-            if (auto *t = MapTiming::active) t->mark(MapTiming::Relief);
+            if (Util::getSetting("showCoastShadow", true).toBool()) {
+                const auto earth = imgEarth->toImage().convertToFormat(QImage::Format_RGB32);
+                if (auto *t = MapTiming::active) t->mark(MapTiming::Conversion);
+                coastShadow = renderCoastalShadow(earth, landColor.rgb(), seaColor.rgb(),
+                    qRound(radius * ratio), Util::getSetting("metalCoastShadow", false).toBool());
+                coastShadow.setDevicePixelRatio(ratio);
+                if (auto *t = MapTiming::active) t->mark(MapTiming::Relief);
+            } else {
+                coastShadow = {};
+            }
 		}
     }
     pnt.drawPixmap(0,0, *imgEarth);
@@ -462,8 +492,10 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
     if (gshhsReader.get() != nullptr)
 	{
         pnt.save();
-        pnt.drawImage(0,0,coastShadow);
-        if (timing) timing->mark(MapTiming::Shadow);
+        if (!coastShadow.isNull()) {
+            pnt.drawImage(0,0,coastShadow);
+            if (timing) timing->mark(MapTiming::Shadow);
+        }
         const auto inside = forecastRegion(proj,reader);
         const auto outside = QRegion(0,0,proj->getW(),proj->getH()) - inside;
         if (timing) timing->mark(MapTiming::Region);
@@ -535,7 +567,7 @@ void MapDrawer::draw_GSHHS (
 			Projection *proj
 	)
 {
-    const qreal ratio = mapDensity(pntGlobal, proj);
+    const qreal ratio = mapDensity(pntGlobal.device()->devicePixelRatioF(), proj);
     if (!imgEarth || !qFuzzyCompare(imgEarth->devicePixelRatio(), ratio))
         isEarthMapValid = false;
     if (mustRedraw  ||  !isEarthMapValid)
@@ -566,7 +598,7 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 			bool drawCartouche
 	)
 {
-    const qreal ratio = mapDensity(pntGlobal, proj);
+    const qreal ratio = mapDensity(pntGlobal.device()->devicePixelRatioF(), proj);
     if (!imgEarth || !qFuzzyCompare(imgEarth->devicePixelRatio(), ratio))
         isEarthMapValid = false;
     if (mustRedraw  ||  !isEarthMapValid)

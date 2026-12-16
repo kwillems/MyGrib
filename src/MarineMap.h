@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <functional>
 #include <QImage>
 #include <QRegion>
 #include <QMap>
@@ -9,6 +10,8 @@ class QPainter;
 
 struct MarineMap {
     static QTimer *updates();
+    using Paint = std::function<void(QPainter &, MarineMap &)>;
+    Paint prepare(Projection *, qreal ratio, QColor land, QColor sea);
     bool render(Projection *, QPainter &, QColor land, QColor sea);
     QRegion overlay(QPainter &, QRegion avoid) const;
     QImage details, symbols, bottom;

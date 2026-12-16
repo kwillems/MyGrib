@@ -85,7 +85,12 @@ friend class Terrain;	// TODO (or not) getters setters
         void	initGraphicsParameters  ();
 					
 	private:
-		QImage       coastShadow;
+        struct Background {
+            MarineMap map;
+            QImage earth, shadow;
+        };
+        std::function<void()> prepareBackground(Projection *, qreal, std::shared_ptr<Background>);
+        QImage       coastShadow;
         MarineMap marine;
         QPixmap     *imgEarth;   // images précalculées pour accélérer l'affichage
 		QPixmap     *imgAll;

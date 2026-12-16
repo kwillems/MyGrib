@@ -795,6 +795,14 @@ void MainWindow::createToolBar ()
     mapStyleSelect->setCurrentIndex(qMax(0,mapStyleSelect->findData(Util::getSetting("baseMap","classic"))));
     mapStyleSelect->setToolTip(nl ? "Maritiem laadt kaartdelen via OpenFreeMap. Extra lagen staan in het kaartmenu."
                                  : "Maritime loads tiles from OpenFreeMap. See the map menu for additional layers.");
+    auto *shadow = menuBar->menuMap->addAction(nl ? "Kustschaduw" : "Coastal shadow");
+    shadow->setObjectName("coastShadowAction");
+    shadow->setCheckable(true);
+    shadow->setChecked(Util::getSetting("showCoastShadow", true).toBool());
+    connect(shadow, &QAction::toggled, this, [this](bool on) {
+        Util::setSetting("showCoastShadow", on);
+        terre->updateGraphicsParameters();
+    });
     auto *buildings = menuBar->menuMap->addAction(nl ? "Bebouwing" : "Built-up areas");
     buildings->setCheckable(true);
     buildings->setChecked(Util::getSetting("marineBuildings", true).toBool());

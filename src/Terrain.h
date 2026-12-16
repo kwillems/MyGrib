@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define TERRAIN_H
 #include <memory>
 
+#include <QThreadPool>
 #include <QWidget>
 #include <QToolBar>
 #include <QBitmap>
@@ -44,6 +45,7 @@ class Terrain : public QWidget
     Q_OBJECT
 
 public:
+    ~Terrain() override;
     Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader> gshhsReader);
 
 	void    setCurrentDate (time_t t);
@@ -182,6 +184,11 @@ private:
     QTimer      *timerResize;
     QTimer      *timerZoomWheel;
     QTimer settleMap;
+    QThreadPool backgroundPool;
+    quint64 backgroundRevision = 0;
+    bool buildingMap = false;
+    void finishMotion();
+    void cancelBackground();
     QImage motionOverview;
     QRectF overviewBounds;
     void drawMotionPreview(QPainter &painter);

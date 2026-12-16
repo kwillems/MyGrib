@@ -62,18 +62,23 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
     timerZoomWheel->setInterval(16);
     connect(timerZoomWheel, SIGNAL(timeout()), this, SLOT(slotTimerZoomWheel()));
 
+    backgroundPool.setMaxThreadCount(1);
     settleMap.setSingleShot(true);
     settleMap.setObjectName("mapSettle");
     settleMap.setParent(this);
     connect(&settleMap, &QTimer::timeout, this, [this] {
         if (timerZoomWheel->isActive()) settleMap.start(90);
-        else setProjection(this->proj);
+        else finishMotion();
     });
     
 	//---------------------------------------------------
 	drawer = new MapDrawer(gshhsReader);
     connect(MarineMap::updates(), &QTimer::timeout, this, [this] {
         if (Util::getSetting("baseMap","classic").toString() != "marine") return;
+        if (buildingMap) {
+            finishMotion();
+            return;
+        }
         isEarthMapValid = false;
         mustRedraw = true;
         update();
@@ -118,6 +123,7 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
 //-------------------------------------------
 void Terrain::updateGraphicsParameters()
 {            
+    if (buildingMap) commitView(proj);
     drawer->updateGraphicsParameters();
 	if (griddedPlot)
 		griddedPlot->updateGraphicsParameters();
@@ -246,8 +252,56 @@ void Terrain::setProjection(Projection *proj)
     commitView(proj);
 }
 
+Terrain::~Terrain()
+{
+    cancelBackground();
+    backgroundPool.waitForDone();
+}
+
+void Terrain::cancelBackground()
+{
+    ++backgroundRevision;
+    buildingMap = false;
+    backgroundPool.clear();
+}
+
+void Terrain::finishMotion()
+{
+    cancelBackground();
+    if (isResizing || !drawer->imgAll) {
+        setProjection(proj);
+        return;
+    }
+    auto frame = std::make_shared<MapDrawer::Background>();
+    const auto density = devicePixelRatioF();
+    auto paint = drawer->prepareBackground(proj, density, frame);
+    if (!paint) {
+        setProjection(proj);
+        return;
+    }
+    buildingMap = true;
+    const auto revision = backgroundRevision;
+    backgroundPool.start([this, paint = std::move(paint), frame, revision, density] {
+        paint();
+        // Only the GUI thread touches widgets, live projection and pixmaps.
+        QMetaObject::invokeMethod(this, [this, frame, revision, density] {
+            if (revision != backgroundRevision) return;
+            setProjection(proj);
+            if (!frame->map.active || frame->earth.isNull() || density != devicePixelRatioF()) return;
+            auto pixmap = QPixmap::fromImage(std::move(frame->earth));
+            if (pixmap.isNull()) return;
+            delete drawer->imgEarth;
+            drawer->imgEarth = new QPixmap(std::move(pixmap));
+            drawer->marine = std::move(frame->map);
+            drawer->coastShadow = std::move(frame->shadow);
+            isEarthMapValid = true;
+        }, Qt::QueuedConnection);
+    });
+}
+
 void Terrain::commitView(Projection *proj)
 {
+    cancelBackground();
     indicateWaitingMap();
     settleMap.stop();
     motionOverview = {};
@@ -690,6 +744,7 @@ bool  Terrain::getGribFileRectangle(double *x0, double *y0, double *x1, double *
 //---------------------------------------------------------
 FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
 {
+    if (buildingMap) commitView(proj);
     indicateWaitingMap();
 	currentFileType = DATATYPE_NONE;
 	bool ok = false;
@@ -872,6 +927,7 @@ void Terrain::zoomOnZone (double x0, double y0, double x1, double y1)
 //---------------------------------------------------------
 void Terrain::slotMustRedraw()
 {
+    if (buildingMap) commitView(proj);
     indicateWaitingMap();
     isEarthMapValid = false;
 	mustRedraw = true;
@@ -941,6 +997,7 @@ void  Terrain::keyReleaseEvent (QKeyEvent *e)
 // expensive redraw and settings writes until the gesture settles.
 void Terrain::previewMotion(QPointF shift, double factor)
 {
+    if (buildingMap) cancelBackground();
     if (!drawer->imgAll || isResizing) {
         commitView(proj);
         return;
@@ -1068,7 +1125,10 @@ void Terrain::mouseReleaseEvent (QMouseEvent * e) {
     {
 		// TODO use  tiles to drag map
         isDraggingMapEnCours = false;
-		setProjection (proj);
+        if (settleMap.isActive()) {
+            settleMap.stop();
+            finishMotion();
+        }
     }
     if (isSelectionZoneEnCours)
     {
@@ -1145,6 +1205,7 @@ void Terrain::resizeEvent (QResizeEvent * /*e*/)
 	int H = height();
 	double x, y;
 	proj->screen2map(0, 0, &x, &y);	// position du coin haut-gauche
+    if (buildingMap) commitView(proj);
     proj->setScreenSize(W, H);
 	
     if (cpt > 1) {   // pas de repositionnement lors de l'ouverture (1er resize)
@@ -1225,7 +1286,7 @@ void Terrain::drawMotionPreview(QPainter &painter)
 //---------------------------------------------------------
 void Terrain::paintEvent(QPaintEvent *)
 {
-    if (settleMap.isActive() && drawer->imgAll && !isResizing) {
+    if ((settleMap.isActive() || buildingMap) && drawer->imgAll && !isResizing) {
         QPainter preview(this);
         drawMotionPreview(preview);
         return;
@@ -1319,6 +1380,8 @@ void Terrain::paintEvent(QPaintEvent *)
 //------------------------------------------------------------------
 QString Terrain::benchmarkMap(bool dutch)
 {
+    if (buildingMap || settleMap.isActive())
+        return dutch ? "Wacht tot de kaart klaar is en meet opnieuw." : "Wait for the map to settle and try again.";
     if (currentFileType != DATATYPE_GRIB || !griddedPlot || !griddedPlot->isReaderOk())
         return dutch ? "Open eerst een GRIB-bestand." : "Open a GRIB file first.";
     const qreal ratio = devicePixelRatioF();
