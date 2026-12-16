@@ -44,8 +44,48 @@ oorspronkelijke makers en andere bijdragers.
   helpen je bij de oriëntatie rond eilanden, meren en havens.
 - Kies rechtsboven **Licht**, **Donker** of **Automatisch** voor de kaart
   en het hoofdvenster. De legenda volgt de windschaal van de kaart.
-- Voeg optioneel kustlijnen met een resolutie van 200 of 100 meter toe.
+- Voeg aan de klassieke kaart desgewenst kustlijnen met een resolutie van 200 of 100 meter toe.
   De resolutie van de weergegevens blijft die van het GRIB-bestand.
+
+### Maritieme kaart (proefversie)
+
+Kies rechtsboven onder de themakeuze **Maritiem**. MyGrib tekent de
+vectorkaart met gegevens van [OpenFreeMap](https://openfreemap.org/).
+Zoom met het muiswiel in op de plek onder de aanwijzer. Via **Kaart** kun
+je **Bebouwing** en **Kustschaduw** afzonderlijk aan- en uitzetten.
+
+Via **Kaart → Maritieme lagen** kun je tekens van OpenSeaMap en de bodemhoogte
+van Rijkswaterstaat voor het IJsselmeergebied aanzetten. Zoom in voor detail.
+De bodemlaag ligt onder de weerkleuren. Bekijk haar zonder weerkleuren en
+gebruik de online legenda. De hoogte ten opzichte van NAP (2022) is geen
+actuele waterdiepte. Gebruik deze kaart nooit voor navigatie.
+
+De kaartdiensten ontvangen je IP-adres en de opgevraagde kaartgebieden.
+**Alleen lokaal bewaarde kaarten** stopt nieuwe tegelverzoeken. De tijdelijke
+cache bevat eerder bekeken uitsneden per zoomniveau. Als er kaartdelen
+ontbreken of de projectie buiten de dekking valt, zie je de klassieke kaart.
+**Klassiek** is de standaard en werkt zonder kaartdiensten.
+
+### Wind op de kaart
+
+Open een GRIB-bestand met windgegevens en kies **Kaart → Windstijl**.
+
+| Stijl | Wat je ziet |
+| --- | --- |
+| Verfijnd klassiek | Traditionele windveren. Een kort streepje staat voor 5 knopen, een lang streepje voor 10 en een driehoek voor 50. |
+| Modern maritiem | Compacte windveren met een pijlpunt die aangeeft waar de wind naartoe waait. |
+| Dynamisch | Bewegende deeltjes met vervagende sporen die de lokale windrichting volgen. |
+
+De animatie toont het windveld op het gekozen tijdstip. Sleep de tijdlijn
+om te zien hoe de verwachting verandert. De bewegingssnelheid van de
+deeltjes heeft geen invloed op de windwaarden in de kaart of meteotabel.
+
+Via **Kaart → Windstijl → Instellingen** zie je wijzigingen direct op de kaart.
+Kies **OK** om ze te bewaren of **Annuleren** om terug te gaan.
+**Standaardwaarden** herstelt de normale dichtheid en spoorlengte,
+100% bewegingssnelheid, 0% transparantie en een doel van 60 fps.
+Extra klassieke windveren staan standaard uit. Je kunt ze ook over de
+animatie leggen of het tempo verlagen naar 30 fps.
 
 ### Meteotabel
 
@@ -60,6 +100,13 @@ oorspronkelijke makers en andere bijdragers.
   themakeuze en gebruikt bij hetzelfde thema dezelfde windkleuren als
   de kaart. De klassieke tabel blijft beschikbaar.
 
+### Kaartsnelheid en Metal
+
+Bij het verschuiven van de tijdlijn hergebruikt MyGrib vaste kaartlagen,
+zoals kustlijnen en plaatsnamen. Op macOS staan onder **Instellingen**
+aparte experimentele Metal-opties voor winddeeltjes (standaard aan),
+windkleuren en kustschaduw (standaard uit).
+
 ### Bouwen en testen
 
 - MyGrib gebruikt Qt 6 en C++17. De Mac-versie draait rechtstreeks op
@@ -69,22 +116,6 @@ oorspronkelijke makers en andere bijdragers.
   versienummering, eenheden, profielen en het slepen van de tijdlijn.
 - De macOS-workflow bewaart de DMG en de [broncode](#broncode-bij-releases)
   van dezelfde commit samen.
-
-## Maritieme kaart (proefversie)
-
-Kies rechtsboven onder de themakeuze **Maritiem**. De kaart gebruikt
-[OpenFreeMap](https://openfreemap.org/) voor kustlijnen, bebouwing en waternamen.
-Via **Kaart → Maritieme lagen** kun je tekens van OpenSeaMap en de bodemhoogte
-van Rijkswaterstaat voor het IJsselmeergebied aanzetten. Zoom in voor detail.
-De bodemlaag ligt onder de weerkleuren. Bekijk haar zonder weerkleuren en
-gebruik de online legenda. De hoogte ten opzichte van NAP (2022) is geen
-actuele waterdiepte. Gebruik deze kaart nooit voor navigatie.
-
-De kaartdiensten ontvangen je IP-adres en de opgevraagde kaartgebieden.
-**Alleen lokaal bewaarde kaarten** stopt nieuwe tegelverzoeken. De tijdelijke
-cache bevat eerder bekeken uitsneden per zoomniveau. Als er kaartdelen
-ontbreken of de projectie buiten de dekking valt, zie je de klassieke kaart.
-**Klassiek** is de standaard en werkt zonder kaartdiensten.
 
 ## Voorbeeld op het IJsselmeer
 

@@ -43,9 +43,46 @@ zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md)
 - Choose Light, Dark or Automatic in the upper-right corner of the map.
   The main window and map change together. The legend follows the same
   wind scale as the map.
-- Load optional 200 m and 100 m coastlines for more geographic detail.
+- Load optional 200 m and 100 m coastlines for the Classic map.
   This changes the shoreline detail only. The weather grid keeps the
   resolution of the original forecast.
+
+### Maritime map preview
+
+Select **Maritime** below the theme selector to draw a vector map using
+data from [OpenFreeMap](https://openfreemap.org/). Use the scroll wheel
+to zoom around the pointer. In **Earth**, toggle **Built-up areas** and
+**Coastal shadow** independently.
+
+Under **Earth → Maritime layers**, enable OpenSeaMap seamarks or the Rijkswaterstaat layer
+for the IJsselmeer area. Zoom in for details. Hide forecast colours to see
+the bed layer and consult its online legend. Bed elevation relative to NAP
+(2022) does not give current water depth. Never use these maps for navigation.
+
+Tile providers receive your IP address and the requested map areas.
+**Cached maps only** prevents new tile requests. Recently viewed tiles are
+cached per zoom level. Missing base tiles and unsupported views fall back to
+the default **Classic** map, which works without online map services.
+
+### Wind on the map
+
+Open a GRIB file containing wind data and choose **Earth → Wind style**.
+
+| Style | What you see |
+| --- | --- |
+| Refined classic | Traditional wind barbs. A short stroke represents 5 knots, a long stroke 10 and a pennant 50. |
+| Modern maritime | Compact barbs with an arrowhead pointing in the direction the wind is blowing. |
+| Dynamic | Moving particles with fading trails that follow the local wind direction. |
+
+The animation shows the wind field at the selected forecast time. Drag the
+timeline to see how the forecast changes. Particle speed has no effect on
+the wind values in the map or forecast table.
+
+Use **Earth → Wind style → Settings** to preview changes on the map.
+Choose **OK** to save them or **Cancel** to revert. **Restore defaults**
+sets density and trail length to normal, motion speed to 100%, transparency
+to 0% and the target frame rate to 60 fps. Classic barbs are off by default
+during animation. You can overlay them or lower the target to 30 fps.
 
 ### Forecast table
 
@@ -60,6 +97,13 @@ zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md)
   selector and uses the same wind colour scale as the map in matching
   themes. The classic table remains available.
 
+### Map performance and Metal
+
+When you move the timeline, MyGrib reuses fixed layers such as coastlines
+and place names. On macOS, **Options** provides separate experimental Metal
+controls for wind particles (on by default), wind colours and coastal
+shadows (both off by default).
+
 ### Building and testing
 
 - The application now uses Qt 6 and C++17. A native arm64 build and DMG
@@ -70,20 +114,6 @@ zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md)
   including timeline dragging.
 - The macOS workflow pairs the disk image with source from the same
   commit. See [source for binary releases](#source-for-binary-releases).
-
-## Maritime map preview
-
-Select **Maritime** below the theme selector to load coastlines, settlements
-and water names via [OpenFreeMap](https://openfreemap.org/). Under **Earth →
-Maritime layers**, enable OpenSeaMap seamarks or the Rijkswaterstaat layer
-for the IJsselmeer area. Zoom in for details. Hide forecast colours to see
-the bed layer and consult its online legend. Bed elevation relative to NAP
-(2022) does not give current water depth. Never use these maps for navigation.
-
-Tile providers receive your IP address and the requested map areas.
-**Cached maps only** prevents new tile requests. Recently viewed tiles are
-cached per zoom level. Missing base tiles and unsupported views fall back to
-the default **Classic** map, which works without online map services.
 
 ## Example forecast for the IJsselmeer
 
