@@ -1,4 +1,4 @@
-> Archive de XyGrib. Pour MyGrib, consultez le [README anglais](README.md) ou [néerlandais](README.nl.md).
+> Archive de XyGrib. Pour MyGrib, consultez le [README anglais](../README.md) ou [néerlandais](../README.nl.md).
 
 XyGrib est un clone de zyGrib (https://opengribs.org/fr)
 

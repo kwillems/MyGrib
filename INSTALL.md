@@ -2,7 +2,7 @@
 
 This branch requires CMake 3.22 or later, C++17 and Qt 6.4 or later.
 The earlier XyGrib Qt 5 source remains available at tag `v1.3.0-beta.1`.
-The old XyGrib installers are historical. Use the build commands below for MyGrib.
+For the retired XyGrib packaging scripts, see commit `efbd97a` in the Git history.
 
 ## Apple Silicon
 
@@ -62,7 +62,10 @@ The optional `translations_update` target rewrites the source TS files.
 
 ## Windows
 
-Use a Qt 6 installation and compatible C++17 toolchain. Configure with
+Use a Qt 6 installation and a matching MinGW C++17 toolchain. Set the
+`EXTERNLIBS` environment variable to the root containing `include` and `lib`
+for libnova, OpenJPEG, PROJ, bzip2, zlib and libpng. The Windows CMake
+configuration looks for MinGW archives such as `libproj.a`. Configure with
 `cmake -S . -B build-qt6 -DCMAKE_PREFIX_PATH=<Qt-install-prefix>` and run
 `cmake --build build-qt6 --config Release`. Windows packaging has not been
 verified for this branch.
