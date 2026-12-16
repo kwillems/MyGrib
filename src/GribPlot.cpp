@@ -225,9 +225,7 @@ void GribPlot::draw_WIND_Arrows (
                     vx = -si;
                     vy = -co;
             	}
-                if (barbules && symbols.style == WindSymbols::Dynamic)
-                    symbols.sample(QPointF(i,j),vx,vy);
-                else if (barbules && symbols.style == WindSymbols::Maritime)
+                if (barbules && symbols.style == WindSymbols::Maritime)
                     WindSymbols::maritime(pnt,QPointF(i,j),vx,vy,lat<0,arrowsColor,thinWindArrows,barbSize());
                 else if (barbules)
                     drawWindArrowWithBarbs(pnt, i,j, vx,vy, (lat<0), arrowsColor);
@@ -258,13 +256,23 @@ void GribPlot::draw_WIND_Arrows (
             seed = 1664525u*seed+1013904223u;
             return int((quint64(seed)*span)>>32);
         };
+        auto velocity = [&](QPointF point) -> QPointF {
+            double x,y;
+            proj->screen2map(qRound(point.x()),qRound(point.y()),&x,&y);
+            if (!recx->isXInMap(x)) x+=360.;
+            if (!recx->isPointInMap(x,y)) return {};
+            const double u = recx->getInterpolatedValue(x,y,mustInterpolateValues);
+            const double v = recy->getInterpolatedValue(x,y,mustInterpolateValues);
+            if (!GribDataIsDef(u) || !GribDataIsDef(v)) return {};
+            if (polar) return {-u*sin(v*M_PI/180.),u*cos(v*M_PI/180.)};
+            return {u,-v};
+        };
         const int count = int(qMin<qint64>(5000,qint64(W)*H/750));
+        symbols.particles.reserve(count);
         for (int n=0;n<count;++n) {
             i=coord(W);
             j=coord(H);
-            proj->screen2map(i,j,&lon,&lat);
-            if (!recx->isXInMap(lon)) lon+=360.;
-            draw_wind_arrow();
+            symbols.trace(QPointF(i,j),velocity);
         }
         return;
     }

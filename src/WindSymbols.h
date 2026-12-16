@@ -7,7 +7,15 @@
 struct WindSymbols {
     enum Style { Classic, Maritime, Dynamic };
     Style style = Classic;
-    struct Particle { QPointF centre, travel; double phase; };
+    // Four history segments plus eight steps of motion over 1.8 seconds.
+    struct Particle {
+        QPointF path[13];
+        double phase;
+        QPointF position(double step) const {
+            const int i = qBound(0,int(step),11);
+            return path[i]+(path[i+1]-path[i])*(step-i);
+        }
+    };
     QVector<Particle> particles;
     QElapsedTimer clock;
     bool useMetal = false;
@@ -23,13 +31,28 @@ struct WindSymbols {
         return nl ? "Verfijnd klassiek" : "Refined classic";
     }
 
-    void sample(QPointF at, double u, double v) {
-        const double speed = std::hypot(u,v);
-        if (!std::isfinite(speed) || speed < 0.1) return;
-        // Screen y points south. Stagger lifetimes without random jumps on redraw.
+    // Integrate once per forecast/view, never in the animation loop.
+    template<class Field>
+    void trace(QPointF at, Field velocity) {
+        Particle s;
+        s.path[8] = at;
+        for (int dir : {-1,1}) {
+            QPointF point = at;
+            bool valid = true;
+            for (int i=8+dir; i>=0 && i<=12; i+=dir) {
+                if (valid) {
+                    const QPointF wind = velocity(point);
+                    const double speed = std::hypot(wind.x(),wind.y());
+                    valid = std::isfinite(speed) && speed >= 0.1;
+                    if (valid) point += wind*(dir*qMin(1.,12.5/speed));
+                    else if (i == 7) return;
+                }
+                s.path[i] = point;
+            }
+        }
         const quint32 hash = quint32(at.x())*2654435761u + quint32(at.y())*2246822519u;
-        particles.append(Particle{at, QPointF(u,-v)*(qMin(100.,speed*8.)/speed),
-                                  double(hash ^ (hash >> 16))/4294967296.});
+        s.phase = double(hash ^ (hash >> 16))/4294967296.;
+        particles.append(s);
         if (!clock.isValid()) clock.start();
     }
 
@@ -52,11 +75,13 @@ struct WindSymbols {
         for (const auto &s : particles) {
             const double phase = std::fmod(time+s.phase,1.);
             const double fade = qMin(1.,5.*qMin(phase,1.-phase));
-            const QPointF head = s.centre + s.travel*(phase-.5);
-            for (int k=0;k<3;++k) {
-                pen.setColor(QColor(255,255,255,int((205-65*k)*fade)));
+            const double step = 4+8*phase;
+            for (int k=0;k<4;++k) {
+                const auto a = s.position(step-k), b = s.position(step-k-1);
+                if (a == b) continue;
+                pen.setColor(QColor(255,255,255,int((205-56*k)*fade)));
                 p.setPen(pen);
-                p.drawLine(head-s.travel*(k*.085),head-s.travel*((k+1)*.085));
+                p.drawLine(a,b);
             }
         }
         p.restore();

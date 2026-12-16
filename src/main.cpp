@@ -386,6 +386,17 @@ int main (int argc, char *argv[])
                         && timing.count("Metal submit and wait") == 2 && timing.count("Isobars") == 2
                         && timing.count("Label placement") == 2 && timing.count("Final copy") == 2
                         && timing.count("Shadow calculation") == 1 && timing.count("Vector paths") == 1;
+                    WindSymbols curve;
+                    curve.trace({100,100}, [](QPointF at) {
+                        return QPointF(5,(at.x()-100)/5);
+                    });
+                    ok = ok && curve.particles.size() == 1;
+                    if (!curve.particles.isEmpty()) {
+                        const auto &trail = curve.particles.first();
+                        ok = ok && trail.position(8) == QPointF(100,100)
+                            && trail.position(12) == QPointF(120,106)
+                            && trail.position(9.5) == QPointF(107.5,100.5);
+                    }
                     const auto classic = terrain->grab().toImage();
                     for (int i : {1,2,0}) {
                         auto *style = bar->menuMap->findChild<QAction *>(QString("windStyle%1").arg(i));
@@ -394,9 +405,12 @@ int main (int argc, char *argv[])
                         const auto image = terrain->grab().toImage();
                         ok = ok && style->isChecked() && (i == 0 ? image == classic : image != classic);
                         if (i == 2) {
-                            QTimer::singleShot(100, &loop, &QEventLoop::quit);
+                            QTimer::singleShot(1350, &loop, &QEventLoop::quit);
                             loop.exec();
                             ok = ok && terrain->grab().toImage() != image;
+                            const auto live = terrain->benchmarkMap(false).section('\n',1,1);
+                            qInfo() << live;
+                            ok = ok && live.contains("Live map paints");
                         }
                     }
                     ok = ok && timing.contains("Modern maritime") && timing.contains("Animation frame")

@@ -51,6 +51,8 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
     setAutoFillBackground (false);
 	drawCartouche = false; // Interactive layer and time are shown in the map badge.
 	
+    frameClock.start();
+    windFrame.setTimerType(Qt::PreciseTimer);
     windFrame.setSingleShot(true);
     connect(&windFrame, &QTimer::timeout, this, [this] { update(); });
     timerResize = new QTimer(this);
@@ -1331,8 +1333,33 @@ void Terrain::paintEvent(QPaintEvent *)
 #endif
 				drawer->draw_GSHHS_and_GriddedData 
 					(pnt, mustRedraw, isEarthMapValid, proj, griddedPlot, drawCartouche);
-                if (!griddedPlot->symbols.particles.isEmpty() && !windFrame.isActive())
-                    windFrame.start(33);
+                if (!griddedPlot->symbols.particles.isEmpty()) {
+                    // Absolute deadlines account for render time and timer jitter.
+                    const qint64 now = frameClock.nsecsElapsed();
+                    constexpr qint64 period = 1000000000LL/60;
+                    if (!lastPaint || now-lastPaint > 250000000) {
+                        nextFrame = fpsStart = now;
+                        frameCount = 0;
+                        windFps = 0;
+                    } else {
+                        ++frameCount;
+                        if (now-fpsStart >= 1000000000LL) {
+                            windFps = frameCount*1e9/(now-fpsStart);
+                            fpsStart = now;
+                            frameCount = 0;
+                        }
+                    }
+                    lastPaint = now;
+                    if (!windFrame.isActive()) {
+                        nextFrame += period;
+                        if (nextFrame < now-period) nextFrame = now;
+                        windFrame.start(qMax(1,int((nextFrame-now+999999)/1000000)));
+                    }
+                } else {
+                    windFrame.stop();
+                    lastPaint = 0;
+                    windFps = 0;
+                }
 				break;
 			default :
 				drawer->draw_GSHHS (pnt, mustRedraw, isEarthMapValid, proj);
@@ -1416,6 +1443,10 @@ QString Terrain::benchmarkMap(bool dutch)
     target.fill(Qt::transparent);
     QString report = QString(dutch ? "%1 × %2 pixels, gemiddelde van 5 metingen" :
                                      "%1 × %2 pixels, mean of 5 draws").arg(target.width()).arg(target.height());
+    if (griddedPlot->symbols.style == WindSymbols::Dynamic && windFps > 0
+        && frameClock.nsecsElapsed()-lastPaint < 500000000)
+        report += QString(dutch ? "\nLive kaartweergave %1 fps · doel 60 fps"
+                                : "\nLive map paints %1 fps · target 60 fps").arg(windFps,0,'f',1);
     for (bool cached : {false,true}) {
         qint64 total = 0, base = 0, weather = 0;
         MapTiming::Times parts{};
