@@ -282,6 +282,8 @@ int main (int argc, char *argv[])
                         const auto key = mode->data().toString();
                         win->resize(key=="dark" ? 800 : 1280,720);
                         QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
+                        ok = ok && mapSelect->x()+mapSelect->width() == mapSelect->parentWidget()->width()-12
+                            && mapSelect->y() == 12;
                         const QList<QWidget *> controls{panel,zoom,mapSelect,badge,scale,timeline};
                         for (auto *control : controls) {
                             if (!control->isVisible()) continue;
@@ -298,7 +300,7 @@ int main (int argc, char *argv[])
                             ok = ok && timeline->property("dark").toBool() == night && MapTheme::dark() == night;
                             const QRgb sample = qRgba(100,200,50,175);
                             ok = ok && MapTheme::weather(qRgba(10,30,50,0),night) == qRgba(10,30,50,0);
-                            ok = ok && MapTheme::weather(sample,night) == (night ? qRgba(72,144,36,175) : qRgba(168,234,135,175));
+                            ok = ok && MapTheme::weather(sample,night) == (night ? qRgba(72,144,36,175) : qRgba(181,237,154,175));
                         }
                     }
                     for (int i = 0; i < mapSelect->count(); ++i) {

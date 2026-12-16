@@ -789,24 +789,24 @@ void MainWindow::layoutMapControls()
     const int margin = 12;
     const int bottom = h - margin - (dateChooser->isHidden() ? 0 : 76);
     dateChooser->setGeometry(margin,h-76,qMax(1,w-2*margin),64);
-    const int scaleHeight = qBound(80,bottom-64,560);
+    mapThemeSelect->adjustSize();
+    mapThemeSelect->move(w-margin-mapThemeSelect->width(),margin);
+    const int scaleTop = mapThemeSelect->geometry().bottom()+1+margin;
+    const int scaleHeight = qBound(80,bottom-scaleTop,560);
     colorScaleWidget->setGeometry(w-margin-colorScaleWidget->width(),
-        (bottom+48-scaleHeight)/2,colorScaleWidget->width(),scaleHeight);
+        (bottom+scaleTop-scaleHeight)/2,colorScaleWidget->width(),scaleHeight);
     auto *readings = boardPanel->findChild<QWidget *>("weatherReadings");
     const int panelWidth = qBound(280,readings->minimumSizeHint().width()+24,360);
     const int panelHeight = qMin(readings->sizeHint().height()+42,
                                  qMax(70,bottom-mapZoom->height()-2*margin));
     boardPanel->setGeometry(margin,margin,panelWidth,panelHeight);
     mapZoom->move(margin,boardPanel->isHidden() ? margin : panelHeight+2*margin);
-    mapThemeSelect->adjustSize();
-    mapThemeSelect->move(mapZoom->geometry().right()+margin,mapZoom->y());
-    const int left = boardPanel->isHidden() ? mapThemeSelect->geometry().right()+margin
-                                            : boardPanel->geometry().right()+margin;
-    const int available = w-left-margin;
+    const int left = (boardPanel->isHidden() ? mapZoom->geometry() : boardPanel->geometry()).right()+1+margin;
+    const int available = qMax(1,mapThemeSelect->x()-margin-left);
     mapLayer->setVisible(available > 500);
     mapBadge->layout()->activate();
     const int bw = qMin(available,mapBadge->sizeHint().width());
-    mapBadge->setGeometry(qMax(left,(w-bw)/2),margin,qMax(1,bw),mapBadge->sizeHint().height());
+    mapBadge->setGeometry(qBound(left,(w-bw)/2,left+available-bw),margin,qMax(1,bw),mapBadge->sizeHint().height());
     mapBadge->setVisible(menuBar->cbDatesGrib->count() > 0);
 }
 
