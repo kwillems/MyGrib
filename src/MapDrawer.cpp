@@ -425,7 +425,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
 		gisReader.get()->drawCountriesNames(pnt, proj);
 	}
 	if (showCitiesNamesLevel > 0) {
-		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel, occupied);
+		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel, occupied, marine.places);
 	}
 }
 

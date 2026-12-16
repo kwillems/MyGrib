@@ -324,14 +324,15 @@ MenuBar::MenuBar (QWidget *parent)
         acMap_Rivers = addActionCheck (menuMap, tr("Rivers"), "", tr("Show rivers"));
         acMap_CountriesNames = addActionCheck (menuMap, tr("Countries names"), "", tr("Display countries names"));
 
+        const bool nlPlaces = QLocale().language() == QLocale::Dutch;
         QMenu *menuCitiesNames = new QMenu(tr("Cities names"));
         acMap_GroupCitiesNames = new QActionGroup(menuMap);
             acMap_CitiesNames0 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("None"), "", "");
             acMap_CitiesNames1 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 1")+" (>= 1000000)", "", "");
-            acMap_CitiesNames2 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 2")+" (>= 100000)", "", "");
-            acMap_CitiesNames3 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 3")+" (>= 10000)", "", "");
-            acMap_CitiesNames4 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 4")+" (>= 1000)", "", "");
-            acMap_CitiesNames5 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 5")+" (>= 0)", "", "");
+            acMap_CitiesNames2 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 2") + (nlPlaces ? " – steden" : " – cities"), "", "");
+            acMap_CitiesNames3 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 3") + (nlPlaces ? " – kleine steden" : " – towns"), "", "");
+            acMap_CitiesNames4 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 4") + (nlPlaces ? " – dorpen" : " – villages"), "", "");
+            acMap_CitiesNames5 = addGroup (acMap_GroupCitiesNames, menuCitiesNames, tr("Level 5") + (nlPlaces ? " – buurtschappen en wijken" : " – hamlets and suburbs"), "", "");
             menuMap->addMenu(menuCitiesNames);
         acMap_FindCity = addAction (menuMap, tr("Find a city..."), "", "");
         acMap_ShowPOIs = addActionCheck (menuMap, tr("Point of interest"), "Ctrl+N", tr("Display Points of interest"));

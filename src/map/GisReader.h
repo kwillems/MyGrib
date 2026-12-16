@@ -78,11 +78,6 @@ class GisCity : public GisPoint
 		}
 		
         void  draw (QPainter *pnt, Projection *proj, int level);
-        void  getRectName  (QPainter *pnt, Projection *proj, QRect *rectName);
-        void  drawCityName (QPainter *pnt, QRect *rectName);
-
-	private:
-	    int     x0, y0;   // for drawing
 };
 
 //==========================================================
@@ -93,7 +88,8 @@ class GisReader
         ~GisReader();
         
         void drawCountriesNames (QPainter &pnt, Projection *proj);
-        void drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRegion occupied);
+        void drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRegion occupied,
+                             const QMap<int, QList<QPair<QPoint, QString>>> &places);
     
     private:
         std::vector <GisPoint*> lsCountries;

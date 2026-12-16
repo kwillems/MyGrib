@@ -92,7 +92,8 @@ struct Layer {
             throw Invalid{};
     }
     void draw(MarineTile &tile, int &budget) const {
-        const bool labels = name == "water_name", water = name == "water";
+        const bool place = name == "place";
+        const bool labels = place || name == "water_name", water = name == "water";
         const auto normalize = QTransform::fromScale(1. / extent, 1. / extent);
         for (auto raw : features) {
             Reader tags{}, geom{};
@@ -105,6 +106,7 @@ struct Layer {
                 if (tag == 34)
                     geom.data = b;
             });
+            if (place && type != 1) continue;
             if (!labels && type != 3)
                 continue;
             QByteArrayView kind, text;
@@ -117,7 +119,7 @@ struct Layer {
                 if (keys[k] == "name")
                     text = values[v];
             }
-            if (labels && (text.isEmpty() || text.size() > 90 || tile.names.size() >= 100))
+            if (labels && (text.isEmpty() || text.size() > 90 || (place ? tile.places.size() >= 500 : tile.names.size() >= 100)))
                 continue;
             if (!labels && !water && kind != "residential" && kind != "industrial" && kind != "commercial")
                 continue;
@@ -149,7 +151,13 @@ struct Layer {
                 auto center = path.boundingRect().center() / double(extent);
                 if (type == 1)
                     center = QPointF(x, y) / double(extent);
-                if (QRectF(0, 0, 1, 1).contains(center))
+                if (!QRectF(0, 0, 1, 1).contains(center)) continue;
+                if (place) {
+                    const int level = kind == "city" ? 2 : kind == "town" ? 3 :
+                                      kind == "village" ? 4 :
+                                      (kind == "hamlet" || kind == "suburb") ? 5 : 0;
+                    if (level) tile.places.append({center, QString::fromUtf8(text), level});
+                } else
                     tile.names.append({center, QString::fromUtf8(text)});
             } else
                 (water ? tile.water : tile.settlements).append(normalize.map(path));
@@ -180,7 +188,7 @@ MarineTile MarineTile::decode(const QByteArray &bytes) {
         MarineTile tile;
         int budget = 250000;
         bool valid = false;
-        for (const auto wanted : {"landuse", "water", "water_name"}) {
+        for (const auto wanted : {"landuse", "water", "water_name", "place"}) {
             Reader{raw}.fields([&](int tag, quint64, QByteArrayView b) {
                 if (tag != 26)
                     return;

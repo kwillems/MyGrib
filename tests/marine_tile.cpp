@@ -47,6 +47,19 @@ int main() {
             return 2;
     if (MarineTile::decode(QByteArray(20, char(0xff))).decoded)
         return 3;
+    // A named village in the place layer must not become a water label.
+    auto field = [](char tag, QByteArray body) {
+        return QByteArray(1, tag) + char(body.size()) + body;
+    };
+    const auto point = field(18, QByteArray::fromHex("00000101")) + QByteArray::fromHex("1801")
+                     + field(34, QByteArray::fromHex("0980208020"));
+    const auto village = field(10, "place") + field(18, point) + field(26, "class") + field(26, "name")
+                       + field(34, field(10, "village")) + field(34, field(10, "Hem")) + QByteArray::fromHex("7802");
+    const auto combined = MarineTile::decode(data + field(26, village));
+    if (combined.places.size() != 1 || combined.places.first().level != 4 ||
+        combined.places.first().name != "Hem" || combined.places.first().position != QPointF(.5,.5) ||
+        !combined.names.isEmpty() || combined.water.size() != 1)
+        return 7;
     auto bad = data;
     bad[bad.indexOf(commands)] = char(0x0c);
     return MarineTile::decode(bad).decoded ? 4 : 0;

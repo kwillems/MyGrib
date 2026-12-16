@@ -201,61 +201,77 @@ void GisCity::draw(QPainter *pnt, Projection *proj, int popmin)
     }
 }
 //-----------------------------------------------------------------------
-void GisCity::drawCityName (QPainter *pnt, QRect *rectName)
+static QFont cityFont(int fontCode)
 {
-	// Warning: getRectName must be called first !!!
-    const QColor ink(16,43,65);
-    pnt->save();
-    QPainterPath text;
-    text.addText(0,0,pnt->font(),name);
-    text.translate(QPointF(rectName->center()) - text.boundingRect().center());
-    pnt->setPen(QPen(QColor(8,29,48,215), 2.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    pnt->setBrush(Qt::NoBrush);
-    pnt->drawPath(text);
-    pnt->fillPath(text,Qt::white);
-    pnt->setPen(QPen(Qt::white,1.2));
-    pnt->setBrush(ink);
-    pnt->drawEllipse(QPoint(x0,y0),3,3);
-    pnt->restore();
-}
-//-----------------------------------------------------------------------
-void GisCity::getRectName (QPainter *pnt, Projection *proj, QRect *rectName)
-{
-	proj->map2screen(x, y, &x0, &y0);
-	QFont font = Font::getFont(fontCode);
+    QFont font = Font::getFont(fontCode);
     font.setWeight(QFont::DemiBold);
+    font.setItalic(false);
     if (font.pixelSize() > 0)
         font.setPixelSize(qMax(12, font.pixelSize()));
     else if (font.pointSizeF() > 0)
         font.setPointSizeF(qMax(10., font.pointSizeF()));
-    pnt->setFont(font);
-    const QFontMetrics metrics(font);
-    const int w = metrics.horizontalAdvance(name)+10;
-    const int h = metrics.height()+4;
-    *rectName = QRect(x0-w/2, y0-h-5, w, h);
+    return font;
 }
-//-----------------------------------------------------------------------
+
 bool compareCities_sup(GisCity *a, GisCity *b)
 {
 	return a->population > b->population;
 }
 //-----------------------------------------------------------------------
-void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRegion occupied)
+void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRegion occupied,
+                                const QMap<int, QList<QPair<QPoint, QString>>> &places)
 {
     pnt.save();
+    pnt.setRenderHint(QPainter::Antialiasing);
     std::vector<GisCity*> visible;
     for (auto *city : lsCities) {
         if (city->level <= level && proj->isPointVisible(city->x,city->y))
             visible.push_back(city);
     }
     std::sort(visible.begin(),visible.end(),compareCities_sup);
-    for (auto *city : visible) {
-        QRect label;
-        city->getRectName(&pnt,proj,&label);
-        const QRect bounds = label.adjusted(-3,-2,3,10);
-        if (!QRect(0, 0, proj->getW(), proj->getH()).contains(bounds) || occupied.intersects(bounds)) continue;
-        city->drawCityName(&pnt,&label);
-        occupied += bounds;
+    const QRect viewport(0, 0, proj->getW(), proj->getH());
+    QHash<QString, QList<QPoint>> drawn;
+    auto placeLabel = [&](const QString &name, QPoint point, const QFont &font, int tier) {
+        const auto key = name.toCaseFolded();
+        for (const auto &other : drawn.value(key))
+            if ((other - point).manhattanLength() < 140) return;
+        const QRect marker(point.x()-4, point.y()-4, 9, 9);
+        if (!viewport.contains(marker) || occupied.intersects(marker)) return;
+        pnt.setFont(font);
+        const auto metrics = pnt.fontMetrics();
+        const int w = metrics.horizontalAdvance(name) + 8, h = metrics.height() + 4;
+        for (QPoint offset : {QPoint(-w/2,-h-5), QPoint(-w/2,6), QPoint(6,-h/2), QPoint(-w-5,-h/2)}) {
+            const QRect label(point + offset, QSize(w,h));
+            if (!viewport.contains(label) || occupied.intersects(label)) continue;
+            QPainterPath text;
+            text.addText(0,0,font,name);
+            text.translate(QPointF(label.center()) - text.boundingRect().center());
+            pnt.strokePath(text, QPen(QColor(8,29,48,215), 2.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            pnt.fillPath(text,Qt::white);
+            pnt.setPen(QPen(Qt::white,1.2));
+            pnt.setBrush(QColor(16,43,65));
+            pnt.drawEllipse(point,3,3);
+            const int gap = tier == 4 && level == 4 ? 12 : 1;
+            occupied += label.adjusted(-gap, -gap/2, gap, gap/2);
+            occupied += marker;
+            drawn[key].append(point);
+            return;
+        }
+    };
+    auto city = visible.begin();
+    for (int tier = 1; tier <= level && tier <= 5; ++tier) {
+        while (city != visible.end() && (*city)->level == tier) {
+            auto *item = *city++;
+            int x, y;
+            proj->map2screen(item->x, item->y, &x, &y);
+            placeLabel(item->name, QPoint(x,y), cityFont(item->fontCode), tier);
+        }
+        const auto it = places.constFind(tier);
+        if (it == places.cend()) continue;
+        const int fonts[] = {0, FONT_MapCity_1, FONT_MapCity_2, FONT_MapCity_3, FONT_MapCity_4, FONT_MapCity_5};
+        const auto font = cityFont(fonts[tier]);
+        for (const auto &extra : it.value())
+            placeLabel(extra.second, extra.first, font, tier);
     }
     pnt.restore();
 }

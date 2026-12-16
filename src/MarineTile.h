@@ -13,6 +13,8 @@ struct MarineTile {
     void paint(QPainter &base, QPainter &details, const QVector<double> &xs,
                const QVector<double> &ys, int x, int y, QColor sea, QColor shore, QColor urban,
                double detail = 1.0) const;
+    struct Place { QPointF position; QString name; int level; };
+    QList<Place> places;
     QList<QPair<QPointF, QString>> names;
     static MarineTile decode(const QByteArray &bytes);
 };

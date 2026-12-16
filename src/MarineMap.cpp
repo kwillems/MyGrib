@@ -253,6 +253,14 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
                 hasDepth = true;
                 missingDepth |= cell.depth.isNull();
             }
+            for (const auto &place : std::as_const(cell.base.places)) {
+                const auto u = (x0 + i + place.position.x()) / n, v = (y + place.position.y()) / n;
+                if (u < xs.first() || u > xs.last() || v < ys.first() || v > ys.last())
+                    continue;
+                const int px = std::lower_bound(xs.cbegin(), xs.cend(), u) - xs.cbegin();
+                const int py = std::lower_bound(ys.cbegin(), ys.cend(), v) - ys.cbegin();
+                places[place.level].append({QPoint(px, py), place.name});
+            }
             for (auto label : cell.base.names) {
                 const auto u = (x0 + i + label.first.x()) / n, v = (y + label.first.y()) / n;
                 if (u < xs.first() || u > xs.last() || v < ys.first() || v > ys.last())
@@ -369,7 +377,7 @@ QRegion MarineMap::overlay(QPainter &p, QRegion avoid) const {
                 p.drawText(r.translated(offset), Qt::AlignCenter, label.second);
             p.setPen(Qt::white);
             p.drawText(r, Qt::AlignCenter, label.second);
-            avoid += r.adjusted(-40, -24, 40, 24);
+            avoid += r.adjusted(-12, -6, 12, 6);
             drawn.insert(label.second);
         }
     }
