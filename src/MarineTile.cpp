@@ -246,7 +246,7 @@ void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> 
         const bool wet = paths == &water;
         if (!wet && !buildings) continue;
         // Rasterize faint settlement fills directly on high-density displays.
-        // Restore smoothing before drawing water and shorelines.
+        // Stroke shorelines with smoothing regardless of fill mode.
         details.setRenderHint(QPainter::Antialiasing, wet || details.device()->devicePixelRatioF() < 1.5);
         for (const auto &path : *paths) {
             const auto box = path.boundingRect().translated(x, y);
@@ -282,11 +282,18 @@ void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> 
                 if (timing) timing->mark(MapTiming::Urban);
                 continue;
             }
+            // Preserve fractional coverage for narrow channels and small ponds.
+            const auto bounds = fill.boundingRect();
+            const bool smooth = base.device()->devicePixelRatioF() < 1.5 ||
+                                qMin(bounds.width(), bounds.height()) < 2;
+            base.setRenderHint(QPainter::Antialiasing, smooth);
+            details.setRenderHint(QPainter::Antialiasing, smooth);
             base.fillPath(fill, sea);
             details.setCompositionMode(QPainter::CompositionMode_Clear);
             details.fillPath(fill, Qt::black);
             details.setCompositionMode(QPainter::CompositionMode_SourceOver);
             if (timing) timing->mark(MapTiming::Water);
+            details.setRenderHint(QPainter::Antialiasing, true);
             details.strokePath(outline, pen);
             if (timing) timing->mark(MapTiming::Shore);
         }

@@ -301,12 +301,17 @@ bool verifyMetalShadow()
         for (int y = 0; y < test.height(); ++y)
             for (int x = 0; x < test.width(); ++x)
                 test.setPixel(x, y, x == y ? qRgb(42,56,70) : (x + 2*y) % 37 < 15 ? land : sea);
+        // Keep a previous frame alive while the scratch buffers are reused.
+        QImage first = metalShadow(test, land, sea, 2);
+        if (first.isNull()) return false;
+        first.setDevicePixelRatio(2);
         for (int radius : {2, 9, 18}) {
             const auto gpu = metalShadow(test, land, sea, radius);
             if (gpu.isNull() || gpu != coastalShadow(test, land, sea, radius))
                 return false;
         }
-        return true;
+        first.setDevicePixelRatio(1);
+        return first == coastalShadow(test, land, sea, 2);
     }();
     return verified;
 }

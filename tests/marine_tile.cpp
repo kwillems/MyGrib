@@ -79,6 +79,18 @@ int main() {
     }
     if (qAlpha(lines.pixel(2120, 1000)) || withBuildings != lines.copy(2044, 850, 3, 320))
         return 13;
+    // A subpixel-wide channel still contributes to the Retina water mask.
+    MarineTile channel;
+    QPainterPath narrow;
+    narrow.addRect(QRectF(.25, .1, .2 / 4096, .2));
+    channel.water.append(narrow);
+    base.fill(Qt::red);
+    {
+        QPainter ground(&base), details(&lines);
+        channel.paint(ground, details, axis, axis, 0, 0, Qt::green, Qt::black, Qt::blue);
+    }
+    const auto pixel = base.pixel(1023, 800);
+    if (!qGreen(pixel) || !qRed(pixel)) return 14;
     for (int n = 0; n < data.size(); ++n)
         if (MarineTile::decode(data.left(n)).decoded)
             return 2;

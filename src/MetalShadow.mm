@@ -3,6 +3,7 @@
 #include "MetalShadow.h"
 #include <QDebug>
 #include <cstring>
+#include <mutex>
 
 // Match coastalShadow's integer rounding, edge replication and water mask.
 // Compile once at runtime so building needs no separate Metal toolchain.
@@ -43,6 +44,20 @@ struct MetalContext {
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     id<MTLCommandQueue> queue = nil;
     id<MTLComputePipelineState> pipeline = nil;
+    std::mutex scratchLock;
+    id<MTLBuffer> input = nil, a = nil, b = nil;
+
+    bool prepare(NSUInteger count) {
+        if (input.length == count * 4 && a && b) return true;
+        input = nil;
+        a = nil;
+        b = nil;
+        input = [device newBufferWithLength:count * 4 options:MTLResourceStorageModeShared];
+        a = [device newBufferWithLength:count options:MTLResourceStorageModePrivate];
+        b = [device newBufferWithLength:count options:MTLResourceStorageModePrivate];
+        return input && a && b;
+    }
+
     MetalContext() {
         if (!device) return;
         NSError *error = nil;
@@ -72,12 +87,12 @@ QImage metalShadow(const QImage &earth, QRgb land, QRgb sea, int radius) {
             return {};
         const NSUInteger count = NSUInteger(earth.width()) * earth.height();
         if (count > context.device.maxBufferLength / 4) return {};
-        id<MTLDevice> device = context.device;
-        id<MTLBuffer> input = [device newBufferWithBytes:earth.constBits() length:count*4
-                                                options:MTLResourceStorageModeShared];
-        id<MTLBuffer> output = [device newBufferWithLength:count*4 options:MTLResourceStorageModeShared];
-        id<MTLBuffer> a = [device newBufferWithLength:count options:MTLResourceStorageModePrivate];
-        id<MTLBuffer> b = [device newBufferWithLength:count options:MTLResourceStorageModePrivate];
+        // A draw owns the scratch buffers until its command completes.
+        std::lock_guard<std::mutex> lock(context.scratchLock);
+        if (!context.prepare(count)) return {};
+        id<MTLBuffer> input = context.input, a = context.a, b = context.b;
+        std::memcpy(input.contents, earth.constBits(), count * 4);
+        id<MTLBuffer> output = [context.device newBufferWithLength:count*4 options:MTLResourceStorageModeShared];
         id<MTLCommandBuffer> command = [context.queue commandBuffer];
         if (!input || !output || !a || !b || !command) return {};
         struct { quint32 width, height, land, sea, radius, stage; } params = {
@@ -100,9 +115,13 @@ QImage metalShadow(const QImage &earth, QRgb land, QRgb sea, int radius) {
         [command commit];
         [command waitUntilCompleted];
         if (command.status != MTLCommandBufferStatusCompleted) return {};
-        QImage result(earth.size(), QImage::Format_ARGB32_Premultiplied);
-        if (!result.isNull())
-            std::memcpy(result.bits(), output.contents, count*4);
+        // Each image owns its Metal output until Qt releases the last copy.
+        // Use writable storage so setting the device pixel ratio need not detach.
+        void *owner = (__bridge_retained void *)output;
+        QImage result(static_cast<uchar *>(output.contents), earth.width(), earth.height(),
+                      earth.bytesPerLine(), QImage::Format_ARGB32_Premultiplied,
+                      [](void *ptr) { (void)(__bridge_transfer id)ptr; }, owner);
+        if (result.isNull()) (void)(__bridge_transfer id)owner;
         return result;
     }
 }
