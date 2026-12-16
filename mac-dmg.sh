@@ -27,6 +27,7 @@ resources="$app/Contents/Resources"
 ditto "$(brew --prefix proj)/share/proj" "$resources/proj"
 test -s "$resources/proj/proj.db"
 cp LICENSE "$resources/XyGrib-LICENSE.txt"
+cp AUTHORS.md THIRD_PARTY_NOTICES.md "$resources/"
 svg_lib="$(brew --prefix qtsvg)/lib"
 [[ -s "$svg_lib/QtSvg.framework/Versions/A/QtSvg" ]] || {
     echo "Missing QtSvg in $svg_lib. Check brew install qtsvg." >&2
@@ -130,6 +131,9 @@ mounted=true
 (
     cd "$stage/mount"
     codesign --verify --deep --strict XyGrib.app
+    for notice in XyGrib-LICENSE.txt AUTHORS.md THIRD_PARTY_NOTICES.md; do
+        test -s "XyGrib.app/Contents/Resources/$notice"
+    done
     info=$(./XyGrib.app/Contents/MacOS/XyGrib --version 2>&1)
     echo "$info"
     [[ "$info" == *"XyGrib-$version "* && "$info" == *"Qt 6."*"arm64"* ]] || {

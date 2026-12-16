@@ -1822,8 +1822,15 @@ void MainWindow::slotHelp_APropos()
             tr("Version : ")+Version::getVersion()
                     +"      "+Version::getDate()
             +"\n"+Version::runtimeInfo()
-            +"\n"+ tr("Licence : GNU GPL v3")
-            +"\n"+ tr("https://OpenGribs.org")
+            +"\n\nzyGrib — Jacques Zaninetti"
+            +"\nXyGrib — David Gal & OpenGribs"
+            +"\n"+ (QLocale().language() == QLocale::Dutch
+                ? QStringLiteral("Onafhankelijke fork van Koen Willems · sinds december 2026")
+                : tr("Independent fork by Koen Willems · since December 2026"))
+            +"\nGNU GPL-3.0-or-later"
+            +"\n"+ (QLocale().language() == QLocale::Dutch ? QStringLiteral("Zonder garantie") : tr("No warranty"))
+            +"\nhttps://github.com/kwillems/XyGrib"
+            +"\nhttps://opengribs.org"
         );
 }
 //-------------------------------------------------

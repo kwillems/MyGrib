@@ -26,6 +26,8 @@ app=build-qt6-arm64/src/XyGrib.app
 resources="$app/Contents/Resources"
 lipo "$app/Contents/MacOS/XyGrib" -verify_arch arm64
 mkdir -p "$resources/data"
+cp LICENSE "$resources/XyGrib-LICENSE.txt"
+cp AUTHORS.md THIRD_PARTY_NOTICES.md "$resources/"
 for folder in colors fonts gis img maps tr; do
     ditto "data/$folder" "$resources/data/$folder"
 done

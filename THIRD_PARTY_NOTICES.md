@@ -1,0 +1,53 @@
+# Third-party notices
+
+This inventory covers the Qt 6 build of the independent XyGrib fork.
+The [application license](LICENSE) applies to XyGrib. Individual components
+retain their own copyright notices and terms. Paths below refer to the source
+tree. In the Mac app, look under `Contents/Resources` for the data and notices.
+
+## Maps, fonts and other resources
+
+* **GSHHS** by Paul Wessel and Walter H. F. Smith. The supplied
+  [GSHHS 1.9 documentation](data/maps/gshhs/README.gshhs) states GNU Public
+  License and describes the WDB borders and rivers. Cite Wessel and Smith
+  (1996), *A global, self-consistent, hierarchical, high-resolution shoreline
+  database*, [DOI 10.1029/96EO00290](https://doi.org/10.1029/96EO00290).
+* **RANGS** by Rainer Feistel derives from GSHHS. See the supplied
+  [RANGS documentation](data/maps/gshhs/README.gshhs.rangs).
+  [mac-maps.sh](mac-maps.sh) optionally downloads and verifies the
+  [OpenGribs 1.0.0 high-resolution archive](https://opengribs.org/repository/mac/org.opengribs.xygrib.maps/1.0.0data.7z).
+  Confirm the terms for the actual RANGS and WDB files and optional archive
+  before redistribution. The GSHHS readme alone does not establish all of them.
+* **Liberation Fonts** by Ascender Corporation and Steve Matteson, distributed
+  by Red Hat. This bundled edition uses GPL version 2 with exceptions.
+  Keep [AUTHORS](data/fonts/liberation-fonts/AUTHORS),
+  [COPYING](data/fonts/liberation-fonts/COPYING) and
+  [License.txt](data/fonts/liberation-fonts/License.txt) with the fonts.
+* **Place names, METAR station lists and artwork** in `data/gis` and
+  `data/img` were inherited from XyGrib. Their individual origins and
+  redistribution terms still need verification.
+
+## Software and projection data
+
+| Component | Origin and license information |
+| --- | --- |
+| g2clib 1.6.0 | [Bundled GRIB2 decoder](src/g2clib-1.6.0/README) from NCEP. Retain the source notices and verify redistribution terms for this copy. |
+| Qt 6 | [Qt licensing](https://doc.qt.io/qt-6/licensing.html). Check the licenses of the actual modules, plugins and embedded third-party code deployed by macdeployqt. Open-source options vary by component and include LGPLv3 and GPLv3. |
+| PROJ | [PROJ license](https://proj.org/en/stable/about.html#license). The library uses the MIT license. Check separate terms for the bundled database and grids from the installed PROJ data directory. |
+| libnova | [Project](https://libnova.sourceforge.net/), GNU LGPL. |
+| OpenJPEG | [License](https://github.com/uclouvain/openjpeg/blob/master/LICENSE), BSD-style terms. |
+| libpng | [License](https://github.com/pnggroup/libpng/blob/libpng16/LICENSE), libpng terms. |
+| zlib and bzip2 | [zlib license](https://zlib.net/zlib_license.html) and [bzip2 license](https://sourceware.org/bzip2/). |
+
+## Before distributing a binary
+
+1. Inspect the final app, including frameworks, plugins, indirect libraries
+   and data. Homebrew versions and transitive dependencies vary. Retain the
+   actual copyright notices and license texts required by those versions.
+2. Resolve the data and decoder questions above or omit components whose
+   redistribution rights cannot be established. Include corresponding source
+   and any required relinking or installation information for bundled libraries.
+3. Publish the exact XyGrib source and build scripts next to the binary.
+   Include any additional material required by the applicable licenses.
+   The repository archive covers tracked files only. This inventory is not
+   a complete license clearance for a particular DMG.

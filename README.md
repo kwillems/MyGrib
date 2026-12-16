@@ -1,5 +1,42 @@
-# XyGrib - Weather Forecast Visualization
-Fork of zyGrib-8.0.1 under a new name and a new home https://opengribs.org
+# XyGrib
+
+Explore GRIB weather forecasts on a map, scrub through forecast times and
+compare wind, gusts and waves at a selected location in the forecast table.
+
+[Koen Willems](https://github.com/kwillems) maintains this independent fork of
+[OpenGribs XyGrib](https://github.com/opengribs/XyGrib), based on zyGrib 8.0.1.
+Since December 2026 this fork has added Qt 6 support, native Apple Silicon
+builds, light and dark themes, a redesigned map and timeline, and forecast
+profiles with configurable rows and export.
+
+## Build and run
+
+See [INSTALL.md](INSTALL.md) for dependencies, Apple Silicon and Linux build
+instructions, optional higher-resolution coastlines and DMG packaging.
+Build from the same revision as the documentation you are reading.
+
+## License and credits
+
+XyGrib is free software. You may redistribute and modify it under the
+**GNU General Public License, version 3 or (at your option) any later version**
+(`GPL-3.0-or-later`), as published by the Free Software Foundation.
+It comes without any warranty, including merchantability or fitness for a
+particular purpose. See the [full GPLv3 text](LICENSE).
+
+Please preserve the original notices, identify and date changes, and provide
+corresponding source when distributing binaries under the GPL.
+See [authors and contributors](AUTHORS.md) and
+[third-party notices](THIRD_PARTY_NOTICES.md) for component-specific terms.
+
+## Source for binary releases
+
+For a published build, use the matching tag or commit from
+[GitHub Releases](https://github.com/kwillems/XyGrib/releases).
+The macOS workflow pairs its DMG with a source archive from the same commit.
+When publishing a release, attach both files and any additional required
+dependency sources and notices. See the [release checklist](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).
+
+## Upstream release history
 
 Changes in version 1.2.8
 - Chinese translation added. Thanks to 张 树奎
