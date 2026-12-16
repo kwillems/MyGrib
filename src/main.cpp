@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MetalShadow.h"
 #include <QMenu>
 #include <QToolButton>
 #include "MapTheme.h"
@@ -69,6 +70,10 @@ int main (int argc, char *argv[])
     }
 
 #ifdef Q_OS_MACOS
+    if (app.arguments().contains("--check-metal")) {
+        if (!hasMetalDevice()) { qWarning() << "No Metal device"; return 77; }
+        return benchmarkMetalShadow();
+    }
     const QString projData = QDir(QCoreApplication::applicationDirPath()
                                   + "/../Resources/proj").absolutePath();
     if (QFile::exists(projData + "/proj.db")) {

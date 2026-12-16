@@ -16,6 +16,9 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MetalShadow.h"
+#include <QElapsedTimer>
+#include <QDebug>
 #include "MapTheme.h"
 #include <cmath>
 #include <iostream>
@@ -288,6 +291,72 @@ static QImage coastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius
     return shadow;
 }
 
+#ifdef Q_OS_MACOS
+bool verifyMetalShadow()
+{
+    static const bool verified = [] {
+        const QRgb land = qRgb(239,234,213), sea = qRgb(157,205,225);
+        QImage test(103, 67, QImage::Format_RGB32);
+        for (int y = 0; y < test.height(); ++y)
+            for (int x = 0; x < test.width(); ++x)
+                test.setPixel(x, y, x == y ? qRgb(42,56,70) : (x + 2*y) % 37 < 15 ? land : sea);
+        for (int radius : {2, 9, 18}) {
+            const auto gpu = metalShadow(test, land, sea, radius);
+            if (gpu.isNull() || gpu != coastalShadow(test, land, sea, radius))
+                return false;
+        }
+        return true;
+    }();
+    return verified;
+}
+
+int benchmarkMetalShadow()
+{
+    if (!verifyMetalShadow()) {
+        qCritical() << "Metal shadow self-test failed";
+        return 1;
+    }
+    const QRgb land = qRgb(239,234,213), sea = qRgb(157,205,225);
+    QImage earth(3600, 1900, QImage::Format_RGB32);
+    for (int y = 0; y < earth.height(); ++y) {
+        auto *row = reinterpret_cast<QRgb *>(earth.scanLine(y));
+        for (int x = 0; x < earth.width(); ++x)
+            row[x] = (x + y/2) % 530 < 200 ? land : sea;
+    }
+    QElapsedTimer clock;
+    qint64 cpuTime = 0, metalTime = 0;
+    for (int i = 0; i < 5; ++i) {
+        clock.start();
+        const auto cpu = coastalShadow(earth, land, sea, 16);
+        cpuTime += clock.nsecsElapsed();
+        clock.restart();
+        const auto gpu = metalShadow(earth, land, sea, 16);
+        metalTime += clock.nsecsElapsed();
+        if (gpu.isNull() || gpu != cpu) {
+            qCritical() << "Metal shadow mismatch or execution error";
+            return 1;
+        }
+    }
+    qInfo() << "Coastal shadow 3600x1900 (5 runs), identical pixels. CPU"
+            << cpuTime / 5e6 << "ms, Metal" << metalTime / 5e6 << "ms";
+    return 0;
+}
+#endif
+
+static QImage renderCoastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius)
+{
+#ifdef Q_OS_MACOS
+    if (land != sea && Util::getSetting("metalCoastShadow", false).toBool()) {
+        if (verifyMetalShadow()) {
+            auto result = metalShadow(earth, land, sea, radius);
+            if (!result.isNull()) return result;
+        }
+        qWarning() << "Metal shadow unavailable, falling back to CPU";
+    }
+#endif
+    return coastalShadow(earth, land, sea, radius);
+}
+
 // Store the interactive vector map at the target display density. Export
 // painters retain their own resolution. Limit memory on very large canvases.
 static qreal mapDensity(const QPainter &target, const Projection *proj)
@@ -327,7 +396,7 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj, qrea
                 gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
             pnt1.end();
             const int radius = qBound(2,qRound(std::sqrt(proj->getScale())/3),9);
-            coastShadow = coastalShadow(imgEarth->toImage().convertToFormat(QImage::Format_RGB32),
+            coastShadow = renderCoastalShadow(imgEarth->toImage().convertToFormat(QImage::Format_RGB32),
                                         landColor.rgb(),seaColor.rgb(),qRound(radius * ratio));
             coastShadow.setDevicePixelRatio(ratio);
 		}

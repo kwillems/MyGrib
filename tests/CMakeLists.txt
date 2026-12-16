@@ -63,3 +63,8 @@ add_executable(marine_tile_test marine_tile.cpp ../src/MarineTile.cpp)
 target_include_directories(marine_tile_test PRIVATE ../src)
 target_link_libraries(marine_tile_test PRIVATE Qt6::Gui ${ZLIB_LIBRARIES})
 add_test(NAME marine_tile COMMAND marine_tile_test)
+
+if(APPLE)
+    add_test(NAME metal_shadow COMMAND MyGrib --check-metal)
+    set_tests_properties(metal_shadow PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
+endif()

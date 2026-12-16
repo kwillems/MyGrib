@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "MetalShadow.h"
 #include <cmath>
 
 #include <QApplication>
@@ -415,6 +416,25 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(mb->acOptions_Language, SIGNAL(triggered()),
             this, SLOT(slotOptions_Language()));
 
+#ifdef Q_OS_MACOS
+    const bool dutchGPU = QLocale().language() == QLocale::Dutch;
+    auto *gpu = mb->menuOptions->addAction(dutchGPU
+        ? "GPU-versnelling voor kustschaduw (Metal, experimenteel)"
+        : "GPU acceleration for coastal shadows (Metal, experimental)");
+    gpu->setCheckable(true);
+    gpu->setChecked(Util::getSetting("metalCoastShadow", false).toBool());
+    connect(gpu, &QAction::triggered, this, [this, gpu, dutchGPU](bool enabled) {
+        if (enabled && !verifyMetalShadow()) {
+            gpu->setChecked(false);
+            enabled = false;
+            QMessageBox::warning(this, "MyGrib", dutchGPU
+                ? "De Metal-test is mislukt. MyGrib gebruikt de CPU voor de kustschaduw."
+                : "Metal self-test failed. MyGrib will use the CPU for coastal shadows.");
+        }
+        Util::setSetting("metalCoastShadow", enabled);
+        terre->slotMustRedraw();
+    });
+#endif
     for (auto *action : mb->appearanceMenu->actions()) {
         connect(action,&QAction::triggered,this,[this,action]{
             Util::setSetting("mainAppearance",action->data());
