@@ -787,8 +787,9 @@ void MainWindow::layoutMapControls()
 {
     const int w = terre->width(), h = terre->height();
     const int margin = 12;
-    const int bottom = h - margin - (dateChooser->isHidden() ? 0 : 76);
-    dateChooser->setGeometry(margin,h-76,qMax(1,w-2*margin),64);
+    const int timelineHeight = dateChooser->minimumSizeHint().height();
+    dateChooser->setGeometry(0,h-timelineHeight,w,timelineHeight);
+    const int bottom = h - margin - (dateChooser->isHidden() ? 0 : timelineHeight);
     mapThemeSelect->adjustSize();
     mapThemeSelect->move(w-margin-mapThemeSelect->width(),margin);
     const int scaleTop = mapThemeSelect->geometry().bottom()+1+margin;

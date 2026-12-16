@@ -54,7 +54,7 @@ DateChooser::DateChooser ()
 	
     QVBoxLayout *lay = new QVBoxLayout();
     assert (lay);
-	lay->setContentsMargins(0,41,0,3);
+	lay->setContentsMargins(0,49,0,3);
 	
 	slider = new QSlider (Qt::Horizontal, this);
     assert (slider);
@@ -258,7 +258,10 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
 		
 		// draw the short name of each day
 		QFont fontTitle = Font::getFont(FONT_DateChooser);
-		pnt.setFont (fontTitle);
+		fontTitle.setItalic(false);
+        fontTitle.setWeight(QFont::DemiBold);
+        if (QFontInfo(fontTitle).pixelSize() < 15) fontTitle.setPixelSize(15);
+        pnt.setFont(fontTitle);
 		const QFontMetrics fm(fontTitle);
         pnt.setPen(QColor(dark ? "#ecf4ff" : "#14365b"));
         const int timeWidth = fm.horizontalAdvance("00:00") + 12;
@@ -270,14 +273,14 @@ void DateChooser::paintEvent(QPaintEvent */*event*/)
                 const auto day = Util::formatDayName(date);
                 const int length = fm.horizontalAdvance(day)+8;
                 if (pos >= nextDay && pos+length <= W) {
-                    pnt.drawText(QStyle::visualRect(layoutDirection(),rect(),QRect(pos,0,length,20)),
+                    pnt.drawText(QStyle::visualRect(layoutDirection(),rect(),QRect(pos,0,length,24)),
                                  Qt::AlignCenter,day);
                     nextDay = pos+length;
                 }
             }
-            const int left = qMax(0,pos-timeWidth/2);
+            const int left = qMax(0,qMin(W-timeWidth,pos-timeWidth/2));
             if (left >= nextTime && left+timeWidth <= W) {
-                pnt.drawText(QStyle::visualRect(layoutDirection(),rect(),QRect(left,20,timeWidth,20)),
+                pnt.drawText(QStyle::visualRect(layoutDirection(),rect(),QRect(left,24,timeWidth,24)),
                              Qt::AlignCenter,Util::formatTime(date).left(5));
                 nextTime = left+timeWidth;
             }
