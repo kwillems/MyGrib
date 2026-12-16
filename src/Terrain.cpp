@@ -291,6 +291,7 @@ void Terrain::finishMotion()
             auto pixmap = QPixmap::fromImage(std::move(frame->earth));
             if (pixmap.isNull()) return;
             delete drawer->imgEarth;
+            drawer->staticOverlay = {};
             drawer->imgEarth = new QPixmap(std::move(pixmap));
             drawer->marine = std::move(frame->map);
             drawer->coastShadow = std::move(frame->shadow);
@@ -326,6 +327,7 @@ void Terrain::commitView(Projection *proj)
 //=========================================================
 void Terrain::setDrawRivers(bool b) {
     if (drawer->showRivers != b) {
+        drawer->staticOverlay = {};
         drawer->showRivers = b;
         Util::setSetting("showRivers", b);
         mustRedraw = true;
@@ -335,6 +337,7 @@ void Terrain::setDrawRivers(bool b) {
 //-------------------------------------------------------
 void Terrain::setDrawLonLatGrid(bool b) {
     if (drawer->showLonLatGrid != b) {
+        drawer->staticOverlay = {};
         drawer->showLonLatGrid = b;
         Util::setSetting("showLonLatGrid", b);
         mustRedraw = true;
@@ -362,6 +365,7 @@ void Terrain::setDrawOrthodromie(bool b) {
 //-------------------------------------------------------
 void Terrain::setDrawCountriesBorders(bool b) {
     if (drawer->showCountriesBorders != b) {
+        drawer->staticOverlay = {};
         drawer->showCountriesBorders = b;
         Util::setSetting("showCountriesBorders", b);
         mustRedraw = true;
@@ -371,6 +375,7 @@ void Terrain::setDrawCountriesBorders(bool b) {
 //-------------------------------------------------------
 void Terrain::setCountriesNames(bool b) {
     if (drawer->showCountriesNames != b) {
+        drawer->staticOverlay = {};
         drawer->showCountriesNames = b;
         Util::setSetting("showCountriesNames", b);
         mustRedraw = true;
@@ -380,6 +385,7 @@ void Terrain::setCountriesNames(bool b) {
 //-------------------------------------------------------
 void Terrain::setCitiesNamesLevel  (int level) {
     if (drawer->showCitiesNamesLevel != level) {
+        drawer->staticOverlay = {};
         drawer->showCitiesNamesLevel = level;
         Util::setSetting("showCitiesNamesLevel", level);
         mustRedraw = true;
@@ -1294,8 +1300,9 @@ void Terrain::paintEvent(QPaintEvent *)
     // Exclude the floating panels from label placement on the interactive map.
     const QRegion controls = childrenRegion();
     if (drawer->mapControls != controls) {
+        drawer->staticOverlay = {};
         drawer->mapControls = controls;
-        if (drawer->showCitiesNamesLevel > 0) mustRedraw = true;
+        mustRedraw = true;
     }
     QPainter pnt (this);
     QColor transp;
@@ -1394,7 +1401,7 @@ QString Terrain::benchmarkMap(bool dutch)
     for (bool cached : {false,true}) {
         qint64 total = 0, base = 0, weather = 0;
         MapTiming::Times parts{};
-        int wind = 0, shadow = 0;
+        int wind = 0, shadow = 0, hits = 0;
         for (int i = -1; i < 5; ++i) {
             MapTiming t;
             QScopedValueRollback<MapTiming *> scope(MapTiming::active, &t);
@@ -1409,6 +1416,7 @@ QString Terrain::benchmarkMap(bool dutch)
             total += elapsed;
             base += t.background;
             weather += t.weather;
+            hits += t.reusedOverlay;
             wind += t.metalWind;
             shadow += t.metalShadow;
         }
@@ -1419,6 +1427,7 @@ QString Terrain::benchmarkMap(bool dutch)
                                 : "  %1 ms\nBackground %2 · Weather %3 · Other %4 ms\nMetal wind %5/5")
             .arg(ms(total),ms(base),ms(weather),ms(total-base-weather)).arg(wind);
         if (!cached) report += QString(dutch ? " · Metal kustschaduw %1/5" : " · Metal shadow %1/5").arg(shadow);
+        else report += QString(dutch ? "\nVaste kaartlagen hergebruikt %1/5" : "\nStatic overlay reused %1/5").arg(hits);
         static constexpr const char *labels[][2] = {
             {"Shadow overlay","Schaduwlaag"}, {"GRIB mask","GRIB-masker"},
             {"Coastlines","Kustlijnen"}, {"Borders","Landsgrenzen"}, {"Rivers","Rivieren"},
@@ -1426,6 +1435,7 @@ QString Terrain::benchmarkMap(bool dutch)
             {"City selection","Plaatsen selecteren"}, {"Label placement","Namen plaatsen"},
             {"Label drawing","Namen tekenen"}, {"Map info","Kaartinfo"},
             {"Final copy","Eindkopie"}, {"Finish","Afronding"},
+            {"Overlay setup","Laag voorbereiden"}, {"Overlay blend","Vaste lagen tekenen"},
             {"Setup","Opbouw"}, {"Classic land","Klassiek land"},
             {"Projection","Projectie"}, {"Tiles and names","Tegels en namen"},
             {"Layers and land","Lagen en land"}, {"Vector paths","Vectorpaden"},

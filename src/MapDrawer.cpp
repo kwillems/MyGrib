@@ -131,6 +131,7 @@ void MapDrawer::initGraphicsParameters()
 //-------------------------------------------
 void MapDrawer::updateGraphicsParameters()
 {
+    staticOverlay = {};
     backgroundColor  = Util::getSetting("backgroundColor", QColor(0,0,45)).value<QColor>();
     seaColor  = Util::getSetting("seaColor", QColor(157,205,225)).value<QColor>();
     landColor = Util::getSetting("landColor", QColor(239,234,213)).value<QColor>();
@@ -433,6 +434,7 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj, qrea
 	if (!isEarthMapValid)
 	{
 
+        staticOverlay = {};
         delete imgEarth;
 		imgEarth = new QPixmap(pixels);
         imgEarth->setDevicePixelRatio(ratio);
@@ -632,7 +634,9 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
         }
         QPainter pnt (imgAll);
         pnt.setRenderHint (QPainter::Antialiasing, true);
+        pnt.save();
         draw_MeteoData_Gridded (pnt, proj, plotter);
+        pnt.restore();
         auto *timing = MapTiming::active;
         if (timing) {
             timing->last = timing->clock.nsecsElapsed();
@@ -642,7 +646,35 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 		//===================================================
 		// Dessin des bordures et frontières
 		//===================================================
-		draw_Map_Foreground(pnt, proj, plotter->getReader());
+        // The foreground depends on the earth view and forecast extent, not time.
+        // Build lazily on repeated views so pan/zoom pays no extra allocation.
+        const auto *reader = plotter->getReader();
+        const QRectF bounds = reader
+            ? QRectF(QPointF(reader->getXmin(), reader->getYmin()),
+                     QPointF(reader->getXmax(), reader->getYmax())) : QRectF();
+        if (bounds != overlayBounds || !reader)
+            staticOverlay = {};
+        if (isEarthMapValid && reader && staticOverlay.isNull()
+            && qint64(imgAll->width()) * imgAll->height() <= 16000000) {
+            staticOverlay = QImage(imgAll->size(), QImage::Format_ARGB32_Premultiplied);
+            if (!staticOverlay.isNull()) {
+                overlayBounds = bounds;
+                staticOverlay.setDevicePixelRatio(ratio);
+                staticOverlay.fill(Qt::transparent);
+                QPainter layer(&staticOverlay);
+                layer.setRenderHint(QPainter::Antialiasing);
+                if (timing) timing->mark(MapTiming::OverlaySetup);
+                draw_Map_Foreground(layer, proj, reader);
+            }
+        } else if (timing) {
+            timing->reusedOverlay = !staticOverlay.isNull();
+        }
+        if (staticOverlay.isNull()) {
+            draw_Map_Foreground(pnt, proj, reader);
+        } else {
+            pnt.drawImage(0, 0, staticOverlay);
+            if (timing) timing->mark(MapTiming::OverlayBlend);
+        }
 
 		//===================================================
 		// Cartouche

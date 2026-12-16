@@ -91,6 +91,8 @@ friend class Terrain;	// TODO (or not) getters setters
         };
         std::function<void()> prepareBackground(Projection *, qreal, std::shared_ptr<Background>);
         QImage       coastShadow;
+        QImage       staticOverlay;
+        QRectF       overlayBounds;
         MarineMap marine;
         QPixmap     *imgEarth;   // images précalculées pour accélérer l'affichage
 		QPixmap     *imgAll;

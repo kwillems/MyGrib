@@ -381,6 +381,7 @@ int main (int argc, char *argv[])
                     const QString timing = terrain->benchmarkMap(false);
                     qInfo().noquote() << timing;
                     ok = ok && timing.contains("Full map") && timing.contains("Cached background")
+                        && timing.contains("Static overlay reused 5/5")
                         && timing.count("Label placement") == 2 && timing.count("Final copy") == 2
                         && timing.count("Shadow calculation") == 1 && timing.count("Vector paths") == 1;
                     auto *shadow = bar->menuMap->findChild<QAction *>("coastShadowAction");

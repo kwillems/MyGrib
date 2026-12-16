@@ -10,7 +10,7 @@ struct MapTiming {
     qint64 background = 0, weather = 0;
     enum Step { Shadow, Region, Coast, Borders, Rivers, Marine, Grid, Countries,
                 CitySearch, CityLayout, CityPaint, Cartouche, Copy, Finish,
-                Setup, Classic, Coordinates, Tiles, Layers, Paths, Urban, Water, Shore,
+                OverlaySetup, OverlayBlend, Setup, Classic, Coordinates, Tiles, Layers, Paths, Urban, Water, Shore,
                 Nautical, Conversion, Relief, Composite, Count };
     using Times = std::array<qint64, Count>;
     Times times{};
@@ -22,5 +22,6 @@ struct MapTiming {
         times[step] += now - last;
         last = now;
     }
+    bool reusedOverlay = false;
     bool metalWind = false, metalShadow = false;
 };
