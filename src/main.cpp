@@ -297,7 +297,8 @@ int main (int argc, char *argv[])
                             const bool night = key == "dark";
                             ok = ok && timeline->property("dark").toBool() == night && MapTheme::dark() == night;
                             const QRgb sample = qRgba(100,200,50,175);
-                            ok = ok && MapTheme::weather(sample,night) == (night ? qRgba(72,144,36,175) : sample);
+                            ok = ok && MapTheme::weather(qRgba(10,30,50,0),night) == qRgba(10,30,50,0);
+                            ok = ok && MapTheme::weather(sample,night) == (night ? qRgba(72,144,36,175) : qRgba(121,222,71,175));
                         }
                     }
                     for (int i = 0; i < mapSelect->count(); ++i) {
