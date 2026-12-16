@@ -178,6 +178,11 @@ private:
 
     QTimer      *timerResize;
     QTimer      *timerZoomWheel;
+    QTimer settleMap;
+    QPointF previewOffset;
+    double previewScale = 1;
+    void previewMotion(QPointF shift, double factor);
+    void zoomMap(double factor);
     QCursor		myCrossCursor;
     QCursor     enterCursor;
 

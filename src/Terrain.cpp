@@ -58,6 +58,10 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
     timerZoomWheel->setSingleShot(true);
     connect(timerZoomWheel, SIGNAL(timeout()), this, SLOT(slotTimerZoomWheel()));
     deltaZoomWheel = 1.0;
+    settleMap.setSingleShot(true);
+    settleMap.setObjectName("mapSettle");
+    settleMap.setParent(this);
+    connect(&settleMap, &QTimer::timeout, this, [this] { setProjection(this->proj); });
     
 	//---------------------------------------------------
 	drawer = new MapDrawer(gshhsReader);
@@ -231,6 +235,9 @@ void Terrain::indicateWaitingMap()
 void Terrain::setProjection(Projection *proj)
 { 
     indicateWaitingMap();
+    settleMap.stop();
+    previewOffset = {};
+    previewScale = 1;
     this->proj = proj;
     proj->setScreenSize( width(), height());
 	
@@ -915,35 +922,53 @@ void  Terrain::keyReleaseEvent (QKeyEvent *e)
     }
 }
 //---------------------------------------------------------
-void  Terrain::wheelEvent(QWheelEvent * e)
+// Keep projection coordinates current for cursor readouts, but defer the
+// expensive redraw and settings writes until the gesture settles.
+void Terrain::previewMotion(QPointF shift, double factor)
 {
-//printf("wheelEvent\n");
-    double k = 1 + .002 * e->angleDelta().y();
-	
-    if (e->angleDelta().y() != 0)
-		deltaZoomWheel *= k;
-    else {
+    if (!drawer->imgAll || isResizing) {
+        setProjection(proj);
+        return;
+    }
+    previewOffset = previewOffset * factor + shift;
+    previewScale *= factor;
+    if (previewScale < 0.55 || previewScale > 2.5 ||
+        qAbs(previewOffset.x()) > width() / 2 || qAbs(previewOffset.y()) > height() / 2) {
+        setProjection(proj);
+        return;
+    }
+    settleMap.start(120);
+    update();
+}
+
+void Terrain::zoomMap(double factor)
+{
+    const double before = proj->getScale();
+    proj->zoom(factor);
+    previewMotion({}, proj->getScale() / before);
+}
+
+void Terrain::wheelEvent(QWheelEvent *e)
+{
+    const int delta = e->angleDelta().y();
+    if (!delta) {
         e->ignore();
         return;
     }
-
-	// Le timer évite les multiples update() pendant les changements de taille
-    timerZoomWheel->stop();	 // pas d'update() tout de suite
-    timerZoomWheel->start(10); // update() seulement après une petite inactivité
-}
-//---------------------------------------------------------
-void Terrain::slotTimerZoomWheel () {
-    if (deltaZoomWheel != 1) {
-		//printf("slotTimerZoomWheel\n");
-		proj->zoom(deltaZoomWheel);
-		deltaZoomWheel = 1;
-		setProjection(proj);
-		//DBGN(proj->getScale());
-    }
+    deltaZoomWheel *= qMax(0.1, 1 + .002 * delta);
+    // Coalesce trackpad events without postponing every frame until idle.
+    if (!timerZoomWheel->isActive())
+        timerZoomWheel->start(16);
 }
 
+void Terrain::slotTimerZoomWheel()
+{
+    const double factor = deltaZoomWheel;
+    deltaZoomWheel = 1;
+    if (factor != 1)
+        zoomMap(factor);
+}
 
-//---------------------------------------------------------
 void Terrain::mousePressEvent (QMouseEvent * e) {
 //printf("press\n");
     if (e->button() == Qt::LeftButton)
@@ -1036,7 +1061,7 @@ void Terrain::mouseMoveEvent (QMouseEvent * e)
 		proj->screen2map (mx, my,  &x0, &y0);
 		proj->screen2map (mx+width(), my+height(),  &x1, &y1);
 		proj->setVisibleArea (x0,y0, x1,y1);
-		setProjection (proj);
+        previewMotion(QPointF(-mx, -my), 1);
     }
     else if (isSelectionZoneEnCours)
     {
@@ -1104,6 +1129,15 @@ void Terrain::slotTimerResize () {
 //---------------------------------------------------------
 void Terrain::paintEvent(QPaintEvent *)
 {
+    if (settleMap.isActive() && drawer->imgAll && !isResizing) {
+        QPainter preview(this);
+        preview.fillRect(rect(), palette().window());
+        const QPointF center(width() / 2., height() / 2.);
+        preview.translate(center + previewOffset);
+        preview.scale(previewScale, previewScale);
+        preview.drawPixmap(-center, *drawer->imgAll);
+        return;
+    }
     // Exclude the floating panels from label placement on the interactive map.
     const QRegion controls = childrenRegion();
     if (drawer->mapControls != controls) {
@@ -1252,13 +1286,11 @@ QPixmap * Terrain::createPixmap (time_t date, int width, int height)
 //---------------------------------------------------------
 void Terrain::slot_Zoom_In()
 {
-    proj->zoom(1.3);
-    setProjection(proj);
+    zoomMap(1.3);
 }
 void Terrain::slot_Zoom_Out()
 {
-    proj->zoom(0.7);
-    setProjection(proj);
+    zoomMap(0.7);
 }
 //---------------------------------------------------------
 void Terrain::slot_Zoom_Sel()

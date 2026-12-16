@@ -351,6 +351,17 @@ int main (int argc, char *argv[])
                     ok = ok && wind->isChecked() != active && wind->isChecked() == bar->acView_WindColors->isChecked();
                     wind->trigger();
                     ok = ok && wind->isChecked() == active && panel->isVisible() == shown;
+                    auto *terrain = win->findChild<Terrain *>();
+                    auto *settle = terrain->findChild<QTimer *>("mapSettle");
+                    QEventLoop loop;
+                    QTimer::singleShot(160, &loop, &QEventLoop::quit);
+                    loop.exec();
+                    terrain->grab();
+                    terrain->slot_Zoom_In();
+                    ok = ok && settle && settle->isActive() && !terrain->grab().isNull();
+                    QTimer::singleShot(220, &loop, &QEventLoop::quit);
+                    loop.exec();
+                    ok = ok && settle && !settle->isActive() && !terrain->grab().isNull();
                     if (QCoreApplication::arguments().contains("--check-wind-default")) {
                         auto *drawer = win->findChild<Terrain *>()->getDrawer();
                         if (wind->isChecked()) wind->trigger();

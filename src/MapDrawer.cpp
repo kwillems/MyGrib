@@ -259,8 +259,22 @@ static QImage coastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius
     for (int pass = 0; pass < 2; ++pass) {
         for (int y = 0; y < h; ++y)
             blur(mask.constScanLine(y),temp.scanLine(y),w,1);
-        for (int x = 0; x < w; ++x)
-            blur(temp.constBits()+x,mask.bits()+x,h,mask.bytesPerLine());
+        // Accumulate vertical windows a scanline at a time for contiguous reads.
+        QVector<int> sums(w, 0);
+        for (int i = -radius; i <= radius; ++i) {
+            const auto *row = temp.constScanLine(qBound(0, i, h-1));
+            for (int x = 0; x < w; ++x)
+                sums[x] += row[x];
+        }
+        for (int y = 0; y < h; ++y) {
+            const auto *add = temp.constScanLine(qMin(h-1, y+radius+1));
+            const auto *remove = temp.constScanLine(qMax(0, y-radius));
+            auto *out = mask.scanLine(y);
+            for (int x = 0; x < w; ++x) {
+                out[x] = (sums[x]+radius)/diameter;
+                sums[x] += add[x] - remove[x];
+            }
+        }
     }
     for (int y = 0; y < h; ++y) {
         const auto *pixels = reinterpret_cast<const QRgb *>(earth.constScanLine(y));
