@@ -216,6 +216,50 @@ void MapDrawer::setGeopotentialData (const DataCode &dtc)
 }
 
 //---------------------------------------------------------------------
+// Blur the land silhouette twice, then keep the shadow only on water.
+// Sliding sums keep the cost per pixel independent of the blur radius.
+static QImage coastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius)
+{
+    if (land == sea || earth.isNull()) return {};
+    const int w = earth.width(), h = earth.height();
+    QImage mask(w,h,QImage::Format_Grayscale8);
+    QImage temp(w,h,QImage::Format_Grayscale8);
+    QImage shadow(w,h,QImage::Format_ARGB32_Premultiplied);
+    if (mask.isNull() || temp.isNull() || shadow.isNull()) return {};
+    for (int y = 0; y < h; ++y) {
+        const auto *pixels = reinterpret_cast<const QRgb *>(earth.constScanLine(y));
+        auto *row = mask.scanLine(y);
+        for (int x = 0; x < w; ++x)
+            row[x] = pixels[x] == land ? 255 : 0;
+    }
+    const int diameter = 2*radius+1;
+    auto blur = [=](const uchar *src, uchar *dst, int length, qsizetype stride) {
+        int sum = 0;
+        for (int i = -radius; i <= radius; ++i)
+            sum += src[qBound(0,i,length-1)*stride];
+        for (int i = 0; i < length; ++i) {
+            dst[i*stride] = (sum+radius)/diameter;
+            sum += src[qMin(length-1,i+radius+1)*stride] - src[qMax(0,i-radius)*stride];
+        }
+    };
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int y = 0; y < h; ++y)
+            blur(mask.constScanLine(y),temp.scanLine(y),w,1);
+        for (int x = 0; x < w; ++x)
+            blur(temp.constBits()+x,mask.bits()+x,h,mask.bytesPerLine());
+    }
+    for (int y = 0; y < h; ++y) {
+        const auto *pixels = reinterpret_cast<const QRgb *>(earth.constScanLine(y));
+        const auto *row = mask.constScanLine(qMax(0,y-radius/4));
+        auto *out = reinterpret_cast<QRgb *>(shadow.scanLine(y));
+        for (int x = 0; x < w; ++x) {
+            const int alpha = pixels[x] == sea ? qMin(65,int(row[x])/2) : 0;
+            out[x] = qRgba(0,0,0,alpha);
+        }
+    }
+    return shadow;
+}
+
 void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 {
 
@@ -239,6 +283,10 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj)
 			pnt1.setRenderHint(QPainter::Antialiasing, false);
 			gshhsReader.get()->drawBackground(pnt1, proj, seaColor, backgroundColor);
 			gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
+            pnt1.end();
+            const int radius = qBound(2,qRound(std::sqrt(proj->getScale())/3),9);
+            coastShadow = coastalShadow(imgEarth->toImage().convertToFormat(QImage::Format_RGB32),
+                                        landColor.rgb(),seaColor.rgb(),radius);
 		}
     }
     pnt.drawPixmap(0,0, *imgEarth);
@@ -284,6 +332,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
     if (gshhsReader.get() != nullptr)
 	{
         pnt.save();
+        pnt.drawImage(0,0,coastShadow);
         const auto inside = forecastRegion(proj,reader);
         const auto outside = QRegion(0,0,proj->getW(),proj->getH()) - inside;
         if (!outside.isEmpty()) {
