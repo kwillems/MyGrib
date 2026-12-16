@@ -351,6 +351,14 @@ int main (int argc, char *argv[])
                     ok = ok && wind->isChecked() != active && wind->isChecked() == bar->acView_WindColors->isChecked();
                     wind->trigger();
                     ok = ok && wind->isChecked() == active && panel->isVisible() == shown;
+                    if (QCoreApplication::arguments().contains("--check-wind-default")) {
+                        auto *drawer = win->findChild<Terrain *>()->getDrawer();
+                        if (wind->isChecked()) wind->trigger();
+                        ok = ok && drawer->isothermsEnabled();
+                        wind->trigger();
+                        ok = ok && !drawer->isothermsEnabled() && !bar->acView_Isotherms_2m->isChecked();
+                        if (!active) wind->trigger();
+                    }
                 }
             }
             if (ok && QCoreApplication::arguments().contains("--check-meteotable")) {

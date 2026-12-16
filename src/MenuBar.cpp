@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QFile>
 
 #include "MenuBar.h"
+#include "DataQString.h"
 #include "Font.h"
 #include "Util.h"
 #include "Projection.h"
@@ -228,6 +229,15 @@ MenuBar::MenuBar (QWidget *parent)
 			acView_Isotherms_400hpa = addGroup (groupIsotherms, menuIsotherms, tr("400 hpa"), "", "");
 			acView_Isotherms_300hpa = addGroup (groupIsotherms, menuIsotherms, tr("300 hpa"), "", "");
 			acView_Isotherms_200hpa = addGroup (groupIsotherms, menuIsotherms, tr("200 hpa"), "", "");
+        acView_Isotherms_2m->setData(AltitudeStr::serialize(Altitude(LV_ABOV_GND, 2)));
+        acView_Isotherms_925hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 925)));
+        acView_Isotherms_850hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 850)));
+        acView_Isotherms_700hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 700)));
+        acView_Isotherms_600hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 600)));
+        acView_Isotherms_500hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 500)));
+        acView_Isotherms_400hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 400)));
+        acView_Isotherms_300hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 300)));
+        acView_Isotherms_200hpa->setData(AltitudeStr::serialize(Altitude(LV_ISOBARIC, 200)));
 		menuIsotherms_Step = new QMenu(tr("Isotherms spacing (°C)"));
 		groupIsotherms_Step = new QActionGroup(menuIsotherms_Step);
 			acView_Isotherms_Step1 = addGroup (groupIsotherms_Step, menuIsotherms_Step, tr("1"), "", "");

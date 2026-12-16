@@ -94,13 +94,9 @@ void MapDrawer::initGraphicsParameters()
     showIsotherms0Labels  = Util::getSetting("showIsotherms0Labels", false).toBool();
     isotherms0Step = Util::getSetting("isotherms0Step", 50).toDouble();
 
-    showIsotherms = Util::getSetting("showIsotherms", false).toBool();
-    showIsotherms_Labels  = Util::getSetting("showIsotherms_Labels", false).toBool();
+    showIsotherms_Labels = Util::getSetting("showIsotherms_Labels", false).toBool();
     isotherms_Step = Util::getSetting("isotherms_Step", 2).toDouble();
-	QString stralt = AltitudeStr::serialize (Altitude(LV_ABOV_GND,2));
-	stralt = Util::getSetting("isothermsAltitude", stralt).toString();
-	isothermsAltitude = AltitudeStr::unserialize (stralt);
-
+    QString stralt;
     showLinesThetaE = Util::getSetting("showLinesThetaE", false).toBool();
     showLinesThetaE_Labels  = Util::getSetting("showLinesThetaE_Labels", false).toBool();
     linesThetaE_Step = Util::getSetting("linesThetaE_Step", 2).toDouble();
@@ -110,7 +106,7 @@ void MapDrawer::initGraphicsParameters()
 	
 	QString  strdtc = DataCodeStr::serialize (DataCode(GRB_PRV_WIND_XY2D,LV_ABOV_GND,10));
     strdtc = Util::getSetting("colorMapData", strdtc).toString();
-	colorMapData = DataCodeStr::unserialize (strdtc);
+	setColorMapData(DataCodeStr::unserialize(strdtc));
 
     showGeopotential = Util::getSetting("drawGeopotentialLines", false).toBool();
     showGeopotentialLabels = Util::getSetting("drawGeopotentialLinesLabels", false).toBool();
@@ -168,6 +164,24 @@ void MapDrawer::updateGraphicsParameters()
 }
 
 //---------------------------------------------------------------------
+// Keep existing preferences for other layers. Wind starts with no temperature contours.
+QString MapDrawer::isothermKey(const QString &key) const
+{
+    const auto type = colorMapData.dataType;
+    if (type == GRB_PRV_WIND_XY2D || type == GRB_WIND_SPEED || type == GRB_PRV_WIND_JET)
+        return "wind/" + key;
+    return key;
+}
+
+void MapDrawer::setColorMapData(const DataCode &dtc)
+{
+    colorMapData = dtc;
+    showIsotherms = Util::getSetting(isothermKey("showIsotherms"), false).toBool();
+    const auto fallback = AltitudeStr::serialize(Altitude(LV_ABOV_GND, 2));
+    isothermsAltitude = AltitudeStr::unserialize(
+        Util::getSetting(isothermKey("isothermsAltitude"), fallback).toString());
+}
+
 void MapDrawer::setGeopotentialData (const DataCode &dtc)
 {
 
@@ -620,8 +634,7 @@ void MapDrawer::draw_MeteoData_Gridded
 		showIsotherms0 = false;
 	if (! plotter->hasData (geopotentialData))
 		showGeopotential = false;
-	if (! plotter->hasData (GRB_TEMP,isothermsAltitude))
-		showIsotherms = false;
+	const bool drawIsotherms = showIsotherms && plotter->hasData(GRB_TEMP,isothermsAltitude);
 	if (! plotter->hasData (GRB_PRV_THETA_E,linesThetaEAltitude))
 		showLinesThetaE = false;
 
@@ -652,7 +665,7 @@ void MapDrawer::draw_MeteoData_Gridded
         plotter->draw_listIsolines (listGeopotential, pnt,proj);
 	}
 	
-	if (showIsotherms) {
+	if (drawIsotherms) {
 		pnt.setPen (isotherms_Pen);
 		DataCode dtc (GRB_TEMP,isothermsAltitude);
 		addUsedDataCenterModel (dtc, plotter);
@@ -702,7 +715,7 @@ void MapDrawer::draw_MeteoData_Gridded
 		double coef = Util::getDataCoef (geopotentialData);
         plotter->draw_listIsolines_labels (listGeopotential, coef,0, color, pnt,proj);
 	}
-	if (showIsotherms_Labels && showIsotherms) {
+	if (showIsotherms_Labels && drawIsotherms) {
 		QColor color(40,40,150); 
         plotter->draw_listIsolines_labels (listIsotherms,
 										1.,-273.15,
@@ -805,7 +818,7 @@ void MapDrawer::draw_Cartouche_Gridded
 			datalist.append (tr("Isotherms 0°C") 
 				+" (" 
 				+Util::getDataUnit(DataCode(GRB_GEOPOT_HGT,LV_ISOTHERM0,0)) +")");
-		if (showIsotherms)
+		if (showIsotherms && plotter->hasData(GRB_TEMP,isothermsAltitude))
 			datalist.append (tr("Isotherms")+" "+AltitudeStr::toStringShort(isothermsAltitude)+" "+tr("(°C)"));
 		if (showLinesThetaE)
 			datalist.append (tr("Theta-e")+" "+AltitudeStr::toStringShort(linesThetaEAltitude)+" "+tr("(°C)"));

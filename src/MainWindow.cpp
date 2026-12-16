@@ -88,7 +88,7 @@ void MainWindow::InitActionsStatus ()
 	dtc = DataCodeStr::unserialize (strdtc);
 	setMenubarAltitudeData (dtc);
     setMenubarColorMapData (dtc, true);
-    terre->setColorMapData (dtc);
+    applyMapLayer(dtc);
 	
 	if (colorScaleWidget) { 
 		if (terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk())
@@ -140,15 +140,7 @@ void MainWindow::InitActionsStatus ()
     terre->setIsotherms_Step (Util::getSetting("isotherms_Step", 2).toDouble());
     menuBar->acView_Isotherms_Labels->setChecked (Util::getSetting("showIsotherms_Labels", false).toBool());
     
-	menuBar->acView_Isotherms_2m->setChecked (Util::getSetting("showIsotherms_2m", false).toBool());
-    menuBar->acView_Isotherms_925hpa->setChecked (Util::getSetting("showIsotherms_925hpa", false).toBool());
-    menuBar->acView_Isotherms_850hpa->setChecked (Util::getSetting("showIsotherms_850hpa", false).toBool());
-    menuBar->acView_Isotherms_700hpa->setChecked (Util::getSetting("showIsotherms_700hpa", false).toBool());
-    menuBar->acView_Isotherms_500hpa->setChecked (Util::getSetting("showIsotherms_600hpa", false).toBool());
-    menuBar->acView_Isotherms_500hpa->setChecked (Util::getSetting("showIsotherms_500hpa", false).toBool());
-    menuBar->acView_Isotherms_500hpa->setChecked (Util::getSetting("showIsotherms_400hpa", false).toBool());
-    menuBar->acView_Isotherms_300hpa->setChecked (Util::getSetting("showIsotherms_300hpa", false).toBool());
-    menuBar->acView_Isotherms_200hpa->setChecked (Util::getSetting("showIsotherms_200hpa", false).toBool());
+
 	//--------------------------------------------
     menuBar->setLinesThetaE_Step (Util::getSetting("linesThetaE_Step", 2).toDouble());
     terre->setLinesThetaE_Step (Util::getSetting("linesThetaE_Step", 2).toDouble());
@@ -1385,7 +1377,7 @@ void MainWindow::updateGriddedData ()
 		}
 		menuBar->acView_useJetSTreamColorMap->setChecked (useJetStreamColorMap);
 		menuBar->acView_useAbsoluteGustSpeed->setChecked (useGustColorAbsolute);
-		terre->setColorMapData (dtc);
+		applyMapLayer(dtc);
 	}
 }
 //-------------------------------------------------
@@ -1728,64 +1720,23 @@ void MainWindow::slotGroupLinesThetaE_Step ()
     terre->setLinesThetaE_Step (s);
 }
 //-------------------------------------------------
-void MainWindow::slotGroupIsotherms (QAction *ac)
+void MainWindow::applyMapLayer(const DataCode &dtc)
 {
-	Util::setSetting ("showIsotherms_2m", false, false);
-	Util::setSetting ("showIsotherms_925hpa", false, false);
-	Util::setSetting ("showIsotherms_850hpa", false, false);
-	Util::setSetting ("showIsotherms_700hpa", false, false);
-	Util::setSetting ("showIsotherms_600hpa", false, false);
-	Util::setSetting ("showIsotherms_500hpa", false, false);
-	Util::setSetting ("showIsotherms_400hpa", false, false);
-	Util::setSetting ("showIsotherms_300hpa", false);
-	if (ac && ac->isChecked()) {
-		Altitude alt;
-		Util::setSetting ("showIsotherms_200hpa", false, false);
-		if (ac == menuBar->acView_Isotherms_2m) {
-			alt = Altitude (LV_ABOV_GND,2);
-			Util::setSetting ("showIsotherms_2m", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_925hpa) {
-			alt = Altitude (LV_ISOBARIC,925);
-			Util::setSetting ("showIsotherms_925hpa", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_850hpa) {
-			alt = Altitude (LV_ISOBARIC,850);
-			Util::setSetting ("showIsotherms_850hpa", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_700hpa) {
-			alt = Altitude (LV_ISOBARIC,700);
-			Util::setSetting ("showIsotherms_700hpa", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_600hpa) {
-			alt = Altitude (LV_ISOBARIC,600);
-			Util::setSetting ("showIsotherms_600hpa", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_500hpa) {
-			alt = Altitude (LV_ISOBARIC,500);
-			Util::setSetting ("showIsotherms_500hpa", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_400hpa) {
-			alt = Altitude (LV_ISOBARIC,400);
-			Util::setSetting ("showIsotherms_400hpa", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_300hpa) {
-			alt = Altitude (LV_ISOBARIC,300);
-			Util::setSetting ("showIsotherms_300hpa", true);
-		}
-		else if (ac == menuBar->acView_Isotherms_200hpa) {
-			alt = Altitude (LV_ISOBARIC,200);
-			Util::setSetting ("showIsotherms_200hpa", true);
-		}
-		terre->setIsotherms_Altitude (alt);
-		terre->setDrawIsotherms (true);
-		//DBGQS ("MainWindow Alt = "+AltitudeStr::toString (alt));
-	}
-	else {
-		terre->setDrawIsotherms (false);
-	}
+    terre->setColorMapData(dtc);
+    auto *drawer = terre->getDrawer();
+    const auto level = AltitudeStr::serialize(drawer->isothermLevel());
+    for (auto *action : menuBar->menuIsotherms->actions())
+        action->setChecked(drawer->isothermsEnabled() && action->data().toString() == level);
 }
-//-------------------------------------------------
+
+void MainWindow::slotGroupIsotherms(QAction *action)
+{
+    const bool enabled = action && action->isChecked();
+    if (enabled)
+        terre->setIsotherms_Altitude(AltitudeStr::unserialize(action->data().toString()));
+    terre->setDrawIsotherms(enabled);
+}
+
 void MainWindow::slotGroupLinesThetaE (QAction *ac)
 {
 	Util::setSetting ("showLinesThetaE_925hpa", false, false);
@@ -2544,7 +2495,7 @@ void MainWindow::slot_GroupColorMap (QAction *act)
     	dtc.set (GRB_TYPE_NOT_DEFINED);
 
     setMenubarAltitudeData (dtc);
-    terre->setColorMapData (dtc);
+    applyMapLayer(dtc);
 	if (colorScaleWidget && terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk()) {
  		colorScaleWidget->setColorScale (terre->getGriddedPlotter(), dtc);
         updateMapBadge(dtc);
@@ -2599,7 +2550,7 @@ void MainWindow::slot_GroupAltitude (QAction *act)
 				  dtcaltitude.levelType, dtcaltitude.levelValue);
 	
 	setMenubarAltitudeData (dtc);
-    terre->setColorMapData (dtc);
+    applyMapLayer(dtc);
 	if (colorScaleWidget && terre->getGriddedPlotter() && terre->getGriddedPlotter()->isReaderOk()) {
 		colorScaleWidget->setColorScale (terre->getGriddedPlotter(), dtc);
         updateMapBadge(dtc);

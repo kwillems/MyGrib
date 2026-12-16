@@ -67,7 +67,10 @@ friend class Terrain;	// TODO (or not) getters setters
 					GriddedPlotter *gribPlot );
 						
 		DataCode getColorMapData () {return colorMapData;}
-		void setColorMapData (const DataCode &dtc) {colorMapData = dtc;}
+		void setColorMapData(const DataCode &dtc);
+        QString isothermKey(const QString &key) const;
+        bool isothermsEnabled() const { return showIsotherms; }
+        Altitude isothermLevel() const { return isothermsAltitude; }
 		
 		void setGeopotentialData (const DataCode &dtc);
 		DataCode getGeopotentialData () {return geopotentialData;}

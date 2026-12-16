@@ -544,7 +544,7 @@ void Terrain::setIsotherms_Altitude (Altitude alt)
     if (drawer->isothermsAltitude != alt) {
         drawer->isothermsAltitude = alt;
 		//DBGQS (AltitudeStr::toString (alt));
-        Util::setSetting ("isothermsAltitude", AltitudeStr::serialize(alt));
+        Util::setSetting (drawer->isothermKey("isothermsAltitude"), AltitudeStr::serialize(alt));
         mustRedraw = true;
         update();
     }
@@ -553,7 +553,7 @@ void Terrain::setIsotherms_Altitude (Altitude alt)
 void Terrain::setDrawIsotherms (bool b) {
     if (drawer->showIsotherms != b) {
         drawer->showIsotherms = b;
-        Util::setSetting("showIsotherms", b);
+        Util::setSetting(drawer->isothermKey("showIsotherms"), b);
         mustRedraw = true;
         update();
     }

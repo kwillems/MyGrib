@@ -220,6 +220,7 @@ public slots:
 		void closeEvent (QCloseEvent *) {QApplication::quit();}
 		void moveEvent  (QMoveEvent *event);
 		void resizeEvent(QResizeEvent *event);
+        void applyMapLayer(const DataCode &dtc);
         void layoutMapControls();
         void updateMapBadge(DataCode layer);
         bool eventFilter(QObject *, QEvent *) override;
