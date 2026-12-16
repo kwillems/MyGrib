@@ -17,23 +17,23 @@ jobs:
       - name: Check packaged resources outside the checkout
         timeout-minutes: 2
         run: |
-          app="$PWD/build-qt6-arm64/src/XyGrib.app"
+          app="$PWD/build-qt6-arm64/src/MyGrib.app"
           cd "$RUNNER_TEMP"
-          "$app/Contents/MacOS/XyGrib" --check-bundle
+          "$app/Contents/MacOS/MyGrib" --check-bundle
       - name: Package and test the mounted disk image
         timeout-minutes: 10
         run: ./mac-dmg.sh
       - name: Archive the exact application source and build scripts
         run: |
           git diff --exit-code HEAD --
-          git archive --format=tar.gz --prefix="XyGrib-$GITHUB_SHA/" \
-            -o "build-qt6-arm64/XyGrib-$GITHUB_SHA-source.tar.gz" "$GITHUB_SHA"
+          git archive --format=tar.gz --prefix="MyGrib-$GITHUB_SHA/" \
+            -o "build-qt6-arm64/MyGrib-$GITHUB_SHA-source.tar.gz" "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
-          name: XyGrib-1.3.0-beta.2-arm64
+          name: MyGrib-1.0.0-beta.1-arm64
           path: |
-            build-qt6-arm64/XyGrib-*-arm64.dmg
-            build-qt6-arm64/XyGrib-*-source.tar.gz
+            build-qt6-arm64/MyGrib-*-arm64.dmg
+            build-qt6-arm64/MyGrib-*-source.tar.gz
           if-no-files-found: error
           retention-days: 7
           compression-level: 0

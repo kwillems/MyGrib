@@ -1,10 +1,10 @@
 [English](README.md) · **Nederlands**
 
-# XyGrib
+# MyGrib
 
-Met XyGrib bekijk je GRIB-weersverwachtingen op je computer. Volg op de kaart
+Met MyGrib bekijk je GRIB-weersverwachtingen op je computer. Volg op de kaart
 hoe het weer zich ontwikkelt en vergelijk wind, windstoten en golven op één
-plek in de meteotabel. XyGrib is opensource en werkt met lokale bestanden.
+plek in de meteotabel. MyGrib is opensource en werkt met lokale bestanden.
 
 | Licht | Donker |
 | --- | --- |
@@ -62,7 +62,7 @@ oorspronkelijke makers en andere bijdragers.
 
 ### Bouwen en testen
 
-- XyGrib gebruikt Qt 6 en C++17. De Mac-versie draait rechtstreeks op
+- MyGrib gebruikt Qt 6 en C++17. De Mac-versie draait rechtstreeks op
   Apple Silicon. Het verpakkingsscript opent de DMG en controleert de
   app, bibliotheken en gegevensbestanden.
 - Automatische tests controleren onder meer GRIB1 en GRIB2, de
@@ -81,8 +81,7 @@ voor dezelfde uren.
 
 ## Versiestatus
 
-De huidige ontwikkelversie heet **1.3.0-beta.2**. Een mogelijk volgend
-versienummer is **2.0.0**. Er is geen releasedatum vastgesteld.
+MyGrib begint met een eigen versienummering. De eerste ontwikkelversie heet **1.0.0-beta.1**. Voor **1.0.0** is nog geen releasedatum vastgesteld.
 
 De ontwikkeling en tests richten zich op Apple Silicon en Linux.
 De Windows-verpakking is nog niet gecontroleerd. Raadpleeg vóór publicatie
@@ -96,9 +95,9 @@ DMG. Gebruik de instructies die bij jouw versie van de broncode horen.
 
 ## Licentie en auteurs
 
-Je mag XyGrib verspreiden en aanpassen onder de **GNU General Public License,
+Je mag MyGrib verspreiden en aanpassen onder de **GNU General Public License,
 versie 3 of naar keuze een latere versie** (`GPL-3.0-or-later`), zoals
-gepubliceerd door de Free Software Foundation. XyGrib wordt geleverd
+gepubliceerd door de Free Software Foundation. MyGrib wordt geleverd
 zonder garantie, ook wat betreft verkoopbaarheid of geschiktheid voor een
 bepaald doel. Lees de [volledige licentie](LICENSE).
 

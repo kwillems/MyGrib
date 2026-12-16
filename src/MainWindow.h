@@ -71,8 +71,6 @@ class MainWindow: public QMainWindow
 									 time_t date = 0
 									);
         QWidget *openForecast(double lon, double lat, const QString &name);
-        void checkUpdates();       
-        QString getMTLocation();
 
 public slots:
 		void slotGenericAction ();
@@ -149,9 +147,6 @@ public slots:
         void slotSelectToggle();    // toolbar slot
 
         void slotCheckForUpdates();
-        void slotRunMaintenanceTool();
-        void slotNetworkError(QNetworkReply::NetworkError);
-        void slotFinished();
 
     signals:
         void signalMapQuality (int quality);
@@ -183,11 +178,6 @@ public slots:
 		DateChooser  *dateChooser;
 		ColorScaleWidget *colorScaleWidget = nullptr;
 
-        QString errorMessage;
-        QNetworkReply *reply;
-        bool downloadError;
-        bool startCheckUpdateFlag = false;
-        QString maintenanceToolLocation = "";
 
 
         QMenu    *menuPopupBtRight;
@@ -239,7 +229,6 @@ public slots:
         QLabel *mapLayer = nullptr;
 		void createToolBar ();
 		void autoClose ();
-        QString findMaintenanceTool();
         const double modelRectangles[7][4] = {{-8, 38, 12, 53 },                // Arome 0.025
                                         {-23.5, 29.5, 45.0, 70.5 },             // ICON-EU Nest
                                         {-32.0, 20.0, 42.0, 72.0},              // Arpege 0.1 deg

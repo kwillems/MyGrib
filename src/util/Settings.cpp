@@ -546,6 +546,10 @@ bool Settings::findAppDataDir ()
     {	// second option is to locate app data files in shared area
 
         slist = QStandardPaths::standardLocations(QStandardPaths::AppDataLocation);
+        // Keep user-installed XyGrib maps available after the application rename.
+        QDir userData(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        if (userData.dirName() == "MyGrib")
+            slist.prepend(QDir::cleanPath(userData.absoluteFilePath("../XyGrib")));
         foreach (QString str, slist)
         {
             DBGQS("Searching in: " + str);

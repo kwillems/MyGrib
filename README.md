@@ -1,8 +1,8 @@
 **English** · [Nederlands](README.nl.md)
 
-# XyGrib
+# MyGrib
 
-XyGrib is an open-source desktop viewer for GRIB weather forecasts. Open a
+MyGrib is an open-source desktop viewer for GRIB weather forecasts. Open a
 forecast file, explore how conditions change across a region and compare
 wind, gusts and waves at a specific location.
 
@@ -81,8 +81,7 @@ If the file includes wave data, check the wave heights for the same hours.
 
 ## Release status
 
-The current development build is **1.3.0-beta.2**. One possible next
-version is **2.0.0**. No release date has been set.
+MyGrib starts its own version series with **1.0.0-beta.1**. There is no scheduled release date for **1.0.0**.
 
 Development and testing have focused on Apple Silicon and Linux.
 Windows packaging remains unverified. Before publishing a binary, review
@@ -96,7 +95,7 @@ Build from the same revision as the documentation you are reading.
 
 ## License and credits
 
-XyGrib is free software. You may redistribute and modify it under the
+MyGrib is free software. You may redistribute and modify it under the
 **GNU General Public License, version 3 or (at your option) any later version**
 (`GPL-3.0-or-later`), as published by the Free Software Foundation.
 It comes without any warranty, including merchantability or fitness for a

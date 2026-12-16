@@ -22,11 +22,11 @@ cmake -S . -B build-qt6-arm64 -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="$qt;$svg;$prefix"
 cmake --build build-qt6-arm64 --parallel 4
 
-app=build-qt6-arm64/src/XyGrib.app
+app=build-qt6-arm64/src/MyGrib.app
 resources="$app/Contents/Resources"
-lipo "$app/Contents/MacOS/XyGrib" -verify_arch arm64
+lipo "$app/Contents/MacOS/MyGrib" -verify_arch arm64
 mkdir -p "$resources/data"
-cp LICENSE "$resources/XyGrib-LICENSE.txt"
+cp LICENSE "$resources/MyGrib-LICENSE.txt"
 cp AUTHORS.md THIRD_PARTY_NOTICES.md "$resources/"
 for folder in colors fonts gis img maps tr; do
     ditto "data/$folder" "$resources/data/$folder"

@@ -341,7 +341,7 @@ void MeteoTableDialog::slotBtExport ()
     {
 		if (! fileName.endsWith(".slk", Qt::CaseInsensitive))
 			fileName += ".slk";
-        SylkFile slk (fileName, "XyGrib");
+        SylkFile slk (fileName, "MyGrib");
 		if (slk.isOk()) {
 			Util::setSetting("slkFilePath", slk.getFileInfo().absolutePath() );
 			saveFileSYLK (slk);
@@ -372,7 +372,7 @@ void MeteoTableDialog::saveFileSYLK (SylkFile &slk)
 	pinfo = *(lspinfos.begin());
 	slk.addCell (2, 1, Util::formatPosition (pinfo->x,pinfo->y));
 	slk.addCell (2, 2, locationName);
-    slk.addCell (1, 1, "XyGrib");
+    slk.addCell (1, 1, "MyGrib");
 	//-----------------------------------------------------------------------
 	// Dates
 	dl = 2;

@@ -5,7 +5,7 @@ foreach(edition IN ITEMS 1 2)
     set(test_name "startup_grib${edition}")
     set(home "${CMAKE_CURRENT_BINARY_DIR}/${test_name}")
     file(MAKE_DIRECTORY "${home}")
-    add_test(NAME ${test_name} COMMAND XyGrib --check-startup --check-meteotable -Ini:appLanguage=nl
+    add_test(NAME ${test_name} COMMAND MyGrib --check-startup --check-meteotable -Ini:appLanguage=nl
         "${CMAKE_CURRENT_SOURCE_DIR}/wind.grib${edition}")
     set_tests_properties(${test_name} PROPERTIES
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
@@ -13,10 +13,10 @@ foreach(edition IN ITEMS 1 2)
         TIMEOUT 30)
 endforeach()
 
-add_test(NAME version_info COMMAND XyGrib --version)
+add_test(NAME version_info COMMAND MyGrib --version)
 set_tests_properties(version_info PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-    PASS_REGULAR_EXPRESSION "XyGrib-${XYGRIB_VERSION} ${XYGRIB_VERSION_DATE} Qt 6[.][0-9.]+ · [A-Za-z0-9_]+")
+    PASS_REGULAR_EXPRESSION "MyGrib-${XYGRIB_VERSION} ${XYGRIB_VERSION_DATE} Qt 6[.][0-9.]+ · [A-Za-z0-9_]+")
 
 add_executable(version_test version.cpp)
 target_link_libraries(version_test PRIVATE Qt6::Core)
@@ -30,7 +30,7 @@ set(rows)
 foreach(row RANGE 0 36)
     list(APPEND rows "-Ini:forecast/row${row}=true")
 endforeach()
-add_test(NAME forecast_units COMMAND XyGrib --check-startup --check-meteotable
+add_test(NAME forecast_units COMMAND MyGrib --check-startup --check-meteotable
     --check-forecast-units -Ini:appLanguage=nl -Ini:forecast/timeZone=UTC+3
     -Ini:forecast/unitsTemp=°F -Ini:forecast/unitsWindSpeed=km/h
     -Ini:forecast/waveHeightUnit=ft -Ini:forecast/unitsCurrentSpeed=m/s
@@ -42,7 +42,7 @@ set_tests_properties(forecast_units PROPERTIES
 
 set(home "${CMAKE_CURRENT_BINARY_DIR}/forecast_profiles")
 file(MAKE_DIRECTORY "${home}")
-add_test(NAME forecast_profiles COMMAND XyGrib --check-startup --check-meteotable
+add_test(NAME forecast_profiles COMMAND MyGrib --check-startup --check-meteotable
     --check-profiles -Ini:appLanguage=nl -Ini:forecast/profile=personal
     -Ini:forecast/unitsTemp=°C "${CMAKE_CURRENT_SOURCE_DIR}/marine.grib2")
 set_tests_properties(forecast_profiles PROPERTIES
@@ -52,7 +52,7 @@ set_tests_properties(forecast_profiles PROPERTIES
 
 set(home "${CMAKE_CURRENT_BINARY_DIR}/main_window")
 file(MAKE_DIRECTORY "${home}")
-add_test(NAME main_window COMMAND XyGrib --check-startup --check-window
+add_test(NAME main_window COMMAND MyGrib --check-startup --check-window
     -Ini:appLanguage=nl "${CMAKE_CURRENT_SOURCE_DIR}/marine.grib2")
 set_tests_properties(main_window PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"

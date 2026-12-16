@@ -1,7 +1,7 @@
 # Third-party notices
 
 This inventory covers the Qt 6 build of the independent XyGrib fork.
-The [application license](LICENSE) applies to XyGrib. Individual components
+The [application license](LICENSE) applies to MyGrib. Individual components
 retain their own copyright notices and terms. Paths below refer to the source
 tree. In the Mac app, look under `Contents/Resources` for the data and notices.
 
@@ -47,7 +47,7 @@ tree. In the Mac app, look under `Contents/Resources` for the data and notices.
 2. Resolve the data and decoder questions above or omit components whose
    redistribution rights cannot be established. Include corresponding source
    and any required relinking or installation information for bundled libraries.
-3. Publish the exact XyGrib source and build scripts next to the binary.
+3. Publish the exact MyGrib source and build scripts next to the binary.
    Include any additional material required by the applicable licenses.
    The repository archive covers tracked files only. This inventory is not
    a complete license clearance for a particular DMG.

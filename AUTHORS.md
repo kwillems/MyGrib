@@ -1,4 +1,4 @@
-# XyGrib authors and contributors
+# MyGrib authors and contributors
 
 * **Jacques Zaninetti** created [zyGrib](https://www.zygrib.org/). This codebase
   descends from zyGrib 8.0.1. Original source notices include © 2008–2012

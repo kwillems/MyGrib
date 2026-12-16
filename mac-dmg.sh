@@ -11,8 +11,8 @@ deploy="$(brew --prefix qtbase)/bin/macdeployqt"
 if [[ ! -x "$deploy" ]]; then deploy="$(brew --prefix qttools)/bin/macdeployqt"; fi
 [[ -x "$deploy" ]] || { echo "Cannot find Qt 6 macdeployqt." >&2; exit 1; }
 out="$PWD/build-qt6-arm64"
-src="$out/src/XyGrib.app"
-[[ -x "$src/Contents/MacOS/XyGrib" ]] || { echo 'Run ./mac-arm64.sh first.' >&2; exit 1; }
+src="$out/src/MyGrib.app"
+[[ -x "$src/Contents/MacOS/MyGrib" ]] || { echo 'Run ./mac-arm64.sh first.' >&2; exit 1; }
 stage=$(mktemp -d "$out/package.XXXXXXXX")
 mounted=false
 cleanup() {
@@ -21,12 +21,12 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$stage/image" "$stage/mount"
-app="$stage/image/XyGrib.app"
+app="$stage/image/MyGrib.app"
 ditto "$src" "$app"
 resources="$app/Contents/Resources"
 ditto "$(brew --prefix proj)/share/proj" "$resources/proj"
 test -s "$resources/proj/proj.db"
-cp LICENSE "$resources/XyGrib-LICENSE.txt"
+cp LICENSE "$resources/MyGrib-LICENSE.txt"
 cp AUTHORS.md THIRD_PARTY_NOTICES.md "$resources/"
 svg_lib="$(brew --prefix qtsvg)/lib"
 [[ -s "$svg_lib/QtSvg.framework/Versions/A/QtSvg" ]] || {
@@ -123,25 +123,25 @@ version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleLongVersionString' "$app/Co
     echo "Unexpected bundle version: $version" >&2
     exit 1
 }
-name="XyGrib-$version-arm64.dmg"
-hdiutil create -volname XyGrib -srcfolder "$stage/image" -format UDZO "$stage/$name"
+name="MyGrib-$version-arm64.dmg"
+hdiutil create -volname MyGrib -srcfolder "$stage/image" -format UDZO "$stage/$name"
 hdiutil verify "$stage/$name"
 hdiutil attach -readonly -nobrowse -mountpoint "$stage/mount" "$stage/$name"
 mounted=true
 (
     cd "$stage/mount"
-    codesign --verify --deep --strict XyGrib.app
-    for notice in XyGrib-LICENSE.txt AUTHORS.md THIRD_PARTY_NOTICES.md; do
-        test -s "XyGrib.app/Contents/Resources/$notice"
+    codesign --verify --deep --strict MyGrib.app
+    for notice in MyGrib-LICENSE.txt AUTHORS.md THIRD_PARTY_NOTICES.md; do
+        test -s "MyGrib.app/Contents/Resources/$notice"
     done
-    info=$(./XyGrib.app/Contents/MacOS/XyGrib --version 2>&1)
+    info=$(./MyGrib.app/Contents/MacOS/MyGrib --version 2>&1)
     echo "$info"
-    [[ "$info" == *"XyGrib-$version "* && "$info" == *"Qt 6."*"arm64"* ]] || {
+    [[ "$info" == *"MyGrib-$version "* && "$info" == *"Qt 6."*"arm64"* ]] || {
         echo 'Unexpected app version, Qt runtime or architecture.' >&2
         exit 1
     }
     env -i HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" PATH=/usr/bin:/bin \
-        DYLD_PRINT_LIBRARIES=1 ./XyGrib.app/Contents/MacOS/XyGrib --check-bundle \
+        DYLD_PRINT_LIBRARIES=1 ./MyGrib.app/Contents/MacOS/MyGrib --check-bundle \
         2>"$stage/loaded" || { cat "$stage/loaded" >&2; exit 1; }
     if grep -E '/opt/homebrew/|/usr/local/(opt|Cellar)/' "$stage/loaded"; then
         echo 'A Homebrew library was loaded from outside the application.' >&2

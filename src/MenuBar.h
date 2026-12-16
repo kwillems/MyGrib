@@ -50,7 +50,7 @@ class MenuBar : public QMenuBar
 {
     Q_OBJECT
 public:
-    MenuBar (QWidget *parent, bool mtExists);
+    MenuBar (QWidget *parent);
 	
 	void updateFonts ();
 
@@ -317,7 +317,6 @@ public:
     QAction *acHelp_APropos;
     QAction *acCheckForUpdates;
 //#ifdef Q_OS_WIN
-    QAction *acRunMaintenanceTool;
 //#endif
     QAction *acHelp_AProposQT;
 
@@ -363,7 +362,6 @@ private:
                     const QString &title, const QString &shortcut, const QString &statustip,
                     const QString &iconFileName = "");
 
-    bool maintenanceToolExists;
 
 
 };

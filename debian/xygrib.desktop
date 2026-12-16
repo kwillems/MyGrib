@@ -1,9 +1,9 @@
 [Desktop Entry]
 Encoding=UTF-8
-Name=XyGrib GRIB file viewer
+Name=MyGrib GRIB file viewer
 GenericName=GRIB file viewer
 Comment=Meterological file viewer
-Exec=XyGrib
+Exec=MyGrib
 Icon=xygrib.png
 Terminal=false
 Type=Application

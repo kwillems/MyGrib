@@ -301,7 +301,7 @@ void DialogUnits::slotTimeZoneChanged(int index)
 		  + tr("Conversion UTC/Local time depends of the parameters ") +"\n"
 		  + tr("of your computer. ")
 		  +"\n"
-          + tr("Current hour seen by xygrib with those parameters :")+"\n"
+          + tr("Current hour seen by xygrib with those parameters :").replace("XyGrib", "MyGrib", Qt::CaseInsensitive)+"\n"
 		  + "      " + tutc + tr(" : UTC")+"\n"
 		  + "      " + tloc + tr(" : Local")+"\n"
 		  + "\n"

@@ -55,7 +55,7 @@ void ZeroOneActionGroup::setCheckedAction (QAction *act, bool val, bool emitSign
 }
 
 //===================================================================================
-MenuBar::MenuBar (QWidget *parent, bool mbe)
+MenuBar::MenuBar (QWidget *parent)
     : QMenuBar (parent)
 {
 
@@ -68,7 +68,6 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         setNativeMenuBar (native);    // bug with some versions of ubuntu
 #endif
 
-    this->maintenanceToolExists = mbe;
 
 	//======================================================================
     menuFile = new QMenu(tr("File"));
@@ -81,7 +80,7 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
                     tr("Close"), Util::pathImg("fileclose.png"));
         acFile_NewInstance = addAction (menuFile,
                     tr("New instance"), "Ctrl+Shift+N",
-                    tr("Open a new xyGrib instance"), "");
+                    tr("Open a new xyGrib instance").replace("XyGrib", "MyGrib", Qt::CaseInsensitive), "");
         menuFile->addSeparator();
         acFile_Load_GRIB = addAction (menuFile,
                     tr("Download GRIB"), "Ctrl+D",
@@ -442,12 +441,8 @@ MenuBar::MenuBar (QWidget *parent, bool mbe)
         acHelp_Help = addAction (menuHelp,
                         tr("Help"), "Ctrl+H",
         				"",Util::pathImg("help.png"));
-        acHelp_APropos = addAction (menuHelp, tr("About XyGrib"),"","","");
+        acHelp_APropos = addAction (menuHelp, tr("About XyGrib").replace("XyGrib", "MyGrib", Qt::CaseInsensitive),"","","");
         acCheckForUpdates = addAction (menuHelp, tr("Check for updates"),"","","");
-
-        if (maintenanceToolExists)
-            acRunMaintenanceTool = addAction (menuHelp, tr("Run XyGrib Maintenance Tool"),"",
-                                          tr("To add, update or remove XyGrib components"),"");
 
         acHelp_AProposQT = addAction (menuHelp, tr("About Qt"),"","","");
 

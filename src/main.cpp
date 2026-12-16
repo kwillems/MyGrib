@@ -58,7 +58,7 @@ int main (int argc, char *argv[])
 
     QCoreApplication::setOrganizationName("openGribs");
     QCoreApplication::setOrganizationDomain("opengribs.org");
-    QCoreApplication::setApplicationName("XyGrib");
+    QCoreApplication::setApplicationName("MyGrib");
     QCoreApplication::setApplicationVersion(Version::getVersion());
     if (app.arguments().contains("--version")) {
         qInfo().noquote() << Version::getShortName() << Version::getDate() << Version::runtimeInfo();
@@ -429,7 +429,7 @@ int main (int argc, char *argv[])
                     }
                 }
             }
-            qInfo() << "XyGrib startup" << qVersion() << lang << ok;
+            qInfo() << "MyGrib startup" << qVersion() << lang << ok;
             QCoreApplication::exit(ok ? 0 : 1);
         });
         return app.exec();
@@ -440,9 +440,6 @@ int main (int argc, char *argv[])
         // implement folder selection dialog via mainwindow method
     }
 
-
-    // check for new versions
-    win->checkUpdates();
 
     return QApplication::exec();
 }

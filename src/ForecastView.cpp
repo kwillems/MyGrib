@@ -644,10 +644,10 @@ void ForecastView::drawChart(QPainter &p)
 void ForecastView::save(bool pdf)
 {
     QString ext = pdf ? ".pdf" : ".csv";
-    auto path = QFileDialog::getSaveFileName(this,local("Export","Exporteer"),"XyGrib"+ext,"*"+ext);
+    auto path = QFileDialog::getSaveFileName(this,local("Export","Exporteer"),"MyGrib"+ext,"*"+ext);
     if (path.isEmpty()) return;
     if (!path.endsWith(ext,Qt::CaseInsensitive)) path += ext;
-    if (!writeFile(path,pdf)) QMessageBox::warning(this,"XyGrib",local("Export failed","Export mislukt"));
+    if (!writeFile(path,pdf)) QMessageBox::warning(this,"MyGrib",local("Export failed","Export mislukt"));
 }
 
 bool ForecastView::writeFile(const QString &path, bool pdf) const
@@ -681,7 +681,7 @@ bool ForecastView::writeFile(const QString &path, bool pdf) const
           for (int first=0; first<visible.size(); first+=pageRows) {
             if ((start || first) && !writer.newPage()) return false;
             p.setFont(QFont("Helvetica",14,QFont::Bold));
-            p.drawText(10,38,"XyGrib   ·   "+location+"   ·   "+zoneName);
+            p.drawText(10,38,"MyGrib   ·   "+location+"   ·   "+zoneName);
             p.setFont(QFont("Helvetica",10));
             int y = 64;
             for (int i=-1; i<pageRows && first+i<visible.size(); ++i) {

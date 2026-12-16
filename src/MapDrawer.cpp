@@ -926,7 +926,7 @@ void MapDrawer::draw_Cartouche_Gridded
 		//--------------------------------------------------
         // Signature XyGrib (coin bas droite)
 		//--------------------------------------------------
-        QString sign = tr("XyGrib");
+        QString sign = tr("MyGrib");
         pnt.setFont(fontsign);
         w = fmsign.horizontalAdvance(sign)+5;
 		dy = fontsign.pointSize()+1;

@@ -1,7 +1,8 @@
-# Building XyGrib with Qt 6
+# Building MyGrib with Qt 6
 
 This branch requires CMake 3.22 or later, C++17 and Qt 6.4 or later.
-The Qt 5 source remains available at tag `v1.3.0-beta.1`.
+The earlier XyGrib Qt 5 source remains available at tag `v1.3.0-beta.1`.
+The old XyGrib installers are historical. Use the build commands below for MyGrib.
 
 ## Apple Silicon
 
@@ -12,7 +13,7 @@ From the root of the checkout, run
 brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
 ./mac-arm64.sh
 ctest --test-dir build-qt6-arm64 --output-on-failure
-open -n build-qt6-arm64/src/XyGrib.app
+open -n build-qt6-arm64/src/MyGrib.app
 ```
 
 For more detailed coastlines, use `./mac-arm64.sh --high-res`. The first run
@@ -29,7 +30,7 @@ preferences, so quit one before opening the other.
 
 To create a disk image, run `./mac-dmg.sh`. The script packages a temporary
 copy with Qt, projection data and libraries. It verifies the mounted image
-before replacing `build-qt6-arm64/XyGrib-1.3.0-beta.2-arm64.dmg`. Keep the working Qt 5
+before replacing `build-qt6-arm64/MyGrib-1.0.0-beta.1-arm64.dmg`. Keep the working Qt 5
 app in Applications until you have tested the new one.
 
 This test build has an ad-hoc signature. It has no Developer ID signature
@@ -50,7 +51,7 @@ Build and test from the repository root
 cmake -S . -B build-qt6 -DCMAKE_BUILD_TYPE=Release
 cmake --build build-qt6 --parallel 4
 ctest --test-dir build-qt6 --output-on-failure
-./build-qt6/src/XyGrib
+./build-qt6/src/MyGrib
 ```
 
 For installation, use `cmake --install build-qt6 --prefix /your/path`.

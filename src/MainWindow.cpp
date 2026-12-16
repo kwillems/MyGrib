@@ -439,9 +439,6 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
     connect(mb->acHelp_APropos, SIGNAL(triggered()), this, SLOT(slotHelp_APropos()));
     connect(mb->acCheckForUpdates, SIGNAL(triggered()), this, SLOT(slotCheckForUpdates()));
 
-    if (maintenanceToolLocation != "")
-        connect(mb->acRunMaintenanceTool, SIGNAL(triggered()), this, SLOT(slotRunMaintenanceTool()));
-
     connect(mb->acHelp_AProposQT, SIGNAL(triggered()), this, SLOT(slotHelp_AProposQT()));
 
     //-------------------------------------
@@ -499,8 +496,7 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
 {
     setWindowIcon (QIcon (Util::pathImg("xyGrib_32.xpm")));
 
-    maintenanceToolLocation = findMaintenanceTool(); // needed before menubar creation as MaintenanceTool menu item is conditional
-    menuBar = new MenuBar(this, (maintenanceToolLocation != ""));
+    menuBar = new MenuBar(this);
     assert(menuBar);
     //---------------------------------------------------
 	// Projection
@@ -1817,7 +1813,7 @@ void MainWindow::slotHelp_APropos()
 {
     QMessageBox::information (this,
             tr("About"),
-            tr("XyGrib : GRIB files visualization")
+            tr("XyGrib : GRIB files visualization").replace("XyGrib", "MyGrib", Qt::CaseInsensitive)
             +"\n"+
             tr("Version : ")+Version::getVersion()
                     +"      "+Version::getDate()
@@ -2826,141 +2822,7 @@ void MainWindow::slotSelectToggle()
     setSelectPanToggle(true);
 }
 // ----------------------------------------------------
-void MainWindow::checkUpdates()
-{
-    startCheckUpdateFlag = true;
-    slotCheckForUpdates();
-}
-//-----------------------------------------------------
 void MainWindow::slotCheckForUpdates()
 {
-    QObject::sender();
-    QString page = "/getversion.php";
-    QNetworkRequest request = Util::makeNetworkRequest("http://"+Util::getServerName()+page);
-    reply = networkManager->get(request);
-    connect (reply, SIGNAL(errorOccurred(QNetworkReply::NetworkError)),
-                    this, SLOT(slotNetworkError (QNetworkReply::NetworkError)));
-    connect (reply, SIGNAL(finished()),
-             this, SLOT(slotFinished ()));
-
-}
-
-
-//-----------------------------------------------------
-void MainWindow::slotRunMaintenanceTool()
-{
-    bool result;
-    int res;
-    QProcess process;
-
-//    DBGQS(maintenanceToolLocation);
-
-    QString question = tr("It is recommended to exit XyGrib while running the Maintenance Tool. Do you wish to exit XyGrib?");
-    res = QMessageBox::question(this,tr("Exit XyGrib?"),question, QMessageBox::Yes, QMessageBox::No);
-
-    if (res == QMessageBox::Yes){  // user wishes to exit
-        result = process.startDetached(maintenanceToolLocation);
-        if (!result){
-            QMessageBox::warning(this,tr("Failure"), tr("Unable to find the XyGrib Maintenance Tool. Please start it from the desktop facilities"));
-        } else {
-            exit(0);
-        }
-
-    } else { // user does not wish to exit
-        result = process.startDetached(maintenanceToolLocation);
-        if (!result){
-            QMessageBox::warning(this,tr("Failure"), tr("Unable to find the XyGrib Maintenance Tool. Please start it from the desktop facilities"));
-        }
-    }
-
-
-}
-
-//-----------------------------------------------------
-QString MainWindow::findMaintenanceTool()
-{
-    QString filepath = "";
-#ifdef Q_OS_WIN
-    filepath = "\"" + QCoreApplication::applicationDirPath() + "/XyGribMaintenanceTool.exe\"";
-#endif
-
-#ifdef Q_OS_MACOS
-    QDir path(QCoreApplication::applicationDirPath());
-    path.cdUp();
-    path.cdUp();
-    path.cdUp();
-    filepath = path.absolutePath() + "/XyGribMaintenanceTool.app/Contents/MacOS/XyGribMaintenanceTool";
-#endif
-
-#ifdef Q_OS_LINUX
-    // there is an issue with AppImage builds as applicationDirPath returns a path inside the image container
-    // ... so the install location on the outer file system needs to be searched
-
-    QStringList slist = {QCoreApplication::applicationDirPath(), "/opt/XyGrib/", "~/bin/XyGrib", "~/.local/XyGrib", "/usr/local/XyGrib",  "/usr/local/share/XyGrib", "/usr/share/XyGrib"};
-    filepath = QStandardPaths::findExecutable("XyGribMaintenanceTool", slist);
-
-#endif
-//    DBGQS("Expected file path is: "+filepath);
-
-     return filepath;
-}
-//-----------------------------------------------------
-QString MainWindow::getMTLocation()
-{
-    return maintenanceToolLocation;
-}
-//-----------------------------------------------------
-void MainWindow::slotFinished()
-{
-    QByteArray data = reply->readAll ();
-    QJsonDocument jsondoc = QJsonDocument::fromJson(data);
-    QJsonObject jsondata = jsondoc.object();
-    QString newVer = jsondata["version"].toString();
-    QString thisVer = Version::getVersion();
-
-    int result = Version::compare(newVer, thisVer);
-
-    if (result == 1) // new version available
-    {
-        QMessageBox mbox(this);
-        mbox.setIcon(QMessageBox::Information);
-        mbox.setWindowTitle(tr("An updated version is available"));
-        mbox.setTextFormat(Qt::RichText);
-//        mbox.setStyleSheet("background:lightgrey;color:black;");
-//#ifdef Q_OS_WIN
-        mbox.setText(tr("A new version")+": "+newVer+" "
-                     +tr("is available for update.")+"<br>"
-                     +tr("Please use the XyGrib Maintenance Tool to upgrade. It can be activated from the Help Menu"));
-//#else
-//        mbox.setText(tr("A new version")+": "+newVer+" "
-//                     +tr("is available for update."));
-
-//#endif
-        mbox.exec();
-
-    }
-    else
-    {
-        if (!startCheckUpdateFlag)
-            QMessageBox::information(this,tr("Version is up to date"),
-                                     tr("You have version") +" " +thisVer+" "
-                                     +tr("which is the most current version"));
-
-    }
-    startCheckUpdateFlag = false;
-}
-
-//-----------------------------------------------------
-void MainWindow::slotNetworkError(QNetworkReply::NetworkError)
-{
-    if (!downloadError) {
-        downloadError = true;
-        if (false)
-        {
-            errorMessage = reply->errorString();
-            QMessageBox::critical (this, tr("Network Error"), errorMessage);
-
-        }
-    }
-
+    QDesktopServices::openUrl(QUrl("https://github.com/kwillems/XyGrib/releases"));
 }

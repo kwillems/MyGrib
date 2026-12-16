@@ -254,7 +254,7 @@ void SkewTWindow::actionsCommonSlot ()
 		{
 			if (! fileName.endsWith(".slk", Qt::CaseInsensitive))
 				fileName += ".slk";
-            SylkFile slk (fileName, "XyGrib");
+            SylkFile slk (fileName, "MyGrib");
 			if (slk.isOk()) {
 				Util::setSetting("slkFilePath", slk.getFileInfo().absolutePath() );
 				saveFileSYLK (slk);
@@ -273,7 +273,7 @@ void SkewTWindow::saveFileSYLK (SylkFile &slk)
 {
 	int lig, col;
 	lig = 1;
-    slk.addCell (lig++, 1, "XyGrib - SkewT data");
+    slk.addCell (lig++, 1, "MyGrib - SkewT data");
 	if (! skewt) {
 		slk.addCell (lig++, 1, "No data");
 		return;

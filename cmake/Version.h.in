@@ -28,11 +28,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define XYGRIB_VERSION_DATE  "${XYGRIB_VERSION_DATE}"
 
 #if defined(Q_OS_WIN32)
-    #define XYGRIB_APP_NAME   "XyGrib_win"
+    #define XYGRIB_APP_NAME   "MyGrib_win"
 #elif defined(Q_OS_MACOS)
-    #define XYGRIB_APP_NAME   "XyGrib_mac"
+    #define XYGRIB_APP_NAME   "MyGrib_mac"
 #else
-    #define XYGRIB_APP_NAME   "XyGrib_unx"
+    #define XYGRIB_APP_NAME   "MyGrib_unx"
 #endif
 
 // kept for backward compatibility with zGrib
@@ -84,7 +84,7 @@ class Version {
             return QString(XYGRIB_VERSION_DATE);
         }
         static QString getShortName() {
-            return QString( "XyGrib-"+getVersion() );
+            return QString( "MyGrib-"+getVersion() );
         }
         static QString getCompleteName() {
             return QString( getAppName()+"-"+getVersion() );
