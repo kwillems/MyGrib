@@ -29,6 +29,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QSvgRenderer>
 #endif
 #include "Stylesheet.h"
+#include <QAbstractItemView>
 #include <QMenu>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -776,6 +777,13 @@ void MainWindow::createToolBar ()
         terre->updateGraphicsParameters();
     });
     mapThemeSelect = new QComboBox(terre);
+    for (auto *selector : {mapThemeSelect, mapStyleSelect}) {
+        auto font = selector->font();
+        if (font.pointSizeF() < 15) font.setPointSize(15);
+        selector->setFont(font);
+        selector->view()->setFont(font);
+        selector->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    }
     mapThemeSelect->setObjectName("mapThemeSelect");
     mapThemeSelect->setCursor(Qt::ArrowCursor);
     mapThemeSelect->setAccessibleName(menuBar->appearanceMenu->title());
@@ -820,9 +828,11 @@ void MainWindow::layoutMapControls()
     const int timelineHeight = dateChooser->minimumSizeHint().height();
     dateChooser->setGeometry(0,h-timelineHeight,w,timelineHeight);
     const int bottom = h - margin - (dateChooser->isHidden() ? 0 : timelineHeight);
-    mapThemeSelect->adjustSize();
+    const QSize selectorSize = mapThemeSelect->sizeHint().expandedTo(mapStyleSelect->sizeHint())
+        .expandedTo(QSize(160, 40));
+    mapThemeSelect->resize(selectorSize);
     mapThemeSelect->move(w-margin-mapThemeSelect->width(),margin);
-    mapStyleSelect->adjustSize();
+    mapStyleSelect->resize(selectorSize);
     mapStyleSelect->move(w-margin-mapStyleSelect->width(),mapThemeSelect->geometry().bottom()+7);
     const int scaleTop = mapStyleSelect->geometry().bottom()+1+margin;
     const int scaleHeight = qBound(80,bottom-scaleTop,560);

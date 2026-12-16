@@ -307,7 +307,10 @@ int main (int argc, char *argv[])
                         win->resize(key=="dark" ? 800 : 1280,720);
                         QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
                         ok = ok && mapSelect->x()+mapSelect->width() == mapSelect->parentWidget()->width()-12
-                            && mapSelect->y() == 12;
+                            && mapSelect->y() == 12 && mapSelect->size() == styleSelect->size()
+                            && mapSelect->width() >= 160 && mapSelect->height() >= 40
+                            && styleSelect->x() == mapSelect->x()
+                            && mapSelect->font().pointSizeF() >= 15 && styleSelect->font().pointSizeF() >= 15;
                         if (timeline->isVisible()) {
                             const QRect map = timeline->parentWidget()->rect();
                             ok = ok && timeline->geometry().bottom() == map.bottom()
