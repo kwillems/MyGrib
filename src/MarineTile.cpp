@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "MapTiming.h"
 #include "MarineTile.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -222,6 +223,7 @@ static double screen(const QVector<double> &axis, double value) {
 void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> &xs,
                        const QVector<double> &ys, int x, int y, QColor sea, QColor shore,
                        QColor urban, double detail) const {
+    auto *timing = MapTiming::active;
     // Adjacent tiles share one integer clip boundary, even at fractional zoom.
     auto boundary = [](const QVector<double> &axis, int edge) {
         return int(std::lower_bound(axis.cbegin(), axis.cend(), edge) - axis.cbegin());
@@ -264,15 +266,19 @@ void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> 
                 }
                 previous = QPointF(e.x, e.y);
             }
+            if (timing) timing->mark(MapTiming::Paths);
             if (!wet) {
                 details.fillPath(fill, urban);
+                if (timing) timing->mark(MapTiming::Urban);
                 continue;
             }
             base.fillPath(fill, sea);
             details.setCompositionMode(QPainter::CompositionMode_Clear);
             details.fillPath(fill, Qt::black);
             details.setCompositionMode(QPainter::CompositionMode_SourceOver);
+            if (timing) timing->mark(MapTiming::Water);
             details.strokePath(outline, pen);
+            if (timing) timing->mark(MapTiming::Shore);
         }
     }
     details.restore();

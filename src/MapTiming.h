@@ -9,12 +9,14 @@ struct MapTiming {
     QElapsedTimer clock;
     qint64 background = 0, weather = 0;
     enum Step { Shadow, Region, Coast, Borders, Rivers, Marine, Grid, Countries,
-                CitySearch, CityLayout, CityPaint, Cartouche, Copy, Finish, Count };
+                CitySearch, CityLayout, CityPaint, Cartouche, Copy, Finish,
+                Setup, Classic, Coordinates, Tiles, Layers, Paths, Urban, Water, Shore,
+                Nautical, Conversion, Relief, Composite, Count };
     using Times = std::array<qint64, Count>;
     Times times{};
     qint64 last = 0;
 
-    // Consecutive checkpoints partition the time after the weather pass.
+    // Checkpoints partition background and foreground, separated by the weather pass.
     void mark(Step step) {
         const auto now = clock.nsecsElapsed();
         times[step] += now - last;

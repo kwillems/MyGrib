@@ -381,7 +381,8 @@ int main (int argc, char *argv[])
                     const QString timing = terrain->benchmarkMap(false);
                     qInfo().noquote() << timing;
                     ok = ok && timing.contains("Full map") && timing.contains("Cached background")
-                        && timing.count("Label placement") == 2 && timing.count("Final copy") == 2;
+                        && timing.count("Label placement") == 2 && timing.count("Final copy") == 2
+                        && timing.count("Shadow calculation") == 1 && timing.count("Vector paths") == 1;
                     const double initialScale = terrain->getProjection()->getScale();
                     terrain->slot_Zoom_In();
                     const double intermediate = terrain->getProjection()->getScale();

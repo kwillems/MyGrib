@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "MapTiming.h"
 #include "MarineTile.h"
 #include <QPainter>
 
@@ -37,7 +38,15 @@ int main() {
     lines.fill(Qt::transparent);
     {
         QPainter ground(&base), details(&lines);
+        MapTiming timing;
+        timing.clock.start();
+        MapTiming::active = &timing;
         tile.paint(ground, details, axis, axis, 0, 0, Qt::green, Qt::black, Qt::blue, 0.0);
+        MapTiming::active = nullptr;
+        if (!timing.times[MapTiming::Water] || !timing.times[MapTiming::Shore] ||
+            timing.times[MapTiming::Paths] + timing.times[MapTiming::Water] +
+                timing.times[MapTiming::Shore] != timing.last)
+            return 10;
     }
     if (base.pixel(2046, 100) != qRgb(0, 255, 0) || base.pixel(2047, 100) != qRgb(255, 0, 0) ||
         !qAlpha(lines.pixel(2046, 100)) || qAlpha(lines.pixel(2044, 100)))

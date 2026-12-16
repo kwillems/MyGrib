@@ -396,13 +396,20 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj, qrea
 			QPainter pnt1(imgEarth);
 			pnt1.setRenderHint(QPainter::Antialiasing, false);
 			gshhsReader.get()->drawBackground(pnt1, proj, seaColor, backgroundColor);
-			if (!marine.render(proj,pnt1,landColor,seaColor))
+            if (auto *t = MapTiming::active) t->mark(MapTiming::Setup);
+			const bool maritime = marine.render(proj,pnt1,landColor,seaColor);
+            if (auto *t = MapTiming::active) t->mark(MapTiming::Layers);
+            if (!maritime)
                 gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
             pnt1.end();
             const int radius = qBound(2,qRound(std::sqrt(proj->getScale())/3),9);
-            coastShadow = renderCoastalShadow(imgEarth->toImage().convertToFormat(QImage::Format_RGB32),
+            if (auto *t = MapTiming::active) t->mark(maritime ? MapTiming::Layers : MapTiming::Classic);
+            const auto earth = imgEarth->toImage().convertToFormat(QImage::Format_RGB32);
+            if (auto *t = MapTiming::active) t->mark(MapTiming::Conversion);
+            coastShadow = renderCoastalShadow(earth,
                                         landColor.rgb(),seaColor.rgb(),qRound(radius * ratio));
             coastShadow.setDevicePixelRatio(ratio);
+            if (auto *t = MapTiming::active) t->mark(MapTiming::Relief);
 		}
     }
     pnt.drawPixmap(0,0, *imgEarth);
@@ -566,7 +573,10 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 		//===================================================
 		// Dessin des données Meteo
 		//===================================================
-		if (auto *t = MapTiming::active) t->background = t->clock.nsecsElapsed();
+		if (auto *t = MapTiming::active) {
+            t->mark(MapTiming::Composite);
+            t->background = t->last;
+        }
         QPainter pnt (imgAll);
         pnt.setRenderHint (QPainter::Antialiasing, true);
         draw_MeteoData_Gridded (pnt, proj, plotter);

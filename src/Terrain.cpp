@@ -1366,11 +1366,20 @@ QString Terrain::benchmarkMap(bool dutch)
             {"Marine overlay","Maritieme details"}, {"Grid","Raster"}, {"Countries","Landnamen"},
             {"City selection","Plaatsen selecteren"}, {"Label placement","Namen plaatsen"},
             {"Label drawing","Namen tekenen"}, {"Map info","Kaartinfo"},
-            {"Final copy","Eindkopie"}, {"Finish","Afronding"}
+            {"Final copy","Eindkopie"}, {"Finish","Afronding"},
+            {"Setup","Opbouw"}, {"Classic land","Klassiek land"},
+            {"Projection","Projectie"}, {"Tiles and names","Tegels en namen"},
+            {"Layers and land","Lagen en land"}, {"Vector paths","Vectorpaden"},
+            {"Buildings","Bebouwing"}, {"Water fill","Watervlakken"},
+            {"Marine shores","Maritieme oevers"}, {"Marks and depth","Tekens en diepte"},
+            {"Conversion","Beeldconversie"}, {"Shadow calculation","Schaduwberekening"},
+            {"Composition","Samenvoegen"}
         };
         static_assert(std::size(labels) == MapTiming::Count);
         report += dutch ? "\nOverig in ms" : "\nOther in ms";
-        for (int k = 0; k < MapTiming::Count; ++k) {
+        for (int k = 0; k < (cached ? MapTiming::Setup : MapTiming::Count); ++k) {
+            if (k == MapTiming::Setup)
+                report += dutch ? "\nAchtergrond in ms" : "\nBackground in ms";
             report += k % 2 ? "  ·  " : "\n";
             report += QString::fromUtf8(labels[k][dutch]) + " " + ms(parts[k]);
         }
