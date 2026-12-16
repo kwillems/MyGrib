@@ -51,6 +51,8 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
     setAutoFillBackground (false);
 	drawCartouche = false; // Interactive layer and time are shown in the map badge.
 	
+    windFrame.setSingleShot(true);
+    connect(&windFrame, &QTimer::timeout, this, [this] { update(); });
     timerResize = new QTimer(this);
     assert(timerResize);
     timerResize->setSingleShot(true);
@@ -516,6 +518,14 @@ void Terrain::setDrawCurrentArrows (bool b) {
     }
 }
 //-------------------------------------------------------
+void Terrain::chooseWindStyle(int index)
+{
+    Util::setSetting("windSymbolStyle",index);
+    if (griddedPlot) griddedPlot->symbols.style = WindSymbols::Style(index);
+    mustRedraw = true;
+    update();
+}
+
 void Terrain::setDrawWindArrows (bool b) {
     if (drawer->showWindArrows != b) {
         drawer->showWindArrows = b;
@@ -806,6 +816,8 @@ FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
 	taskProgress->setVisible (false);
 	
 	griddedPlot = griddedPlot_Temp;
+    if (griddedPlot) griddedPlot->symbols.style = WindSymbols::Style(
+        qBound(0,Util::getSetting("windSymbolStyle",0).toInt(),2));
 	if (ok) {	// initializes data plotter
 		switch (currentFileType) {
 			case DATATYPE_GRIB :
@@ -1315,6 +1327,8 @@ void Terrain::paintEvent(QPaintEvent *)
 			case DATATYPE_GRIB :
 				drawer->draw_GSHHS_and_GriddedData 
 					(pnt, mustRedraw, isEarthMapValid, proj, griddedPlot, drawCartouche);
+                if (!griddedPlot->symbols.particles.isEmpty() && !windFrame.isActive())
+                    windFrame.start(33);
 				break;
 			default :
 				drawer->draw_GSHHS (pnt, mustRedraw, isEarthMapValid, proj);
@@ -1460,6 +1474,49 @@ QString Terrain::benchmarkMap(bool dutch)
             report += k % 2 ? "  ·  " : "\n";
             report += QString::fromUtf8(labels[k][dutch]) + " " + ms(parts[k]);
         }
+    }
+    if (drawer->showWindArrows && drawer->hasWindForArrows) {
+        report += dutch ? "\n\nWindstijlen met bewaarde achtergrond (ms)"
+                        : "\n\nWind styles with cached background (ms)";
+        auto &symbols = griddedPlot->symbols;
+        QScopedValueRollback<WindSymbols::Style> restoreStyle(symbols.style);
+        QScopedValueRollback<bool> restoreBarbs(drawer->showBarbules,true);
+        const auto ms = [](qint64 ns) { return QString::number(ns/5e6,'f',2); };
+        for (auto style : {WindSymbols::Classic, WindSymbols::Maritime, WindSymbols::Dynamic}) {
+            symbols.style = style;
+            qint64 total = 0, arrows = 0, animation = 0;
+            for (int i=-1;i<5;++i) {
+                MapTiming t;
+                QScopedValueRollback<MapTiming *> scope(MapTiming::active,&t);
+                t.clock.start();
+                QPainter painter(&target);
+                drawer->draw_GSHHS_and_GriddedData(painter,true,true,proj,griddedPlot,drawCartouche);
+                painter.end();
+                if (i<0) continue;
+                total += t.clock.nsecsElapsed();
+                arrows += t.times[MapTiming::WindArrows];
+                if (style == WindSymbols::Dynamic) {
+                    t.clock.restart();
+                    QPainter frame(&target);
+                    drawer->draw_GSHHS_and_GriddedData(frame,false,true,proj,griddedPlot,drawCartouche);
+                    frame.end();
+                    animation += t.clock.nsecsElapsed();
+                }
+            }
+            report += "\n" + WindSymbols::name(style,dutch)
+                + QString(dutch ? "   symbolen %1 · totaal %2" : "   symbols %1 · total %2")
+                    .arg(ms(arrows),ms(total));
+            if (style == WindSymbols::Dynamic)
+                report += QString(dutch ? "\nAnimatiebeeld inclusief kaartkopie %1 ms · %2 deeltjes"
+                                        : "\nAnimation frame including map copy %1 ms · %2 particles")
+                              .arg(ms(animation)).arg(symbols.particles.size());
+        }
+        // The last measured pixmap belongs to the test style.
+        mustRedraw = true;
+        update();
+    } else {
+        report += dutch ? "\nGeen vergelijking. Zet windpijlen aan met windgegevens in beeld."
+                        : "\nEnable wind arrows with wind data to compare styles.";
     }
     return report;
 }

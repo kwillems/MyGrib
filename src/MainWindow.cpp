@@ -807,6 +807,23 @@ void MainWindow::createToolBar ()
     mapStyleSelect->setCurrentIndex(qMax(0,mapStyleSelect->findData(Util::getSetting("baseMap","classic"))));
     mapStyleSelect->setToolTip(nl ? "Maritiem laadt kaartdelen via OpenFreeMap. Extra lagen staan in het kaartmenu."
                                  : "Maritime loads tiles from OpenFreeMap. See the map menu for additional layers.");
+    auto *styles = menuBar->menuMap->addMenu(nl ? "Windstijl" : "Wind style");
+    auto *styleGroup = new QActionGroup(styles);
+    for (int i=0;i<3;++i) {
+        auto *action = styles->addAction(WindSymbols::name(WindSymbols::Style(i),nl));
+        action->setObjectName(QString("windStyle%1").arg(i));
+        styleGroup->addAction(action);
+        action->setCheckable(true);
+        action->setChecked(i == Util::getSetting("windSymbolStyle",0).toInt());
+        connect(action,&QAction::triggered,this,[this,i] {
+            menuBar->acView_WindArrow->setChecked(true);
+            menuBar->acView_Barbules->setChecked(true);
+            slotWindArrows(true);
+            terre->setDrawWindArrows(true);
+            terre->setBarbules(true);
+            terre->chooseWindStyle(i);
+        });
+    }
     auto *shadow = menuBar->menuMap->addAction(nl ? "Kustschaduw" : "Coastal shadow");
     shadow->setObjectName("coastShadowAction");
     shadow->setCheckable(true);

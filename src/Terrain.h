@@ -51,6 +51,7 @@ public:
 	void    setCurrentDate (time_t t);
 	time_t  getCurrentDate ();
     
+    void chooseWindStyle(int index);
     QString benchmarkMap(bool dutch);
     MapDrawer   *getDrawer()      {return drawer;}
     Projection  *getProjection()  {return proj;}
@@ -184,6 +185,7 @@ private:
     QTimer      *timerResize;
     QTimer      *timerZoomWheel;
     QTimer settleMap;
+    QTimer windFrame;
     QThreadPool backgroundPool;
     quint64 backgroundRevision = 0;
     bool buildingMap = false;

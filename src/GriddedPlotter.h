@@ -27,6 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <map>
 
 #include <QPainter>
+#include "WindSymbols.h"
 
 #include "DataMeteoAbstract.h"
 #include "DataColors.h"
@@ -43,6 +44,8 @@ class GriddedPlotter :
 		public DataColors
 {
     public:
+        WindSymbols symbols;
+        int barbSize() const { return windBarbuleSize; }
 		GriddedPlotter ();
 		virtual ~GriddedPlotter ();
 		

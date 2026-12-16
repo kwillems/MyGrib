@@ -225,7 +225,11 @@ void GribPlot::draw_WIND_Arrows (
                     vx = -si;
                     vy = -co;
             	}
-                if (barbules)
+                if (barbules && symbols.style == WindSymbols::Dynamic)
+                    symbols.sample(QPointF(i,j),vx,vy);
+                else if (barbules && symbols.style == WindSymbols::Maritime)
+                    WindSymbols::maritime(pnt,QPointF(i,j),vx,vy,lat<0,arrowsColor,thinWindArrows,barbSize());
+                else if (barbules)
                     drawWindArrowWithBarbs(pnt, i,j, vx,vy, (lat<0), arrowsColor);
                 else
                     drawWindArrow(pnt, i,j, vx,vy);
@@ -247,6 +251,23 @@ void GribPlot::draw_WIND_Arrows (
     
     int W = proj->getW();
     int H = proj->getH();
+    if (barbules && symbols.style == WindSymbols::Dynamic) {
+        // Fixed seed keeps the samples stable as the forecast changes.
+        quint32 seed = 193;
+        auto coord = [&](int span) {
+            seed = 1664525u*seed+1013904223u;
+            return int((quint64(seed)*span)>>32);
+        };
+        const int count = int(qMin<qint64>(5000,qint64(W)*H/750));
+        for (int n=0;n<count;++n) {
+            i=coord(W);
+            j=coord(H);
+            proj->screen2map(i,j,&lon,&lat);
+            if (!recx->isXInMap(lon)) lon+=360.;
+            draw_wind_arrow();
+        }
+        return;
+    }
     if (draw_on_grid)
     {	// Flèches uniquement sur les points de la grille
 		for (int gj=0; gj<recx->getNj(); gj++) {

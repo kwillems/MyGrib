@@ -386,6 +386,20 @@ int main (int argc, char *argv[])
                         && timing.count("Metal submit and wait") == 2 && timing.count("Isobars") == 2
                         && timing.count("Label placement") == 2 && timing.count("Final copy") == 2
                         && timing.count("Shadow calculation") == 1 && timing.count("Vector paths") == 1;
+                    const auto classic = terrain->grab().toImage();
+                    for (int i : {1,2,0}) {
+                        auto *style = bar->menuMap->findChild<QAction *>(QString("windStyle%1").arg(i));
+                        if (!style) { ok = false; continue; }
+                        style->trigger();
+                        const auto image = terrain->grab().toImage();
+                        ok = ok && style->isChecked() && (i == 0 ? image == classic : image != classic);
+                        if (i == 2) {
+                            QTimer::singleShot(100, &loop, &QEventLoop::quit);
+                            loop.exec();
+                            ok = ok && terrain->grab().toImage() != image;
+                        }
+                    }
+                    ok = ok && timing.contains("Modern maritime") && timing.contains("Animation frame");
                     auto *shadow = bar->menuMap->findChild<QAction *>("coastShadowAction");
                     ok = ok && shadow && shadow->isCheckable();
                     if (shadow) {

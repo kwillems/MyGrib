@@ -686,6 +686,14 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
     if (auto *t = MapTiming::active) t->mark(MapTiming::Finish);
     pntGlobal.drawPixmap(0,0, *imgAll);
     if (auto *t = MapTiming::active) t->mark(MapTiming::Copy);
+    if (!plotter->symbols.particles.isEmpty()) {
+        plotter->symbols.animate(pntGlobal);
+        if (auto *t = MapTiming::active) {
+            const auto start = t->last;
+            t->mark(MapTiming::WindArrows);
+            t->weather += t->last - start;
+        }
+    }
 }
 //===================================================================
 void MapDrawer::addUsedDataCenterModel (const DataCode &dtc, GriddedPlotter *plotter)
@@ -916,6 +924,7 @@ void MapDrawer::draw_MeteoData_Gridded
 	}
 	
 	if (timing) timing->mark(MapTiming::WaterArrows);
+    plotter->symbols.particles.clear();
 	if (showWindArrows && hasWindForArrows) {
 		if (colorMapData.dataType == GRB_PRV_WIND_XY2D || colorMapData.dataType == GRB_WIND_GUST)
             windArrowsColor = QColor(11,38,61);
