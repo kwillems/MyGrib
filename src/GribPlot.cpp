@@ -213,12 +213,7 @@ void GribPlot::draw_WIND_Arrows (
     int i, j;
     double lon, lat;
 
-    BarbBatch batch;
-    int pending = 0;
-    if (barbules) {
-        setBarbPen(pnt, arrowsColor, thinWindArrows);
-    }
-    auto draw_wind_arrow = [&] {
+	auto draw_wind_arrow = [&] {
 		if (recx->isPointInMap(lon, lat)) {
             double vx = recx->getInterpolatedValue(lon, lat, mustInterpolateValues);
             double vy = recy->getInterpolatedValue(lon, lat, mustInterpolateValues);
@@ -230,13 +225,8 @@ void GribPlot::draw_WIND_Arrows (
                     vx = -si;
                     vy = -co;
             	}
-                if (barbules) {
-                    appendBarb(pnt, batch, i, j, vx, vy, lat<0, windBarbuleSize, thinWindArrows);
-                    if (++pending == 512) {
-                        batch.flush(pnt);
-                        pending = 0;
-                    }
-                }
+                if (barbules)
+                    drawWindArrowWithBarbs(pnt, i,j, vx,vy, (lat<0), arrowsColor);
                 else
                     drawWindArrow(pnt, i,j, vx,vy);
 			}
@@ -285,7 +275,6 @@ void GribPlot::draw_WIND_Arrows (
 			}
 		}
 	}
-    if (pending) batch.flush(pnt);
 }
 
 
