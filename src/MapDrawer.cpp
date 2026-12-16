@@ -239,16 +239,24 @@ void MapDrawer::setGeopotentialData (const DataCode &dtc)
 static QImage coastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius)
 {
     if (land == sea || earth.isNull()) return {};
-    const int w = earth.width(), h = earth.height();
+    // Blur a 2x2 area average. Replicate odd edges, then clip against the
+    // original water pixels so even narrow channels retain their shape.
+    const int width = earth.width(), height = earth.height();
+    const int w = (width+1)/2, h = (height+1)/2, offset = radius/4;
+    radius = qMax(1, radius/2);
     QImage mask(w,h,QImage::Format_Grayscale8);
     QImage temp(w,h,QImage::Format_Grayscale8);
-    QImage shadow(w,h,QImage::Format_ARGB32_Premultiplied);
+    QImage shadow(width,height,QImage::Format_ARGB32_Premultiplied);
     if (mask.isNull() || temp.isNull() || shadow.isNull()) return {};
+    auto coverage = [=](QRgb c) { return c == land ? 255 : c == sea ? 0 : 128; };
     for (int y = 0; y < h; ++y) {
-        const auto *pixels = reinterpret_cast<const QRgb *>(earth.constScanLine(y));
+        const auto *a = reinterpret_cast<const QRgb *>(earth.constScanLine(2*y));
+        const auto *b = reinterpret_cast<const QRgb *>(earth.constScanLine(qMin(2*y+1,height-1)));
         auto *row = mask.scanLine(y);
-        for (int x = 0; x < w; ++x)
-            row[x] = pixels[x] == land ? 255 : pixels[x] == sea ? 0 : 128;
+        for (int x = 0; x < w; ++x) {
+            const int i = 2*x, j = qMin(i+1,width-1);
+            row[x] = (coverage(a[i])+coverage(a[j])+coverage(b[i])+coverage(b[j])+2)/4;
+        }
     }
     const int diameter = 2*radius+1;
     auto blur = [=](const uchar *src, uchar *dst, int length, qsizetype stride) {
@@ -280,13 +288,21 @@ static QImage coastalShadow(const QImage &earth, QRgb land, QRgb sea, int radius
             }
         }
     }
-    for (int y = 0; y < h; ++y) {
+    // Pixel centres are a quarter sample from the nearest half-size texel.
+    auto neighbour = [](int i, int last) {
+        return qBound(0, i/2 + ((i & 1) ? 1 : -1), last);
+    };
+    for (int y = 0; y < height; ++y) {
         const auto *pixels = reinterpret_cast<const QRgb *>(earth.constScanLine(y));
-        const auto *row = mask.constScanLine(qMax(0,y-radius/4));
+        const int v = qMax(0,y-offset);
+        const auto *a = mask.constScanLine(v/2);
+        const auto *b = mask.constScanLine(neighbour(v,h-1));
         auto *out = reinterpret_cast<QRgb *>(shadow.scanLine(y));
-        for (int x = 0; x < w; ++x) {
-            const int alpha = pixels[x] == sea ? qMin(56,(int(row[x])*3)/8) : 0;
-            out[x] = qRgba(0,0,0,alpha);
+        for (int x = 0; x < width; ++x) {
+            if (pixels[x] != sea) { out[x] = 0; continue; }
+            const int i = x/2, j = neighbour(x,w-1);
+            const int value = (9*a[i]+3*a[j]+3*b[i]+b[j]+8)/16;
+            out[x] = qRgba(0,0,0,qMin(56,value*3/8));
         }
     }
     return shadow;
@@ -343,7 +359,7 @@ int benchmarkMetalShadow()
             return 1;
         }
     }
-    qInfo() << "Coastal shadow 3600x1900 (5 runs), identical pixels. CPU"
+    qInfo() << "Coastal shadow 3600x1900 (1800x950 blur, 5 runs), identical pixels. CPU"
             << cpuTime / 5e6 << "ms, Metal" << metalTime / 5e6 << "ms";
     return 0;
 }
