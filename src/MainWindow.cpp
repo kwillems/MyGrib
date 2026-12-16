@@ -2074,10 +2074,12 @@ void MainWindow::slotDateGribChanged_prev()
 //-------------------------------------------------
 void MainWindow::slotDateChooserChanged (time_t date, bool isMoving)
 {
-	if (! isMoving) {
-		menuBar->updateCurrentDate (date);
-		terre->setCurrentDate (date);
-	}
+    menuBar->updateCurrentDate(date);
+    terre->setCurrentDate(date);
+    if (!isMoving) {
+        updateMapBadge(terre->getColorMapData());
+        updateBoardPanel();
+    }
 }
 //-------------------------------------------------
 void MainWindow::slotShowDateChooser (bool b)

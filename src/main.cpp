@@ -276,6 +276,20 @@ int main (int argc, char *argv[])
                 ok = mapSelect && mapSelect->count() == 3 && bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
                     && bar->appearanceMenu->actions().size() == 3;
                 if (ok) {
+                    // Check both directions while the handle is still held down.
+                    auto *slider = timeline->findChild<QSlider *>();
+                    auto *plot = win->findChild<Terrain *>()->getGriddedPlotter();
+                    ok = ok && slider && slider->maximum() > 0 && plot;
+                    if (ok) {
+                        const int start = slider->value();
+                        slider->setSliderDown(true);
+                        for (int index : {start == 0 ? slider->maximum() : 0, start}) {
+                            slider->setSliderPosition(index);
+                            ok = ok && slider->isSliderDown() && bar->cbDatesGrib->currentIndex() == index
+                                && plot->getCurrentDate() == bar->getDateGribById(index);
+                        }
+                        slider->setSliderDown(false);
+                    }
                     const auto previous = Util::getSetting("mainAppearance","auto").toString();
                     for (auto *mode : bar->appearanceMenu->actions()) {
                         mode->trigger();
