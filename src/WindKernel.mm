@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #import <Metal/Metal.h>
 #include "WindMetal.h"
+#include "MapTiming.h"
 #include <QDebug>
 #include <cstring>
 
@@ -88,6 +89,8 @@ QImage dispatchWind(const WindParams &p, const WindAxis *xs, const WindAxis *ys,
                     const float *east, const float *north, qsizetype count, const WindBand *bands)
 {
     @autoreleasepool {
+        auto *timing = MapTiming::active;
+        if (timing) timing->mark(MapTiming::Colours);
         static WindContext ctx;
         if (!ctx.queue) return {};
         const NSUInteger bytes = NSUInteger(p.width)*p.height*4;
@@ -113,11 +116,14 @@ QImage dispatchWind(const WindParams &p, const WindAxis *xs, const WindAxis *ys,
         [encoder dispatchThreadgroups:MTLSizeMake((p.width/2+w-1)/w,(p.height/2+h-1)/h,1)
                 threadsPerThreadgroup:MTLSizeMake(w,h,1)];
         [encoder endEncoding];
+        if (timing) timing->mark(MapTiming::MetalBuffers);
         [command commit];
         [command waitUntilCompleted];
+        if (timing) timing->mark(MapTiming::MetalWait);
         if (command.status != MTLCommandBufferStatusCompleted) return {};
         QImage result(p.width,p.height,QImage::Format_ARGB32);
         if (!result.isNull()) std::memcpy(result.bits(),output.contents,bytes);
+        if (timing) timing->mark(MapTiming::MetalCopy);
         return result;
     }
 }

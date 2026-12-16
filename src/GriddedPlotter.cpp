@@ -465,6 +465,7 @@ void  GriddedPlotter::drawColorMapGeneric_2D (
         if (!layer.isNull()) {
             if (MapTiming::active) MapTiming::active->metalWind = true;
             pnt.drawImage(0,0,layer);
+            if (MapTiming::active) MapTiming::active->mark(MapTiming::WindBlend);
             return;
         }
     }

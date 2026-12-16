@@ -1429,6 +1429,12 @@ QString Terrain::benchmarkMap(bool dutch)
         if (!cached) report += QString(dutch ? " · Metal kustschaduw %1/5" : " · Metal shadow %1/5").arg(shadow);
         else report += QString(dutch ? "\nVaste kaartlagen hergebruikt %1/5" : "\nStatic overlay reused %1/5").arg(hits);
         static constexpr const char *labels[][2] = {
+            {"Weather setup","Weer voorbereiden"}, {"Colour map excl. Metal","Kleurvlak excl. Metal"},
+            {"Metal buffers and encoding","Metal-buffers en opdrachten"}, {"Metal submit and wait","Metal starten en wachten"},
+            {"Metal output copy","Metal-uitvoer kopiëren"}, {"Metal wind blend","Metal-windlaag tekenen"},
+            {"Isobars","Isobaren"}, {"Other contours","Overige isolijnen"},
+            {"Wind arrows/barbs","Windpijlen en windveren"}, {"Waves and currents","Golf- en stromingspijlen"},
+            {"Weather labels","Weerlabels"}, {"Grid and cleanup","GRIB-punten en afronding"},
             {"Shadow overlay","Schaduwlaag"}, {"GRIB mask","GRIB-masker"},
             {"Coastlines","Kustlijnen"}, {"Borders","Landsgrenzen"}, {"Rivers","Rivieren"},
             {"Marine overlay","Maritieme details"}, {"Grid","Raster"}, {"Countries","Landnamen"},
@@ -1445,8 +1451,10 @@ QString Terrain::benchmarkMap(bool dutch)
             {"Composition","Samenvoegen"}
         };
         static_assert(std::size(labels) == MapTiming::Count);
-        report += dutch ? "\nOverig in ms" : "\nOther in ms";
+        report += dutch ? "\nWeer in ms" : "\nWeather in ms";
         for (int k = 0; k < (cached ? MapTiming::Setup : MapTiming::Count); ++k) {
+            if (k == MapTiming::Shadow)
+                report += dutch ? "\nOverig in ms" : "\nOther in ms";
             if (k == MapTiming::Setup)
                 report += dutch ? "\nAchtergrond in ms" : "\nBackground in ms";
             report += k % 2 ? "  ·  " : "\n";

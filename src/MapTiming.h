@@ -8,7 +8,9 @@ struct MapTiming {
     inline static thread_local MapTiming *active = nullptr;
     QElapsedTimer clock;
     qint64 background = 0, weather = 0;
-    enum Step { Shadow, Region, Coast, Borders, Rivers, Marine, Grid, Countries,
+    enum Step { WeatherSetup, Colours, MetalBuffers, MetalWait, MetalCopy, WindBlend,
+                Isobars, OtherLines, WindArrows, WaterArrows, WeatherLabels, WeatherFinish,
+                Shadow, Region, Coast, Borders, Rivers, Marine, Grid, Countries,
                 CitySearch, CityLayout, CityPaint, Cartouche, Copy, Finish,
                 OverlaySetup, OverlayBlend, Setup, Classic, Coordinates, Tiles, Layers, Paths, Urban, Water, Shore,
                 Nautical, Conversion, Relief, Composite, Count };
@@ -16,7 +18,7 @@ struct MapTiming {
     Times times{};
     qint64 last = 0;
 
-    // Checkpoints partition background and foreground, separated by the weather pass.
+    // Checkpoints partition the background, weather and foreground passes.
     void mark(Step step) {
         const auto now = clock.nsecsElapsed();
         times[step] += now - last;

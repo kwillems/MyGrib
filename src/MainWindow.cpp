@@ -36,6 +36,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QClipboard>
+#include <QDialogButtonBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -460,11 +462,21 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
         QApplication::setOverrideCursor(Qt::WaitCursor);
         const QString report = terre->benchmarkMap(nlMap);
         QApplication::restoreOverrideCursor();
-        QMessageBox box(QMessageBox::Information, nlMap ? "Kaartsnelheid" : "Map rendering",
-                        report, QMessageBox::Ok, this);
-        auto *copy = box.addButton(nlMap ? "Kopieer" : "Copy", QMessageBox::ActionRole);
+        QDialog box(this);
+        box.setWindowTitle(nlMap ? "Kaartsnelheid" : "Map rendering");
+        auto *layout = new QVBoxLayout(&box);
+        auto *text = new QPlainTextEdit(report, &box);
+        text->setReadOnly(true);
+        layout->addWidget(text);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, &box);
+        auto *copy = buttons->addButton(nlMap ? "Kopieer" : "Copy", QDialogButtonBox::ActionRole);
+        connect(copy, &QPushButton::clicked, &box, [report] {
+            QApplication::clipboard()->setText(report);
+        });
+        connect(buttons, &QDialogButtonBox::accepted, &box, &QDialog::accept);
+        layout->addWidget(buttons);
+        box.resize(640, 620);
         box.exec();
-        if (box.clickedButton() == copy) QApplication::clipboard()->setText(report);
     });
     for (auto *action : mb->appearanceMenu->actions()) {
         connect(action,&QAction::triggered,this,[this,action]{

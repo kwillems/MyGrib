@@ -639,7 +639,7 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
         pnt.restore();
         auto *timing = MapTiming::active;
         if (timing) {
-            timing->last = timing->clock.nsecsElapsed();
+            timing->mark(MapTiming::WeatherFinish);
             timing->weather = timing->last - timing->background;
         }
 
@@ -708,6 +708,7 @@ void MapDrawer::draw_MeteoData_Gridded
 			( QPainter &pnt, Projection *proj,
 			GriddedPlotter   *plotter )
 {
+	auto *timing = MapTiming::active;
 	setUsedDataCenters.clear ();
 	plotter->draw_CoveredZone (pnt, proj);
 	
@@ -840,7 +841,9 @@ void MapDrawer::draw_MeteoData_Gridded
 	//-------------------------------------------------------
 	// draw complete colored map
 	//-------------------------------------------------------
+    if (timing) timing->mark(MapTiming::WeatherSetup);
 	plotter->draw_ColoredMapPlain (colorMapData, colorMapSmooth,pnt,proj);
+    if (timing) timing->mark(MapTiming::Colours);
     addUsedDataCenterModel (colorMapData, plotter);
 	//-------------------------------------------------------
 
@@ -860,6 +863,7 @@ void MapDrawer::draw_MeteoData_Gridded
 	if (! plotter->hasData (GRB_PRV_THETA_E,linesThetaEAltitude))
 		showLinesThetaE = false;
 
+    if (timing) timing->mark(MapTiming::WeatherSetup);
 	if (showIsobars) {
 		pnt.setPen (isobarsPen);
 		DataCode dtc (GRB_PRESSURE_MSL,LV_MSL,0);
@@ -869,6 +873,7 @@ void MapDrawer::draw_MeteoData_Gridded
         plotter->draw_listIsolines (listIsobars, pnt,proj);
 	}
 
+    if (timing) timing->mark(MapTiming::Isobars);
 	if (showIsotherms0) {
 		pnt.setPen (isotherms0Pen);
 		DataCode dtc (GRB_GEOPOT_HGT,LV_ISOTHERM0,0);
@@ -905,10 +910,12 @@ void MapDrawer::draw_MeteoData_Gridded
         plotter->draw_listIsolines (listLinesThetaE, pnt,proj);
 	}
 
+    if (timing) timing->mark(MapTiming::OtherLines);
 	if (showWaveArrowsType != GRB_TYPE_NOT_DEFINED && hasWaveForArrows) {
 		plotter->draw_WAVES_Arrows (showWaveArrowsType, pnt, proj);
 	}
 	
+	if (timing) timing->mark(MapTiming::WaterArrows);
 	if (showWindArrows && hasWindForArrows) {
 		if (colorMapData.dataType == GRB_PRV_WIND_XY2D || colorMapData.dataType == GRB_WIND_GUST)
             windArrowsColor = QColor(11,38,61);
@@ -916,10 +923,12 @@ void MapDrawer::draw_MeteoData_Gridded
         else windArrowsColor.setAlpha(196);
         plotter->draw_WIND_Arrows (windArrowsAltitude, showBarbules, windArrowsColor, pnt, proj);
 	}
+    if (timing) timing->mark(MapTiming::WindArrows);
 	if (showCurrentArrows && hasCurrentForArrows) {
 		plotter->draw_CURRENT_Arrows (currentArrowsAltitude, currentArrowsColor, pnt, proj);
 	}
 
+    if (timing) timing->mark(MapTiming::WaterArrows);
 	if (showIsobarsLabels && showIsobars) {
 		QColor color (40,40,40);
         plotter->draw_listIsolines_labels (listIsobars, 0.01,0, color, pnt,proj);
@@ -976,6 +985,7 @@ void MapDrawer::draw_MeteoData_Gridded
 	}
 
 	//===================================================
+    if (timing) timing->mark(MapTiming::WeatherLabels);
 	// Grille
 	//===================================================
 	if (showGribGrid) {
