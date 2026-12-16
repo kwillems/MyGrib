@@ -70,3 +70,7 @@ if(APPLE)
     set_tests_properties(metal_wind PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
     set_tests_properties(metal_shadow metal_wind PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 30)
 endif()
+
+add_executable(gribtools_test gribtools.cpp)
+target_link_libraries(gribtools_test PRIVATE Qt6::Core)
+add_test(NAME gribtools COMMAND gribtools_test)

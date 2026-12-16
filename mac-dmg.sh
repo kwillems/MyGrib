@@ -148,7 +148,18 @@ mounted=true
         exit 1
     fi
 )
+mkdir "$stage/Applications" "$stage/home"
+ditto "$stage/mount/MyGrib.app" "$stage/Applications/MyGrib.app"
 hdiutil detach "$stage/mount"
 mounted=false
+(
+    samples="$PWD/tests"
+    cd "$stage/Applications"
+    codesign --verify --deep --strict MyGrib.app
+    for sample in "$samples"/wind.grib{1,2}; do
+        env -i HOME="$stage/home" TMPDIR="${TMPDIR:-/tmp}" PATH=/usr/bin:/bin \
+            ./MyGrib.app/Contents/MacOS/MyGrib --check-startup --check-meteotable "$sample"
+    done
+)
 mv -f "$stage/$name" "$out/$name"
 echo "Verified $out/$name"

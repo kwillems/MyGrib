@@ -121,6 +121,19 @@ shadows (both off by default).
 - The macOS workflow pairs the disk image with source from the same
   commit. See [source for binary releases](#source-for-binary-releases).
 
+### GRIB files in 1.0.0-beta.2
+
+**File → Recent GRIB files** lists the last 15 files you opened. **Forget**
+keeps the file on disk. Close the active file before moving it to the Trash.
+
+The [OpenGribs download service](https://github.com/opengribs/XyGrib/issues/326)
+reported an outage during testing. Select an area on the map and choose
+**File → Request GFS via Saildocs**. Check the coordinates and send the email
+yourself. [Saildocs](https://www.saildocs.com/gribinfo) will receive your email
+address and selected area. Save the attachment and open it in MyGrib.
+The request covers wind and pressure on a 0.5° grid every three hours
+through 72 hours.
+
 ## Example forecast for the IJsselmeer
 
 Open a forecast covering the IJsselmeer and select **Wind**.

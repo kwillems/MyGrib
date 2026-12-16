@@ -123,6 +123,20 @@ windkleuren en kustschaduw (standaard uit).
 - De macOS-workflow bewaart de DMG en de [broncode](#broncode-bij-releases)
   van dezelfde commit samen.
 
+### GRIB-bestanden in 1.0.0-beta.2
+
+**Bestand → Recente GRIB-bestanden** toont de laatste 15 geopende bestanden.
+**Uit lijst halen** laat het bestand op schijf staan. Sluit een geopend bestand
+voordat je het via dit venster naar de prullenmand verplaatst.
+
+De [OpenGribs-downloadserver](https://github.com/opengribs/XyGrib/issues/326)
+meldde tijdens het testen een storing. Selecteer een gebied op de kaart en
+kies **Bestand → GFS aanvragen via Saildocs**. Controleer de coördinaten en
+verstuur de aanvraag zelf per e-mail. [Saildocs](https://www.saildocs.com/gribinfo)
+ontvangt dan je e-mailadres en het gebied. Sla de bijlage op en open die in
+MyGrib. De aanvraag betreft wind en luchtdruk op een raster van 0,5°,
+elke drie uur tot 72 uur vooruit.
+
 ## Voorbeeld op het IJsselmeer
 
 Open een GRIB-bestand voor het IJsselmeer en kies **Wind**. Sleep de

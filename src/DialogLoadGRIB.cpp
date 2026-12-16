@@ -20,6 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cassert>
 
 #include <QMessageBox>
+#include <QSaveFile>
 #include <QTabWidget>
 
 #include "DialogLoadGRIB.h"
@@ -40,6 +41,7 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
         globalDial->slotAtmModelSettings();
         globalDial->slotWaveModelSettings();
     }
+    globalDial->savedFileName.clear();
 	globalDial->setZone (x0, y0, x1, y1);
 	globalDial->exec ();
 	globalDial->saveParametersSettings ();
@@ -227,22 +229,13 @@ void DialogLoadGRIB::slotGribDataReceived (QByteArray *content, QString fileName
                  tr("Save GRIB file"), path+fi.fileName());
 	if (fileName != "")
     {
-        QFile saveFile (fileName);
-        bool ok;
-        qint64 nb = 0;
-        ok = saveFile.open(QIODevice::WriteOnly);
-        if (ok) {
-            nb = saveFile.write(*content);
-            if (nb > 0) {
-            	QFileInfo info(saveFile);
-				Util::setSetting("gribFilePath", info.absolutePath() );
-                saveFile.close();
-            }
-        }
-        if (ok && nb>0) {
-            loadInProgress = false;
-            btCancel->setText(tr("Cancel"));
-            btOK->setEnabled(true);
+        QSaveFile saveFile(fileName);
+        loadInProgress = false;
+        btCancel->setText(tr("Cancel"));
+        btOK->setEnabled(true);
+        if (!content->isEmpty() && saveFile.open(QIODevice::WriteOnly)
+            && saveFile.write(*content) == content->size() && saveFile.commit()) {
+            Util::setSetting("gribFilePath", QFileInfo(fileName).absolutePath());
 			savedFileName = fileName;
             accept();
         }
@@ -266,10 +259,12 @@ void DialogLoadGRIB::slotGribLoadError (const QString& error)
 	setCursor(oldcursor);
     if (! loadInProgress)
         return;
-    QString s;
-    QMessageBox::critical (this,
-                    tr("Error"),
-                    tr("Error: ") + error );
+    QMessageBox message(QMessageBox::Critical, tr("Error"), error, QMessageBox::Ok, this);
+    message.setTextFormat(Qt::PlainText);
+    message.setInformativeText(QLocale().language() == QLocale::Dutch
+        ? "Probeer voor GFS ook Bestand → GFS aanvragen via Saildocs."
+        : "For GFS, try File → Request GFS via Saildocs.");
+    message.exec();
     
     loadInProgress = false;
     btCancel->setText(tr("Cancel"));

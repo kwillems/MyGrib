@@ -268,7 +268,8 @@ void FileLoaderGRIB::getGribFile(
 //                            << "&client=" << Version::getCompleteName()
 
         QNetworkRequest request = Util::makeNetworkRequest ("http://"+Util::getServerName()+page);
-		reply_step1 = networkManager->get (request);
+		request.setTransferTimeout(60000);
+        reply_step1 = networkManager->get (request);
 		connect (reply_step1, SIGNAL(downloadProgress (qint64,qint64)), 
 				 this, SLOT(downloadProgress (qint64,qint64)));
 		connect (reply_step1, SIGNAL(errorOccurred(QNetworkReply::NetworkError)),
@@ -320,6 +321,11 @@ DBG("slotFinished_step1");
         QJsonDocument jsondoc = QJsonDocument::fromJson(data);
         QJsonObject jsondata = jsondoc.object();
 
+        if (!jsondata["status"].isBool()) {
+            downloadError = true;
+            emit signalGribLoadError(tr("Invalid reply from OpenGribs."));
+            return;
+        }
         bool status = jsondata["status"].toBool();
         // if the result is valid the status is true and the message contains object
         // with name, size and checksum
@@ -348,6 +354,7 @@ DBG("slotFinished_step1");
             emit signalGribStartLoadData();            
 			QNetworkRequest request;
             request.setUrl (QUrl(fileName));
+            request.setTransferTimeout(60000);
             reply_step2 = networkManager->get (request);
 			connect (reply_step2, SIGNAL(downloadProgress (qint64,qint64)), 
 					 this, SLOT(downloadProgress (qint64,qint64)));

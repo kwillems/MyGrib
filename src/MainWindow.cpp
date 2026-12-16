@@ -21,6 +21,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <cmath>
 
 #include <QApplication>
+#include "GribTools.h"
+#include <QClipboard>
+#include <QListWidget>
+#include <QDialogButtonBox>
 #include <QPushButton>
 #include <QGridLayout>
 #include <QStatusBar>
@@ -253,6 +257,94 @@ void MainWindow::connectSignals()
     connect(mb->ac_showSkewtDiagram, SIGNAL(triggered()), this, SLOT(slotShowSkewtDiagram()));
 
     connect(mb->acFile_Open, SIGNAL(triggered()), this, SLOT(slotFile_Open()));
+    const bool dutch = QLocale().language() == QLocale::Dutch;
+    auto *recent = new QAction(dutch ? "Recente GRIB-bestanden…" : "Recent GRIB files…", mb);
+    recent->setObjectName("recentGribFiles");
+    mb->menuFile->insertAction(mb->acFile_Close, recent);
+    connect(recent, &QAction::triggered, this, [this,dutch,recent] {
+        QDialog dialog(this);
+        dialog.setWindowTitle(recent->text());
+        auto *layout = new QVBoxLayout(&dialog);
+        auto *list = new QListWidget(&dialog);
+        layout->addWidget(list);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close);
+        layout->addWidget(buttons);
+        auto *open = buttons->addButton(dutch ? "Openen" : "Open", QDialogButtonBox::ActionRole);
+        auto *forget = buttons->addButton(dutch ? "Uit lijst halen" : "Forget", QDialogButtonBox::ActionRole);
+        auto *trash = buttons->addButton(dutch ? "Naar prullenmand…" : "Move to Trash…", QDialogButtonBox::ActionRole);
+        auto paths = Util::getSetting("recentGribs",QStringList()).toStringList();
+        auto refresh = [&] {
+            const int row = list->currentRow();
+            const bool valid = row >= 0 && row < paths.size();
+            const QFileInfo info(valid ? paths[row] : QString());
+            open->setEnabled(valid && info.isFile());
+            forget->setEnabled(valid);
+            trash->setEnabled(valid && info.isFile() && !info.isSymLink() &&
+                              info != QFileInfo(gribFileName));
+        };
+        connect(list,&QListWidget::currentRowChanged,&dialog,refresh);
+        list->addItems(paths);
+        list->setCurrentRow(0);
+        refresh();
+        connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+        connect(open,&QPushButton::clicked,&dialog,&QDialog::accept);
+        connect(list,&QListWidget::itemActivated,open,&QPushButton::click);
+        auto remove = [&] {
+            const int row = list->currentRow();
+            if (row < 0) return;
+            paths.removeAt(row);
+            delete list->takeItem(row);
+            Util::setSetting("recentGribs", paths);
+            refresh();
+        };
+        connect(forget,&QPushButton::clicked,&dialog,remove);
+        connect(trash,&QPushButton::clicked,&dialog,[&] {
+            const auto path = paths.at(list->currentRow());
+            QMessageBox ask(QMessageBox::Question,trash->text(),
+                (dutch ? "Bestand naar de prullenmand verplaatsen?\n" : "Move file to Trash?\n") + path,
+                QMessageBox::Yes | QMessageBox::Cancel,&dialog);
+            ask.setTextFormat(Qt::PlainText);
+            ask.setDefaultButton(QMessageBox::Cancel);
+            if (ask.exec() != QMessageBox::Yes) return;
+            QFileInfo info(path);
+            if (!info.isFile() || info.isSymLink() || info == QFileInfo(gribFileName) ||
+                !QFile::moveToTrash(path)) {
+                QMessageBox::warning(&dialog,trash->text(),dutch ? "Verplaatsen mislukt." : "Could not move file.");
+                return;
+            }
+            remove();
+        });
+        dialog.resize(700,360);
+        if (dialog.exec() == QDialog::Accepted && list->currentRow() >= 0)
+            openMeteoDataFile(paths.at(list->currentRow()));
+    });
+
+    auto *mail = new QAction(dutch ? "GFS aanvragen via Saildocs…" : "Request GFS via Saildocs…",mb);
+    mb->menuFile->insertAction(mb->acFile_GribServerStatus,mail);
+    connect(mail,&QAction::triggered,this,[this,dutch,mail] {
+        double w,s,e,n;
+        const QString request = terre->getSelectedRectangle(&w,&s,&e,&n)
+            ? GribTools::saildocs(w,s,e,n) : QString();
+        if (request.isEmpty()) {
+            QMessageBox::information(this,mail->text(),dutch ?
+                "Selecteer een gebied dat de datumgrens niet kruist." :
+                "Select an area that does not cross the date line.");
+            return;
+        }
+        QMessageBox preview(QMessageBox::Information,mail->text(),
+            (dutch ? "Wind en luchtdruk voor 72 uur. Verstuur de aanvraag zelf naar query@saildocs.com.\n\n"
+                   : "Wind and pressure for 72 hours. Send the request yourself to query@saildocs.com.\n\n")
+            + request,QMessageBox::Cancel,this);
+        preview.setTextInteractionFlags(Qt::TextSelectableByMouse);
+        auto *compose = preview.addButton(dutch ? "Mail opstellen" : "Compose email",QMessageBox::AcceptRole);
+        auto *copy = preview.addButton(dutch ? "Aanvraag kopiëren" : "Copy request",QMessageBox::ActionRole);
+        preview.exec();
+        if (preview.clickedButton() == copy) QApplication::clipboard()->setText(request);
+        if (preview.clickedButton() == compose && !QDesktopServices::openUrl(QUrl::fromEncoded(
+                "mailto:query@saildocs.com?subject=GRIB&body=" + QUrl::toPercentEncoding(request))))
+            QMessageBox::warning(this,mail->text(),dutch ? "Mail openen mislukt. Kopieer de aanvraag." :
+                                  "Could not open mail. Copy the request instead.");
+    });
     connect(mb->acFile_Close, SIGNAL(triggered()), this, SLOT(slotFile_Close()));
     connect(mb->acFile_NewInstance, SIGNAL(triggered()), this, SLOT(slotGenericAction()));
     connect(mb->acFile_Load_GRIB, SIGNAL(triggered()), this, SLOT(slotFile_Load_GRIB()));
@@ -1347,6 +1439,8 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 			menuBar->updateListeDates (plotter->getListDates(),
 									   plotter->getCurrentDate() );
 			gribFileName = fileName;
+            Util::setSetting("recentGribs", GribTools::remember(
+                Util::getSetting("recentGribs",QStringList()).toStringList(), QFileInfo(fileName).absoluteFilePath()));
 
 			menuBar->acView_DuplicateFirstCumulativeRecord->setEnabled (true);
 			menuBar->acView_InterpolateMissingRecords->setEnabled (true);
