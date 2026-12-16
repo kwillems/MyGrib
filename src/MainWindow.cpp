@@ -833,6 +833,10 @@ void MainWindow::createToolBar ()
             terre->chooseWindStyle(i);
         });
     }
+    styles->addSeparator();
+    auto *windOptions = styles->addAction(nl ? "Instellingen…" : "Settings…");
+    windOptions->setObjectName("windStyleSettings");
+    connect(windOptions,&QAction::triggered,this,[this,nl]{ terre->editWindOptions(nl); });
     auto *shadow = menuBar->menuMap->addAction(nl ? "Kustschaduw" : "Coastal shadow");
     shadow->setObjectName("coastShadowAction");
     shadow->setCheckable(true);

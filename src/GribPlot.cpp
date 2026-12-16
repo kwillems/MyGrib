@@ -267,14 +267,14 @@ void GribPlot::draw_WIND_Arrows (
             if (polar) return {-u*sin(v*M_PI/180.),u*cos(v*M_PI/180.)};
             return {u,-v};
         };
-        const int count = int(qMin<qint64>(5000,qint64(W)*H/750));
+        const int count = int(qMin<qint64>(5000,qint64(W)*H/750)*(symbols.options.density+1)/2);
         symbols.particles.reserve(count);
         for (int n=0;n<count;++n) {
             i=coord(W);
             j=coord(H);
             symbols.trace(QPointF(i,j),velocity);
         }
-        return;
+        if (!symbols.options.barbs) return;
     }
     if (draw_on_grid)
     {	// Flèches uniquement sur les points de la grille

@@ -10,12 +10,13 @@ namespace {
 constexpr auto shader = R"MSL(
 #include <metal_stdlib>
 using namespace metal;
-struct SampleData { float2 path[13]; float phase,padding; };
+struct SampleData { float2 path[15]; float phase,padding; };
 float2 trailPoint(device const SampleData &s, float step) {
-    int i = clamp(int(step),0,11);
+    step += 2.0;
+    int i = clamp(int(step),0,13);
     return mix(s.path[i],s.path[i+1],step-float(i));
 }
-struct ViewData { float width,height,time,density; };
+struct ViewData { float width,height,time,density,spacing,opacity; };
 struct TrailVertex {
     float4 position [[position]];
     float2 local;
@@ -29,9 +30,9 @@ vertex TrailVertex trailVertex(uint corner [[vertex_id]], uint instance [[instan
     device const SampleData &s = samples[instance/4];
     float k = float(instance%4);
     float phase = fract(view.time+s.phase);
-    float stepIndex = 4.0+8.0*phase-k;
+    float stepIndex = 4.0+8.0*phase-k*view.spacing;
     float2 head = trailPoint(s,stepIndex);
-    float2 delta = head-trailPoint(s,stepIndex-1.0);
+    float2 delta = head-trailPoint(s,stepIndex-view.spacing);
     float extent = length(delta);
     float2 axis = delta/max(extent,0.0001);
     float2 normal = float2(-axis.y,axis.x);
@@ -43,7 +44,7 @@ vertex TrailVertex trailVertex(uint corner [[vertex_id]], uint instance [[instan
     outVertex.position = float4(2.0*pt.x/view.width-1.0,1.0-2.0*pt.y/view.height,0.0,1.0);
     outVertex.local = local;
     outVertex.extent = extent;
-    outVertex.opacity = (205.0-56.0*k)/255.0 * min(1.0,5.0*min(phase,1.0-phase));
+    outVertex.opacity = (205.0-56.0*k)/255.0 * view.opacity * min(1.0,5.0*min(phase,1.0-phase));
     outVertex.density = view.density;
     return outVertex;
 }
@@ -89,7 +90,7 @@ struct TrailRenderer {
         queue = [device newCommandQueue];
     }
 
-    bool draw(QPainter &p, QSize view, float time, const QVector<WindSymbols::Particle> &particles) {
+    bool draw(QPainter &p, QSize view, float time, const WindSymbols::Options &options, const QVector<WindSymbols::Particle> &particles) {
         if (!queue || failed || view.isEmpty()) return false;
         const qreal ratio = p.device()->devicePixelRatioF();
         const QSize pixels(qCeil(view.width()*ratio),qCeil(view.height()*ratio));
@@ -103,22 +104,23 @@ struct TrailRenderer {
             image = QImage(pixels,QImage::Format_ARGB32_Premultiplied);
             if (!texture || image.isNull()) return false;
         }
-        struct alignas(8) SampleData { float path[13][2]; float phase,padding; };
-        static_assert(sizeof(SampleData)==112);
+        struct alignas(8) SampleData { float path[15][2]; float phase,padding; };
+        static_assert(sizeof(SampleData)==128);
         const NSUInteger bytes = particles.size()*sizeof(SampleData);
         if (!inputs || inputs.length<bytes)
             inputs = [device newBufferWithLength:bytes options:MTLResourceStorageModeShared];
         if (!inputs) return false;
         auto *dst = static_cast<SampleData *>(inputs.contents);
         for (const auto &s : particles) {
-            for (int i=0;i<13;++i) {
+            for (int i=0;i<15;++i) {
                 dst->path[i][0] = float(s.path[i].x());
                 dst->path[i][1] = float(s.path[i].y());
             }
             dst->phase = float(s.phase);
             ++dst;
         }
-        const float params[] = {float(pixels.width()/ratio),float(pixels.height()/ratio),time,float(ratio)};
+        const float params[] = {float(pixels.width()/ratio),float(pixels.height()/ratio),time,float(ratio),
+                                float(options.spacing()),float(options.opacity())};
         auto pass = [MTLRenderPassDescriptor renderPassDescriptor];
         auto color = pass.colorAttachments[0];
         color.texture = texture;
@@ -155,6 +157,6 @@ bool WindSymbols::drawMetal(QPainter &p, QSize view, double time) const
 {
     @autoreleasepool {
         static thread_local TrailRenderer renderer;
-        return renderer.draw(p,view,float(time),particles);
+        return renderer.draw(p,view,float(time),options,particles);
     }
 }

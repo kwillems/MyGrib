@@ -51,6 +51,7 @@ public:
 	void    setCurrentDate (time_t t);
 	time_t  getCurrentDate ();
     
+    void editWindOptions(bool nl);
     void chooseWindStyle(int index);
     QString benchmarkMap(bool dutch);
     MapDrawer   *getDrawer()      {return drawer;}

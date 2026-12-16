@@ -44,6 +44,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QKeyEvent>
 #include <QWindow>
 #include <QComboBox>
+#include <QDialogButtonBox>
+#include <QCheckBox>
+#include <QPushButton>
 #include <QTemporaryDir>
 #include "Settings.h"
 #include "Version.h"
@@ -396,6 +399,42 @@ int main (int argc, char *argv[])
                         ok = ok && trail.position(8) == QPointF(100,100)
                             && trail.position(12) == QPointF(120,106)
                             && trail.position(9.5) == QPointF(107.5,100.5);
+                    }
+                    auto *settings = bar->menuMap->findChild<QAction *>("windStyleSettings");
+                    ok = ok && settings;
+                    for (int pass=0;settings && pass<3;++pass) {
+                        QTimer::singleShot(0,terrain,[&] {
+                            auto *box = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+                            if (!box) { ok = false; return; }
+                            auto choices = box->findChildren<QComboBox *>();
+                            auto *slider = box->findChild<QSlider *>();
+                            auto *barbs = box->findChild<QCheckBox *>();
+                            auto *buttons = box->findChild<QDialogButtonBox *>();
+                            if (choices.size()!=4 || !slider || !barbs || !buttons) {
+                                ok = false;
+                                box->reject();
+                                return;
+                            }
+                            if (pass == 2) {
+                                ok = ok && slider->value()==35 && barbs->isChecked();
+                                for (auto *button : buttons->buttons())
+                                    if (buttons->buttonRole(button)==QDialogButtonBox::ResetRole) button->click();
+                            } else {
+                                for (auto *choice : choices) choice->setCurrentIndex(choice->count()==2 ? 0 : 2);
+                                slider->setValue(35);
+                                barbs->setChecked(true);
+                                terrain->grab();
+                                auto &preview = terrain->getGriddedPlotter()->symbols;
+                                ok = ok && preview.style == WindSymbols::Dynamic && !preview.particles.isEmpty()
+                                    && preview.options.barbs && preview.options.duration()==1200
+                                    && preview.options.spacing()==1.5 && preview.options.fps==30;
+                            }
+                            if (pass) box->accept(); else box->reject();
+                        });
+                        settings->trigger();
+                        const auto &saved = terrain->getGriddedPlotter()->symbols.options;
+                        ok = ok && saved.transparency == (pass==1 ? 35 : 0)
+                            && saved.fps == (pass==1 ? 30 : 60) && saved.barbs == (pass==1);
                     }
                     const auto classic = terrain->grab().toImage();
                     for (int i : {1,2,0}) {

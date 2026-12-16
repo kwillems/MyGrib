@@ -7,12 +7,20 @@
 struct WindSymbols {
     enum Style { Classic, Maritime, Dynamic };
     Style style = Classic;
-    // Four history segments plus eight steps of motion over 1.8 seconds.
+    struct Options {
+        int density = 1, length = 1, speed = 1, transparency = 0, fps = 60;
+        bool barbs = false;
+        int duration() const { return 3600/(speed+1); }
+        double spacing() const { return (length+1)*.5; }
+        double opacity() const { return 1.-transparency/100.; }
+    } options;
+    // Two extra upstream samples for long trails. Logical steps run from -2 to 12.
     struct Particle {
-        QPointF path[13];
+        QPointF path[15];
         double phase;
         QPointF position(double step) const {
-            const int i = qBound(0,int(step),11);
+            step += 2;
+            const int i = qBound(0,int(step),13);
             return path[i]+(path[i+1]-path[i])*(step-i);
         }
     };
@@ -35,17 +43,17 @@ struct WindSymbols {
     template<class Field>
     void trace(QPointF at, Field velocity) {
         Particle s;
-        s.path[8] = at;
+        s.path[10] = at;
         for (int dir : {-1,1}) {
             QPointF point = at;
             bool valid = true;
-            for (int i=8+dir; i>=0 && i<=12; i+=dir) {
+            for (int i=10+dir; i>=0 && i<=14; i+=dir) {
                 if (valid) {
                     const QPointF wind = velocity(point);
                     const double speed = std::hypot(wind.x(),wind.y());
                     valid = std::isfinite(speed) && speed >= 0.1;
                     if (valid) point += wind*(dir*qMin(1.,12.5/speed));
-                    else if (i == 7) return;
+                    else if (i == 9) return;
                 }
                 s.path[i] = point;
             }
@@ -59,7 +67,7 @@ struct WindSymbols {
     void animate(QPainter &p, QSize view) {
         usedMetal = false;
         if (particles.isEmpty()) return;
-        const double time = testPhase >= 0 ? testPhase : (clock.elapsed()%1800)/1800.;
+        const double time = testPhase >= 0 ? testPhase : double(clock.elapsed()%options.duration())/options.duration();
 #ifdef Q_OS_MACOS
         if (useMetal && drawMetal(p,view,time)) {
             usedMetal = true;
@@ -77,9 +85,9 @@ struct WindSymbols {
             const double fade = qMin(1.,5.*qMin(phase,1.-phase));
             const double step = 4+8*phase;
             for (int k=0;k<4;++k) {
-                const auto a = s.position(step-k), b = s.position(step-k-1);
+                const auto a = s.position(step-k*options.spacing()), b = s.position(step-(k+1)*options.spacing());
                 if (a == b) continue;
-                pen.setColor(QColor(255,255,255,int((205-56*k)*fade)));
+                pen.setColor(QColor(255,255,255,int((205-56*k)*fade*options.opacity())));
                 p.setPen(pen);
                 p.drawLine(a,b);
             }

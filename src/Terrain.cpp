@@ -16,6 +16,14 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QCheckBox>
+#include <QSlider>
+#include <QComboBox>
+#include <QLabel>
+#include <QPushButton>
 #include "MapTiming.h"
 #include <QScopedValueRollback>
 #include <iostream>
@@ -520,6 +528,110 @@ void Terrain::setDrawCurrentArrows (bool b) {
     }
 }
 //-------------------------------------------------------
+static WindSymbols::Options loadWindOptions()
+{
+    auto index = [](const char *key) { return qBound(0,Util::getSetting(key,1).toInt(),2); };
+    return {index("particleDensity"),index("particleLength"),index("particleSpeed"),
+            qBound(0,Util::getSetting("particleTransparency",0).toInt(),100),
+            Util::getSetting("particleFps",60).toInt()==30 ? 30 : 60,
+            Util::getSetting("particleBarbs",false).toBool()};
+}
+
+void Terrain::editWindOptions(bool nl)
+{
+    QDialog box(this);
+    box.setWindowTitle(nl ? "Dynamische wind" : "Animated wind");
+    auto *form = new QFormLayout(&box);
+    auto combo = [&](QString label, QStringList items) {
+        auto *c = new QComboBox;
+        c->addItems(items);
+        form->addRow(label,c);
+        return c;
+    };
+    auto *density = combo(nl ? "Dichtheid" : "Density",
+                          {nl ? "Weinig" : "Low", nl ? "Normaal" : "Normal", nl ? "Veel" : "High"});
+    auto *length = combo(nl ? "Spoorlengte" : "Trail length",
+                         {nl ? "Kort" : "Short", nl ? "Normaal" : "Normal", nl ? "Lang" : "Long"});
+    auto *speed = combo(nl ? "Bewegingssnelheid" : "Motion speed", {"50%", "100%", "150%"});
+    auto *alpha = new QSlider(Qt::Horizontal);
+    alpha->setRange(0,100);
+    auto *percent = new QLabel;
+    auto *row = new QHBoxLayout;
+    row->addWidget(alpha);
+    row->addWidget(percent);
+    form->addRow(nl ? "Transparantie" : "Transparency",row);
+    auto *fps = combo(nl ? "Beeldfrequentie" : "Frame rate", {"30 fps","60 fps"});
+    auto *barbs = new QCheckBox(nl ? "Ook klassieke windveren tonen" : "Also show classic wind barbs");
+    form->addRow(barbs);
+    form->addRow(new QLabel(nl ? "Deze instellingen gelden voor de stijl Dynamisch."
+                              : "These settings apply to the Dynamic style."));
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    auto *reset = buttons->addButton(nl ? "Standaardwaarden" : "Restore defaults",QDialogButtonBox::ResetRole);
+    form->addRow(buttons);
+    connect(buttons,&QDialogButtonBox::accepted,&box,&QDialog::accept);
+    connect(buttons,&QDialogButtonBox::rejected,&box,&QDialog::reject);
+
+    const auto original = loadWindOptions();
+    const bool arrows = drawer->showWindArrows, feathers = drawer->showBarbules;
+    const auto style = griddedPlot ? griddedPlot->symbols.style : WindSymbols::Classic;
+    auto current = [&] {
+        return WindSymbols::Options{density->currentIndex(),length->currentIndex(),speed->currentIndex(),
+                                    alpha->value(),fps->currentIndex() ? 60 : 30,barbs->isChecked()};
+    };
+    bool loading = false;
+    auto preview = [&] {
+        if (loading) return;
+        percent->setText(QString::number(alpha->value())+"%");
+        if (!griddedPlot) return;
+        auto &symbols = griddedPlot->symbols;
+        auto options = current();
+        if (symbols.options.fps != options.fps) lastPaint = 0;
+        mustRedraw |= !drawer->showWindArrows || !drawer->showBarbules ||
+                      symbols.style != WindSymbols::Dynamic || symbols.options.density != options.density ||
+                      symbols.options.barbs != options.barbs;
+        drawer->showWindArrows = drawer->showBarbules = true;
+        symbols.style = WindSymbols::Dynamic;
+        symbols.options = options;
+        update();
+    };
+    auto populate = [&](WindSymbols::Options o) {
+        loading = true;
+        density->setCurrentIndex(o.density);
+        length->setCurrentIndex(o.length);
+        speed->setCurrentIndex(o.speed);
+        alpha->setValue(o.transparency);
+        fps->setCurrentIndex(o.fps == 60);
+        barbs->setChecked(o.barbs);
+        loading = false;
+        preview();
+    };
+    for (auto *c : {density,length,speed,fps})
+        connect(c,&QComboBox::currentIndexChanged,&box,preview);
+    connect(alpha,&QSlider::valueChanged,&box,preview);
+    connect(barbs,&QCheckBox::toggled,&box,preview);
+    connect(reset,&QPushButton::clicked,&box,[&]{ populate({}); });
+    populate(original);
+    const bool save = box.exec() == QDialog::Accepted;
+    const auto options = save ? current() : original;
+    if (save) {
+        Util::setSetting("particleDensity",options.density);
+        Util::setSetting("particleLength",options.length);
+        Util::setSetting("particleSpeed",options.speed);
+        Util::setSetting("particleTransparency",options.transparency);
+        Util::setSetting("particleFps",options.fps);
+        Util::setSetting("particleBarbs",options.barbs);
+    }
+    drawer->showWindArrows = arrows;
+    drawer->showBarbules = feathers;
+    if (griddedPlot) {
+        griddedPlot->symbols.style = style;
+        griddedPlot->symbols.options = options;
+    }
+    lastPaint = 0;
+    mustRedraw = true;
+    update();
+}
+
 void Terrain::chooseWindStyle(int index)
 {
     Util::setSetting("windSymbolStyle",index);
@@ -818,6 +930,7 @@ FileDataType Terrain::loadMeteoDataFile (const QString& fileName, bool zoom)
 	taskProgress->setVisible (false);
 	
 	griddedPlot = griddedPlot_Temp;
+    if (griddedPlot) griddedPlot->symbols.options = loadWindOptions();
     if (griddedPlot) griddedPlot->symbols.style = WindSymbols::Style(
         qBound(0,Util::getSetting("windSymbolStyle",0).toInt(),2));
 	if (ok) {	// initializes data plotter
@@ -1336,7 +1449,7 @@ void Terrain::paintEvent(QPaintEvent *)
                 if (!griddedPlot->symbols.particles.isEmpty()) {
                     // Absolute deadlines account for render time and timer jitter.
                     const qint64 now = frameClock.nsecsElapsed();
-                    constexpr qint64 period = 1000000000LL/60;
+                    const qint64 period = 1000000000LL/griddedPlot->symbols.options.fps;
                     if (!lastPaint || now-lastPaint > 250000000) {
                         nextFrame = fpsStart = now;
                         frameCount = 0;
@@ -1445,8 +1558,8 @@ QString Terrain::benchmarkMap(bool dutch)
                                      "%1 × %2 pixels, mean of 5 draws").arg(target.width()).arg(target.height());
     if (griddedPlot->symbols.style == WindSymbols::Dynamic && windFps > 0
         && frameClock.nsecsElapsed()-lastPaint < 500000000)
-        report += QString(dutch ? "\nLive kaartweergave %1 fps · doel 60 fps"
-                                : "\nLive map paints %1 fps · target 60 fps").arg(windFps,0,'f',1);
+        report += QString(dutch ? "\nLive kaartweergave %1 fps · doel %2 fps"
+                                : "\nLive map paints %1 fps · target %2 fps").arg(windFps,0,'f',1).arg(griddedPlot->symbols.options.fps);
     for (bool cached : {false,true}) {
         qint64 total = 0, base = 0, weather = 0;
         MapTiming::Times parts{};
