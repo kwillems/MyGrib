@@ -26,6 +26,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QScreen>
 #include <QTranslator>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QHash>
 #include <QMessageBox>
 #include <QImageWriter>
@@ -357,11 +358,15 @@ int main (int argc, char *argv[])
                     QTimer::singleShot(160, &loop, &QEventLoop::quit);
                     loop.exec();
                     terrain->grab();
+                    const double initialScale = terrain->getProjection()->getScale();
                     terrain->slot_Zoom_In();
+                    const double intermediate = terrain->getProjection()->getScale();
+                    ok = ok && intermediate > initialScale && intermediate < initialScale * 1.3;
                     ok = ok && settle && settle->isActive() && !terrain->grab().isNull();
-                    QTimer::singleShot(220, &loop, &QEventLoop::quit);
+                    QTimer::singleShot(360, &loop, &QEventLoop::quit);
                     loop.exec();
                     ok = ok && settle && !settle->isActive() && !terrain->grab().isNull();
+                    ok = ok && qFuzzyCompare(terrain->getProjection()->getScale(), initialScale * 1.3);
                     // A zoom-out must render map pixels in the newly exposed margins.
                     const QPalette original = terrain->palette();
                     QPalette sentinel = original;
@@ -373,9 +378,22 @@ int main (int argc, char *argv[])
                     for (int x : {3, preview.width()-4})
                         ok = ok && preview.pixelColor(x, preview.height()/2) != QColor(Qt::magenta);
                     terrain->setPalette(original);
-                    QTimer::singleShot(220, &loop, &QEventLoop::quit);
+                    QTimer::singleShot(360, &loop, &QEventLoop::quit);
                     loop.exec();
-                    ok = ok && settle && !settle->isActive();
+                    ok = ok && settle && !settle->isActive()
+                        && qFuzzyCompare(terrain->getProjection()->getScale(), initialScale);
+                    auto wheel = [terrain](int delta) {
+                        QWheelEvent event(QPointF(50,50), QPointF(50,50), {}, QPoint(0,delta),
+                                          Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
+                        QCoreApplication::sendEvent(terrain, &event);
+                    };
+                    wheel(120);
+                    const double turningPoint = terrain->getProjection()->getScale();
+                    wheel(-120);
+                    QTimer::singleShot(360, &loop, &QEventLoop::quit);
+                    loop.exec();
+                    ok = ok && turningPoint > initialScale && !settle->isActive()
+                        && terrain->getProjection()->getScale() < turningPoint;
                     if (QCoreApplication::arguments().contains("--check-wind-default")) {
                         auto *drawer = win->findChild<Terrain *>()->getDrawer();
                         if (wind->isChecked()) wind->trigger();

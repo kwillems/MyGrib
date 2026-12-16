@@ -27,6 +27,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMessageBox>
 
 #include "Terrain.h"
+#include <cmath>
 #include "Orthodromie.h"
 #include "Font.h"
 #include "DataQString.h"
@@ -55,13 +56,17 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
     
     timerZoomWheel = new QTimer(this);
     assert(timerZoomWheel);
-    timerZoomWheel->setSingleShot(true);
+    timerZoomWheel->setTimerType(Qt::PreciseTimer);
+    timerZoomWheel->setInterval(16);
     connect(timerZoomWheel, SIGNAL(timeout()), this, SLOT(slotTimerZoomWheel()));
-    deltaZoomWheel = 1.0;
+
     settleMap.setSingleShot(true);
     settleMap.setObjectName("mapSettle");
     settleMap.setParent(this);
-    connect(&settleMap, &QTimer::timeout, this, [this] { setProjection(this->proj); });
+    connect(&settleMap, &QTimer::timeout, this, [this] {
+        if (timerZoomWheel->isActive()) settleMap.start(90);
+        else setProjection(this->proj);
+    });
     
 	//---------------------------------------------------
 	drawer = new MapDrawer(gshhsReader);
@@ -234,6 +239,13 @@ void Terrain::indicateWaitingMap()
 //-------------------------------------------------------
 void Terrain::setProjection(Projection *proj)
 { 
+    timerZoomWheel->stop();
+    remainingZoom = 0;
+    commitView(proj);
+}
+
+void Terrain::commitView(Projection *proj)
+{
     indicateWaitingMap();
     settleMap.stop();
     motionOverview = {};
@@ -928,25 +940,35 @@ void  Terrain::keyReleaseEvent (QKeyEvent *e)
 void Terrain::previewMotion(QPointF shift, double factor)
 {
     if (!drawer->imgAll || isResizing) {
-        setProjection(proj);
+        commitView(proj);
         return;
     }
     previewOffset = previewOffset * factor + shift;
     previewScale *= factor;
     if (previewScale < 0.55 || previewScale > 2.5 ||
         qAbs(previewOffset.x()) > width() / 2 || qAbs(previewOffset.y()) > height() / 2) {
-        setProjection(proj);
+        commitView(proj);
         return;
     }
-    settleMap.start(120);
+    settleMap.start(90);
     update();
 }
 
 void Terrain::zoomMap(double factor)
 {
-    const double before = proj->getScale();
-    proj->zoom(factor);
-    previewMotion({}, proj->getScale() / before);
+    // Interpolate logarithmic scale so that equal steps feel the same
+    // at every zoom level. Drop residual motion on direction reversal.
+    const double step = std::log(factor);
+    const bool starting = !timerZoomWheel->isActive();
+    if (starting || remainingZoom * step < 0)
+        remainingZoom = 0;
+    remainingZoom = qBound(-1.5, remainingZoom + step, 1.5);
+    zoomTimeLeft = 128;
+    if (starting) {
+        zoomClock.start();
+        timerZoomWheel->start();
+        slotTimerZoomWheel();
+    }
 }
 
 void Terrain::wheelEvent(QWheelEvent *e)
@@ -956,18 +978,26 @@ void Terrain::wheelEvent(QWheelEvent *e)
         e->ignore();
         return;
     }
-    deltaZoomWheel *= qMax(0.1, 1 + .002 * delta);
-    // Coalesce trackpad events without postponing every frame until idle.
-    if (!timerZoomWheel->isActive())
-        timerZoomWheel->start(16);
+    zoomMap(std::pow(1.24, qBound(-4., delta / 120., 4.)));
 }
 
 void Terrain::slotTimerZoomWheel()
 {
-    const double factor = deltaZoomWheel;
-    deltaZoomWheel = 1;
-    if (factor != 1)
-        zoomMap(factor);
+    // Quadratic ease-out. Use elapsed time to catch up after slow frames.
+    if (!timerZoomWheel->isActive()) return;
+    const int elapsed = qMax(8, int(zoomClock.restart()));
+    const int next = qMax(0, zoomTimeLeft - elapsed);
+    const double fraction = double(next) / zoomTimeLeft;
+    const double tail = remainingZoom * fraction * fraction;
+    const double before = proj->getScale();
+    proj->zoom(std::exp(remainingZoom - tail));
+    remainingZoom = tail;
+    zoomTimeLeft = next;
+    if (!next || proj->getScale() == before) {
+        timerZoomWheel->stop();
+        remainingZoom = 0;
+    }
+    previewMotion({}, proj->getScale() / before);
 }
 
 void Terrain::mousePressEvent (QMouseEvent * e) {
@@ -1341,7 +1371,7 @@ void Terrain::slot_Zoom_In()
 }
 void Terrain::slot_Zoom_Out()
 {
-    zoomMap(0.7);
+    zoomMap(1.0 / 1.3);
 }
 //---------------------------------------------------------
 void Terrain::slot_Zoom_Sel()

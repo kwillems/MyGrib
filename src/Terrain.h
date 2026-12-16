@@ -25,6 +25,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QBitmap>
 #include <QPainterPath>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QPen>
 
 #include "GshhsReader.h"
@@ -197,7 +198,10 @@ private:
     QCursor     shiftCursor;
     QCursor     shiftCursorClick;
 
-	double 		deltaZoomWheel;
+	double remainingZoom = 0;
+    QElapsedTimer zoomClock;
+    int zoomTimeLeft = 0;
+    void commitView(Projection *projection);
         
     void  draw_OrthodromieSegment
             (QPainter &pnt, double x0,double y0, double x1,double y1, int recurs=0);
