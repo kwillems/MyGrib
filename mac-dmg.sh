@@ -24,8 +24,16 @@ mkdir "$stage/image" "$stage/mount"
 app="$stage/image/MyGrib.app"
 ditto "$src" "$app"
 resources="$app/Contents/Resources"
-ditto "$(brew --prefix proj)/share/proj" "$resources/proj"
-test -s "$resources/proj/proj.db"
+# Projection_libproj.cpp uses WGS84 projection math only. Regional datum
+# shift and vertical correction grids are not used by these projections.
+proj_data="$(brew --prefix proj)/share/proj"
+mkdir "$resources/proj"
+for item in proj.db proj.ini; do
+    cp -L "$proj_data/$item" "$resources/proj/"
+    test -s "$resources/proj/$item"
+done
+echo "PROJ data on build host and in app (KiB)"
+du -sk "$proj_data/" "$resources/proj"
 cp LICENSE "$resources/MyGrib-LICENSE.txt"
 cp AUTHORS.md THIRD_PARTY_NOTICES.md "$resources/"
 svg_lib="$(brew --prefix qtsvg)/lib"
@@ -124,7 +132,10 @@ version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleLongVersionString' "$app/Co
     exit 1
 }
 name="MyGrib-$version-arm64.dmg"
+echo "Application components (KiB)"
+du -sk "$app/Contents/"*
 hdiutil create -volname MyGrib -srcfolder "$stage/image" -format UDZO "$stage/$name"
+echo "DMG bytes: $(stat -f %z "$stage/$name")"
 hdiutil verify "$stage/$name"
 hdiutil attach -readonly -nobrowse -mountpoint "$stage/mount" "$stage/$name"
 mounted=true

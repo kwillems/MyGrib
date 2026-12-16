@@ -33,7 +33,7 @@ tree. In the Mac app, look under `Contents/Resources` for the data and notices.
 | --- | --- |
 | g2clib 1.6.0 | [Bundled GRIB2 decoder](src/g2clib-1.6.0/README) from NCEP. Retain the source notices and verify redistribution terms for this copy. |
 | Qt 6 | [Qt licensing](https://doc.qt.io/qt-6/licensing.html). Check the licenses of the actual modules, plugins and embedded third-party code deployed by macdeployqt. Open-source options vary by component and include LGPLv3 and GPLv3. |
-| PROJ | [PROJ license](https://proj.org/en/stable/about.html#license). The library uses the MIT license. Check separate terms for the bundled database and grids from the installed PROJ data directory. |
+| PROJ | [PROJ license](https://proj.org/en/stable/about.html#license). The library uses the MIT license. The DMG includes `proj.db` and `proj.ini` from the installed PROJ version. Review the [database attribution and terms](https://proj.org/en/stable/about.html#license) before distribution. Regional transformation grids are excluded. |
 | libnova | [Project](https://libnova.sourceforge.net/), GNU LGPL. |
 | OpenJPEG | [License](https://github.com/uclouvain/openjpeg/blob/master/LICENSE), BSD-style terms. |
 | libpng | [License](https://github.com/pnggroup/libpng/blob/libpng16/LICENSE), libpng terms. |
