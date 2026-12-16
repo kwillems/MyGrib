@@ -1243,9 +1243,6 @@ void Terrain::paintEvent(QPaintEvent *)
     {
 		firstDrawingIsDone = true;
         // Draw the map and the GRIB data
-        QCursor oldcursor = cursor();
-        setCursor(Qt::WaitCursor);
-        
         switch (currentFileType) {
 			case DATATYPE_GRIB :
 				drawer->draw_GSHHS_and_GriddedData 
@@ -1255,7 +1252,6 @@ void Terrain::paintEvent(QPaintEvent *)
 				drawer->draw_GSHHS (pnt, mustRedraw, isEarthMapValid, proj);
         }
 		
-        setCursor(oldcursor);
 		isEarthMapValid = true;
 		mustRedraw = false;
 		pleaseWait = false;

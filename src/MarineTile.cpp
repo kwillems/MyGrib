@@ -235,7 +235,13 @@ void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> 
         p->setClipRect(clip);
         p->setRenderHint(QPainter::Antialiasing);
     }
-    const QPen pen(shore, 0.65 + 0.45 * detail, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    // Keep Qt on its antialiased hairline path even on Retina displays.
+    // Compensate for the thinner stroke without changing the shoreline geometry.
+    const qreal pixels = (0.65 + 0.45 * detail) * details.device()->devicePixelRatioF();
+    if (pixels > 1)
+        shore.setAlpha(qMin(255, qRound(shore.alpha() * pixels)));
+    QPen pen(shore, qMin<qreal>(1, pixels), Qt::SolidLine, Qt::SquareCap, Qt::BevelJoin);
+    pen.setCosmetic(true);
     for (const auto *paths : {&settlements, &water}) {
         const bool wet = paths == &water;
         if (!wet && !buildings) continue;
