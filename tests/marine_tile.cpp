@@ -44,7 +44,9 @@ int main() {
             base.pixel(50, 50) != qRgb(0, 255, 0) || !qAlpha(lines.pixel(1023, 50)))
             return 11;
     }
-    tile.settlements.clear();
+    // Also cover a settlement crossing the shore on a high-density screen.
+    town.addRect(QRectF(.49, .2, .04, .1));
+    tile.settlements = {town};
     // Half a logical pixel becomes a whole physical pixel at 2x.
     base = QImage(2200, 2200, QImage::Format_RGB32);
     lines = QImage(base.size(), QImage::Format_ARGB32_Premultiplied);
@@ -60,13 +62,23 @@ int main() {
         tile.paint(ground, details, axis, axis, 0, 0, Qt::green, Qt::black, Qt::blue, 0.0);
         MapTiming::active = nullptr;
         if (!timing.times[MapTiming::Water] || !timing.times[MapTiming::Shore] ||
-            timing.times[MapTiming::Paths] + timing.times[MapTiming::Water] +
+            timing.times[MapTiming::Paths] + timing.times[MapTiming::Urban] + timing.times[MapTiming::Water] +
                 timing.times[MapTiming::Shore] != timing.last)
             return 10;
     }
     if (base.pixel(2046, 100) != qRgb(0, 255, 0) || base.pixel(2047, 100) != qRgb(255, 0, 0) ||
         !qAlpha(lines.pixel(2046, 100)) || qAlpha(lines.pixel(2044, 100)))
         return 6;
+    if (qAlpha(lines.pixel(2030, 1000)) || !qBlue(lines.pixel(2120, 1000)))
+        return 12;
+    const auto withBuildings = lines.copy(2044, 850, 3, 320);
+    lines.fill(Qt::transparent);
+    {
+        QPainter ground(&base), details(&lines);
+        tile.paint(ground, details, axis, axis, 0, 0, Qt::green, Qt::black, Qt::blue, 0.0, false);
+    }
+    if (qAlpha(lines.pixel(2120, 1000)) || withBuildings != lines.copy(2044, 850, 3, 320))
+        return 13;
     for (int n = 0; n < data.size(); ++n)
         if (MarineTile::decode(data.left(n)).decoded)
             return 2;

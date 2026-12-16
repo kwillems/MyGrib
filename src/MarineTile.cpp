@@ -245,6 +245,9 @@ void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> 
     for (const auto *paths : {&settlements, &water}) {
         const bool wet = paths == &water;
         if (!wet && !buildings) continue;
+        // Rasterize faint settlement fills directly on high-density displays.
+        // Restore smoothing before drawing water and shorelines.
+        details.setRenderHint(QPainter::Antialiasing, wet || details.device()->devicePixelRatioF() < 1.5);
         for (const auto &path : *paths) {
             const auto box = path.boundingRect().translated(x, y);
             if (box.right() < xs.first() || box.left() > xs.last() ||
