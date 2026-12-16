@@ -226,6 +226,15 @@ class GriddedPlotter :
 		
 
 	protected:
+        int windBarbuleSize;
+        static void setBarbPen(QPainter &pnt, const QColor &color, bool thin);
+        struct BarbBatch {
+            // Shaft, two arrowhead strokes, two flag strokes and up to three barbs.
+            QVector<QLine> strokes[8];
+            void flush(QPainter &pnt);
+        };
+        static void appendBarb(QPainter &pnt, BarbBatch &batch, int i, int j,
+                               double vx, double vy, bool south, int size, bool thin);
         time_t  	currentDate;
         std::set<time_t>    listDates;     // liste des dates des GribRecord
 
@@ -287,7 +296,7 @@ class GriddedPlotter :
 		
 	private:
         int    windArrowSize;         // longueur des flèches
-        int    windBarbuleSize;       // longueur des flèches
+
 
         static void drawTransformedLine( QPainter &pnt,
                 double si, double co,int di, int dj, int i,int j, int k,int l);
@@ -295,12 +304,6 @@ class GriddedPlotter :
 		static void drawTransformedLine( QPainter &pnt,
 				double ang, int i, int j, double size, int k, double l);
 
-        static void drawPetiteBarbule(QPainter &pnt, bool south,
-                    double si, double co, int di, int dj, int b);
-        static void drawGrandeBarbule(QPainter &pnt,  bool south,
-                    double si, double co, int di, int dj, int b);
-        static void drawTriangle(QPainter &pnt, bool south,
-                    double si, double co, int di, int dj, int b);
 };
 
 #endif

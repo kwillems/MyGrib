@@ -3,7 +3,7 @@
 #include "WindMetal.h"
 #include "MapTiming.h"
 #include <QDebug>
-#include <cstring>
+#include <memory>
 
 static const char *windShader = R"MSL(
 #include <metal_stdlib>
@@ -121,9 +121,15 @@ QImage dispatchWind(const WindParams &p, const WindAxis *xs, const WindAxis *ys,
         [command waitUntilCompleted];
         if (timing) timing->mark(MapTiming::MetalWait);
         if (command.status != MTLCommandBufferStatusCompleted) return {};
-        QImage result(p.width,p.height,QImage::Format_ARGB32);
-        if (!result.isNull()) std::memcpy(result.bits(),output.contents,bytes);
-        if (timing) timing->mark(MapTiming::MetalCopy);
+        // The last QImage sharing these read-only pixels releases the ARC owner.
+        struct Storage { __strong id<MTLBuffer> buffer; };
+        auto owner = std::make_unique<Storage>();
+        owner->buffer = output;
+        QImage result(static_cast<const uchar *>(output.contents), p.width, p.height,
+                      qsizetype(p.width)*4, QImage::Format_ARGB32,
+                      [](void *ptr) { delete static_cast<Storage *>(ptr); }, owner.get());
+        if (!result.isNull()) owner.release();
+        if (timing) timing->mark(MapTiming::MetalWrap);
         return result;
     }
 }

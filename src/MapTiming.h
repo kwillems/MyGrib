@@ -8,7 +8,7 @@ struct MapTiming {
     inline static thread_local MapTiming *active = nullptr;
     QElapsedTimer clock;
     qint64 background = 0, weather = 0;
-    enum Step { WeatherSetup, Colours, MetalBuffers, MetalWait, MetalCopy, WindBlend,
+    enum Step { WeatherSetup, Colours, MetalBuffers, MetalWait, MetalWrap, WindBlend,
                 Isobars, OtherLines, WindArrows, WaterArrows, WeatherLabels, WeatherFinish,
                 Shadow, Region, Coast, Borders, Rivers, Marine, Grid, Countries,
                 CitySearch, CityLayout, CityPaint, Cartouche, Copy, Finish,

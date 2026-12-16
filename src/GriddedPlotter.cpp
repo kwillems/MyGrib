@@ -247,124 +247,76 @@ void GriddedPlotter::drawWindArrowWithBarbs_static (
 {
 	if (! GribDataIsDef(vx) || ! GribDataIsDef(vy))
 		return;
-    double vkn = sqrt(vx*vx+vy*vy)*3.6/1.852;
-    double ang = atan2(vy, -vx);
-    double si=sin(ang),  co=cos(ang);
-    
-    QPen pen(arrowColor);
+    setBarbPen(pnt, arrowColor, thinWindArrows);
+    BarbBatch batch;
+    appendBarb(pnt, batch, i, j, vx, vy, south, windBarbuleSize, thinWindArrows);
+    batch.flush(pnt);
+}
+
+void GriddedPlotter::setBarbPen(QPainter &pnt, const QColor &color, bool thin)
+{
+    QPen pen(color);
     pen.setCapStyle(Qt::RoundCap);
-    pen.setWidthF(thinWindArrows ? 1.0 : 1.5);
+    pen.setWidthF(thin ? 1.0 : 1.5);
     pnt.setPen(pen);
     pnt.setBrush(Qt::NoBrush);
-    
-    if (vkn < 1)
-    {
-        int r = 5;     // vent très faible, dessine un cercle
-        pnt.drawEllipse(i-r,j-r,2*r,2*r);
-    }
-    else {
-        // Flèche centrée sur l'origine
-        int dec = -windBarbuleSize/2;
+}
 
-        drawTransformedLine(pnt, si,co, i,j,  dec,0,  dec+windBarbuleSize, 0);   // hampe
-		if (! thinWindArrows) {
-			drawTransformedLine(pnt, si,co, i,j,  dec,0,  dec+5, 2);    // flèche
-			drawTransformedLine(pnt, si,co, i,j,  dec,0,  dec+5, -2);   // flèche
-		}
-	 	int b1 = dec+windBarbuleSize -4;  // position de la 1ère barbule
-		if (vkn >= 7.5  &&  vkn < 45 ) {
-			b1 = dec+windBarbuleSize;  // position de la 1ère barbule si >= 10 noeuds
-		}
+void GriddedPlotter::BarbBatch::flush(QPainter &pnt)
+{
+    // Separate touching strokes so Qt blends the round caps independently.
+    for (auto &group : strokes) {
+        if (!group.isEmpty()) pnt.drawLines(group);
+        group.clear();
+    }
+}
 
-        if (vkn < 7.5) {  // 5 ktn
-            drawPetiteBarbule(pnt,south, si,co, i,j, b1);
-        }
-        else if (vkn < 12.5) { // 10 ktn
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1);
-        }
-        else if (vkn < 17.5) { // 15 ktn
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1);
-            drawPetiteBarbule(pnt,south, si,co, i,j, b1-4);
-        }
-        else if (vkn < 22.5) { // 20 ktn
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-4);
-        }
-        else if (vkn < 27.5) { // 25 ktn
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-4);
-            drawPetiteBarbule(pnt,south, si,co, i,j, b1-8);
-        }
-        else if (vkn < 32.5) { // 30 ktn
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-4);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-8);
-        }
-        else if (vkn < 37.5) { // 35 ktn
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-4);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-8);
-            drawPetiteBarbule(pnt,south, si,co, i,j, b1-12);
-        }
-        else if (vkn < 45) { // 40 ktn
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-4);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-8);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-12);
-        }
-        else if (vkn < 55) { // 50 ktn
-            drawTriangle(pnt,south, si,co, i,j, b1-4);
-        }
-        else if (vkn < 65) { // 60 ktn
-            drawTriangle(pnt,south, si,co, i,j, b1-4);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-8);
-        }
-        else if (vkn < 75) { // 70 ktn
-            drawTriangle(pnt,south, si,co, i,j, b1-4);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-8);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-12);
-        }
-        else if (vkn < 85) { // 80 ktn
-            drawTriangle(pnt,south, si,co, i,j, b1-4);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-8);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-12);
-            drawGrandeBarbule(pnt,south, si,co, i,j, b1-16);
-        }
-        else { // > 90 ktn
-            drawTriangle(pnt,south, si,co, i,j, b1-4);
-            drawTriangle(pnt,south, si,co, i,j, b1-12);
-        }
+void GriddedPlotter::appendBarb(QPainter &pnt, BarbBatch &batch, int i, int j,
+                                 double vx, double vy, bool south, int size, bool thin)
+{
+    const double knots = sqrt(vx*vx+vy*vy)*3.6/1.852;
+    if (knots < 1) {
+        batch.flush(pnt);
+        pnt.drawEllipse(i-5, j-5, 10, 10);
+        return;
     }
-}
-//---------------------------------------------------------------
-void GriddedPlotter::drawPetiteBarbule(QPainter &pnt, bool south,
-                    double si, double co, int di, int dj, int b)
-{
-    if (south)
-        drawTransformedLine(pnt, si,co, di,dj,  b,0,  b+2, -5);
-    else
-        drawTransformedLine(pnt, si,co, di,dj,  b,0,  b+2, 5);
-}
-//---------------------------------------------------------------
-void GriddedPlotter::drawGrandeBarbule(QPainter &pnt, bool south,
-                    double si, double co, int di, int dj, int b)
-{
-    if (south)
-        drawTransformedLine(pnt, si,co, di,dj,  b,0,  b+4,-10);
-    else
-        drawTransformedLine(pnt, si,co, di,dj,  b,0,  b+4,10);
-}
-//---------------------------------------------------------------
-void GriddedPlotter::drawTriangle(QPainter &pnt, bool south,
-                    double si, double co, int di, int dj, int b)
-{
-    if (south) {
-        drawTransformedLine(pnt, si,co, di,dj,  b,0,  b+4,-10);
-        drawTransformedLine(pnt, si,co, di,dj,  b+8,0,  b+4,-10);
+    const double angle = atan2(vy, -vx);
+    const double si = sin(angle), co = cos(angle);
+    const int w = pnt.device()->width(), h = pnt.device()->height();
+    // Keep the clipping and integer truncation of drawTransformedLine.
+    int stroke = 0;
+    auto line = [&](int x, int end, int y) {
+        const double a = x*co+i, b = x*si+j;
+        const double c = end*co-y*si+i, d = end*si+y*co+j;
+        if (Util::isInRange(a,0,w) && Util::isInRange(c,0,w) &&
+            Util::isInRange(b,0,h) && Util::isInRange(d,0,h))
+            batch.strokes[stroke].append(QLine(int(a),int(b),int(c),int(d)));
+        ++stroke;
+    };
+    const int start = -size/2, tip = start+size;
+    line(start,tip,0);
+    if (!thin) {
+        line(start,start+5,2);
+        line(start,start+5,-2);
     }
-    else {
-        drawTransformedLine(pnt, si,co, di,dj,  b,0,  b+4,10);
-        drawTransformedLine(pnt, si,co, di,dj,  b+8,0,  b+4,10);
+    const int side = south ? -1 : 1;
+    auto flag = [&](int x) {
+        line(x,x+4,10*side);
+        line(x+8,x+4,10*side);
+    };
+    if (knots >= 45) {
+        flag(tip-8);
+        if (knots >= 85) flag(tip-16);
+        else for (int k=0; k<3 && knots >= 55+10*k; ++k)
+            line(tip-12-4*k,tip-8-4*k,10*side);
+    } else {
+        // Count half-barbs, retaining the original 1 and 42.5–45 knot limits.
+        int halves = 1;
+        while (halves < 8 && knots >= 5*halves+2.5) ++halves;
+        int x = halves == 1 ? tip-4 : tip;
+        for (; halves >= 2; halves -= 2, x -= 4)
+            line(x,x+4,10*side);
+        if (halves) line(x,x+2,5*side);
     }
 }
 

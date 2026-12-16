@@ -1431,7 +1431,7 @@ QString Terrain::benchmarkMap(bool dutch)
         static constexpr const char *labels[][2] = {
             {"Weather setup","Weer voorbereiden"}, {"Colour map excl. Metal","Kleurvlak excl. Metal"},
             {"Metal buffers and encoding","Metal-buffers en opdrachten"}, {"Metal submit and wait","Metal starten en wachten"},
-            {"Metal output copy","Metal-uitvoer kopiëren"}, {"Metal wind blend","Metal-windlaag tekenen"},
+            {"Metal buffer wrap","Metal-buffer koppelen"}, {"Metal wind blend","Metal-windlaag tekenen"},
             {"Isobars","Isobaren"}, {"Other contours","Overige isolijnen"},
             {"Wind arrows/barbs","Windpijlen en windveren"}, {"Waves and currents","Golf- en stromingspijlen"},
             {"Weather labels","Weerlabels"}, {"Grid and cleanup","GRIB-punten en afronding"},
