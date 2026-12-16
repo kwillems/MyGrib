@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "MarineTile.h"
-#include <QDebug>
+#include <QPainter>
 
 int main() {
     // One polygon in an extent of 4096, top left quadrant filled with water.
@@ -10,15 +10,30 @@ int main() {
         QByteArray("\x0a\x05water\x12") + char(feature.size()) + feature + QByteArray::fromHex("7802");
     const QByteArray data = QByteArray("\x1a") + char(layer.size()) + layer;
     auto tile = MarineTile::decode(data);
-    if (tile.mask.size() != QSize(512, 512) || !qGreen(tile.mask.pixel(50, 50)) ||
-        !qRed(tile.mask.pixel(400, 400)))
+    if (!tile.decoded || tile.water.size() != 1 || !tile.raster.isNull())
         return 1;
+    // At 2048 px per tile an offset of 1/4096 tile is half a screen pixel.
+    QVector<double> axis(1100);
+    for (int i = 0; i < axis.size(); ++i)
+        axis[i] = (i + 0.5) / 2048;
+    QImage base(1100, 1100, QImage::Format_RGB32);
+    QImage lines(base.size(), QImage::Format_ARGB32_Premultiplied);
+    base.fill(Qt::red);
+    lines.fill(Qt::transparent);
+    {
+        QPainter ground(&base), details(&lines);
+        tile.paint(ground, details, axis, axis, 0, 0, Qt::green, Qt::black, Qt::blue);
+    }
+    if (base.pixel(50, 50) != qRgb(0, 255, 0) || base.pixel(1050, 50) != qRgb(255, 0, 0) ||
+        !qGreen(base.pixel(1023, 50)) || !qRed(base.pixel(1023, 50)) ||
+        !qAlpha(lines.pixel(1023, 50)) || qAlpha(lines.pixel(0, 50)))
+        return 5;
     for (int n = 0; n < data.size(); ++n)
-        if (!MarineTile::decode(data.left(n)).mask.isNull())
+        if (MarineTile::decode(data.left(n)).decoded)
             return 2;
-    if (!MarineTile::decode(QByteArray(20, char(0xff))).mask.isNull())
+    if (MarineTile::decode(QByteArray(20, char(0xff))).decoded)
         return 3;
     auto bad = data;
     bad[bad.indexOf(commands)] = char(0x0c);
-    return MarineTile::decode(bad).mask.isNull() ? 0 : 4;
+    return MarineTile::decode(bad).decoded ? 4 : 0;
 }

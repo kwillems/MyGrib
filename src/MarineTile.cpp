@@ -3,6 +3,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <zlib.h>
+#include <algorithm>
 
 namespace {
 // Read only the protobuf fields used by OpenMapTiles water and settlement layers.
@@ -90,9 +91,9 @@ struct Layer {
         if (extent < 256 || extent > 65536)
             throw Invalid{};
     }
-    void draw(MarineTile &tile, QPainter &p, int &budget) const {
+    void draw(MarineTile &tile, int &budget) const {
         const bool labels = name == "water_name", water = name == "water";
-        p.setTransform(QTransform::fromScale(512. / extent, 512. / extent));
+        const auto normalize = QTransform::fromScale(1. / extent, 1. / extent);
         for (auto raw : features) {
             Reader tags{}, geom{};
             quint64 type = 0;
@@ -151,7 +152,7 @@ struct Layer {
                 if (QRectF(0, 0, 1, 1).contains(center))
                     tile.names.append({center, QString::fromUtf8(text)});
             } else
-                p.fillPath(path, water ? Qt::green : Qt::blue);
+                (water ? tile.water : tile.settlements).append(normalize.map(path));
         }
     }
 };
@@ -177,9 +178,6 @@ MarineTile MarineTile::decode(const QByteArray &bytes) {
     }
     try {
         MarineTile tile;
-        tile.mask = QImage(512, 512, QImage::Format_RGB32);
-        tile.mask.fill(Qt::red);
-        QPainter p(&tile.mask);
         int budget = 250000;
         bool valid = false;
         for (const auto wanted : {"landuse", "water", "water_name"}) {
@@ -193,13 +191,74 @@ MarineTile MarineTile::decode(const QByteArray &bytes) {
                 });
                 valid |= !name.isEmpty();
                 if (name == wanted)
-                    Layer(b).draw(tile, p, budget);
+                    Layer(b).draw(tile, budget);
             });
         }
-        p.end();
+        tile.decoded = valid;
         if (valid)
             return tile;
     } catch (Invalid &) {
     }
     return {};
+}
+
+// Invert the sampled cylindrical projection at subpixel precision. Extrapolate
+// buffered vertices so clipping happens after projection, not at the viewport.
+static double screen(const QVector<double> &axis, double value) {
+    const auto it = std::lower_bound(axis.cbegin(), axis.cend(), value);
+    const int i = qBound(1, int(it - axis.cbegin()), int(axis.size()) - 1);
+    const double step = axis[i] - axis[i - 1];
+    return i - 1 + (step > 0 ? (value - axis[i - 1]) / step : 0);
+}
+
+void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> &xs,
+                       const QVector<double> &ys, int x, int y, QColor sea, QColor shore,
+                       QColor urban) const {
+    // Adjacent tiles share one integer clip boundary, even at fractional zoom.
+    auto boundary = [](const QVector<double> &axis, int edge) {
+        return int(std::lower_bound(axis.cbegin(), axis.cend(), edge) - axis.cbegin());
+    };
+    const int left = boundary(xs, x), top = boundary(ys, y);
+    const QRect clip(left, top, boundary(xs, x + 1) - left, boundary(ys, y + 1) - top);
+    for (auto *p : {&base, &details}) {
+        p->save();
+        p->setClipRect(clip);
+        p->setRenderHint(QPainter::Antialiasing);
+    }
+    const QPen pen(shore, 1.1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    for (const auto *paths : {&settlements, &water}) {
+        const bool wet = paths == &water;
+        for (const auto &path : *paths) {
+            QPainterPath fill, outline;
+            QPointF previous;
+            for (int k = 0; k < path.elementCount(); ++k) {
+                const auto e = path.elementAt(k);
+                const QPointF point(screen(xs, x + e.x), screen(ys, y + e.y));
+                if (e.isMoveTo())
+                    fill.moveTo(point);
+                else
+                    fill.lineTo(point);
+                if (wet) {
+                    // A ring clipped to the tile perimeter has artificial closing edges.
+                    auto border = [](double a, double b) { return a == b && (a == 0 || a == 1); };
+                    if (e.isMoveTo() || border(previous.x(), e.x) || border(previous.y(), e.y))
+                        outline.moveTo(point);
+                    else
+                        outline.lineTo(point);
+                }
+                previous = QPointF(e.x, e.y);
+            }
+            if (!wet) {
+                details.fillPath(fill, urban);
+                continue;
+            }
+            base.fillPath(fill, sea);
+            details.setCompositionMode(QPainter::CompositionMode_Clear);
+            details.fillPath(fill, Qt::black);
+            details.setCompositionMode(QPainter::CompositionMode_SourceOver);
+            details.strokePath(outline, pen);
+        }
+    }
+    details.restore();
+    base.restore();
 }

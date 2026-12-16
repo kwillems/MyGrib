@@ -388,7 +388,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
 			gshhsReader.get()->drawRivers(pnt, proj);
 		}
 	}
-	marine.overlay(pnt,mapControls);
+	const auto occupied = marine.overlay(pnt,mapControls);
 	if (showLonLatGrid) {
 		LonLatGrid gr;
 		gr.drawLonLatGrid(pnt, proj);
@@ -397,7 +397,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
 		gisReader.get()->drawCountriesNames(pnt, proj);
 	}
 	if (showCitiesNamesLevel > 0) {
-		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel, mapControls);
+		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel, occupied);
 	}
 }
 

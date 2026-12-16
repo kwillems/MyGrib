@@ -109,9 +109,9 @@ struct Store : QObject {
             const int size = key.startsWith('s') ? 256 : 512;
             if (reader.size() != QSize(size, size))
                 return false;
-            t.mask = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            t.raster = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
         }
-        if (t.mask.isNull())
+        if (!t.decoded && t.raster.isNull())
             return false;
         cache.insert(key, new MarineTile(std::move(t)));
         return true;
@@ -213,12 +213,12 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
             Cell &cell = cells[j * cols + i];
             const int x = ((x0 + i) % n + n) % n, y = y0 + j;
             cell.base = store().get('v', z, x, y);
-            if (cell.base.mask.isNull()) {
+            if (!cell.base.decoded) {
                 complete = false;
                 continue;
             }
             if (marks && z >= 8) {
-                cell.marks = store().get('s', z, x, y).mask;
+                cell.marks = store().get('s', z, x, y).raster;
                 hasMarks &= !cell.marks.isNull();
             }
             const double west = x * 360. / n - 180;
@@ -227,7 +227,7 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
             };
             if (depth && z >= 9 && west < 6.1 && west + 360. / n > 4.75 && latitude(y) > 52.25 &&
                 latitude(y + 1) < 53.12) {
-                cell.depth = store().get('d', z, x, y).mask;
+                cell.depth = store().get('d', z, x, y).raster;
                 hasDepth = true;
                 missingDepth |= cell.depth.isNull();
             }
@@ -271,32 +271,38 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
         *this = MarineMap{};
         return false;
     }
-    const QRgb shore = qPremultiply(dark ? qRgba(202, 230, 240, 130) : qRgba(13, 49, 58, 140));
-    const QRgb urban = qPremultiply(dark ? qRgba(205, 219, 230, 36) : qRgba(38, 54, 76, 45));
-    for (int j = 0; j < h; ++j) {
-        auto *row = reinterpret_cast<QRgb *>(base.scanLine(j));
-        auto *line = reinterpret_cast<QRgb *>(details.scanLine(j));
-        const int v = int(ys[j] * n * 512);
-        for (int i = 0; i < w; ++i) {
-            const int u = int((xs[i] * n - x0) * 512);
-            const Cell &cell = cells[(v / 512 - y0) * cols + u / 512];
-            auto code = cell.base.mask.pixel(u % 512, v % 512);
-            row[i] = qGreen(code) ? sea.rgb() : land.rgb();
-            const bool edge = (i && row[i] != row[i - 1]) || (j && row[i] != base.pixel(i, j - 1));
-            line[i] = edge ? shore : qBlue(code) ? urban : 0;
-            if (hasMarks)
-                symbols.setPixel(i, j, cell.marks.isNull() ? 0 : cell.marks.pixel(u % 512 / 2, v % 512 / 2));
-            if (hasDepth)
-                bottom.setPixel(i, j, cell.depth.isNull() ? 0 : cell.depth.pixel(u % 512, v % 512));
+    const QColor shore = dark ? QColor(202, 230, 240, 150) : QColor(13, 49, 58, 155);
+    const QColor urban = dark ? QColor(205, 219, 230, 36) : QColor(38, 54, 76, 45);
+    base.fill(land);
+    details.fill(Qt::transparent);
+    for (auto &u : xs) u = u * n - x0;
+    for (auto &v : ys) v = v * n - y0;
+    {
+        QPainter ground(&base), lines(&details);
+        for (int j = 0; j < rows; ++j)
+            for (int i = 0; i < cols; ++i)
+                cells[j * cols + i].base.paint(ground, lines, xs, ys, i, j, sea, shore, urban);
+    }
+    if (hasMarks || hasDepth) {
+        for (int j = 0; j < h; ++j) {
+            const int v = int(ys[j] * 512);
+            for (int i = 0; i < w; ++i) {
+                const int u = int(xs[i] * 512);
+                const Cell &cell = cells[(v / 512) * cols + u / 512];
+                if (hasMarks)
+                    symbols.setPixel(i, j, cell.marks.isNull() ? 0 : cell.marks.pixel(u % 512 / 2, v % 512 / 2));
+                if (hasDepth)
+                    bottom.setPixel(i, j, cell.depth.isNull() ? 0 : cell.depth.pixel(u % 512, v % 512));
+            }
         }
     }
     p.drawImage(0, 0, base);
     return true;
 }
 
-void MarineMap::overlay(QPainter &p, QRegion avoid) const {
+QRegion MarineMap::overlay(QPainter &p, QRegion avoid) const {
     if (credit.isEmpty())
-        return;
+        return avoid;
     p.save();
     p.drawImage(0, 0, details);
     p.drawImage(0, 0, symbols);
@@ -338,4 +344,5 @@ void MarineMap::overlay(QPainter &p, QRegion avoid) const {
         }
     }
     p.restore();
+    return avoid;
 }
