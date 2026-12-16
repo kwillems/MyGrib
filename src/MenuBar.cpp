@@ -441,7 +441,8 @@ MenuBar::MenuBar (QWidget *parent)
         acHelp_Help = addAction (menuHelp,
                         tr("Help"), "Ctrl+H",
         				"",Util::pathImg("help.png"));
-        acHelp_APropos = addAction (menuHelp, tr("About XyGrib").replace("XyGrib", "MyGrib", Qt::CaseInsensitive),"","","");
+        acHelp_APropos = addAction (menuHelp, QLocale().language() == QLocale::Dutch ? "Over MyGrib" : tr("About MyGrib"),"","","");
+        acHelp_APropos->setMenuRole(QAction::AboutRole);
         acCheckForUpdates = addAction (menuHelp, tr("Check for updates"),"","","");
 
         acHelp_AProposQT = addAction (menuHelp, tr("About Qt"),"","","");
@@ -459,9 +460,9 @@ MenuBar::MenuBar (QWidget *parent)
     // Autres objets de l'interface
     //-------------------------------------
     acDatesGrib_prev = addAction ( nullptr,
-            tr("Last forecast [page up]"), "PgUp", "", Util::pathImg("1leftarrow.png"));
+            tr("Last forecast [page up]"), "PgUp", "", "");
     acDatesGrib_next = addAction ( nullptr,
-            tr("Next forecast [page down]"), "PgDown", "", Util::pathImg("1rightarrow.png"));
+            tr("Next forecast [page down]"), "PgDown", "", "");
 
     cbDatesGrib = new QComboBox ();
     cbDatesGrib->setSizeAdjustPolicy (QComboBox::AdjustToContents);
@@ -518,6 +519,7 @@ void MenuBar::updateFonts ()
 QMenu * MenuBar::createPopupBtRight(QWidget *parent)
 {
 	QMenu *popup = new QMenu(parent);
+    popup->setObjectName("mapContextMenu");
 
 	ac_OpenMeteotable = addAction (popup, tr("Meteotable"),"","","");
 	ac_CreatePOI = addAction (popup, tr("Mark Point Of Interest"),"","","");

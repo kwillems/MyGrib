@@ -109,7 +109,7 @@ See [authors and contributors](AUTHORS.md) and
 ## Source for binary releases
 
 For a published build, use the matching tag or commit from
-[GitHub Releases](https://github.com/kwillems/XyGrib/releases).
+[GitHub Releases](https://github.com/kwillems/MyGrib/releases).
 The macOS workflow pairs its DMG with a source archive from the same commit.
 When publishing a release, attach both files and any additional required
 dependency sources and notices. See the [release checklist](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).

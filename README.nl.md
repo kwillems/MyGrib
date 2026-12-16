@@ -109,7 +109,7 @@ volgens de GPL. Zie ook [auteurs](AUTHORS.md) en
 ## Broncode bij releases
 
 Gebruik voor een gepubliceerde versie de bijbehorende tag of commit op
-[GitHub Releases](https://github.com/kwillems/XyGrib/releases). De macOS-workflow
+[GitHub Releases](https://github.com/kwillems/MyGrib/releases). De macOS-workflow
 maakt een broncodearchief van dezelfde commit als de DMG. Voeg bij publicatie
 beide bestanden toe, samen met de benodigde broncode en licentieteksten van
 afhankelijkheden. Zie de [controlelijst](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).

@@ -645,15 +645,16 @@ void MainWindow::createToolBar ()
     badge->setContentsMargins(8,5,8,5);
     mapLayer = new QLabel(mapBadge);
     badge->addWidget(mapLayer);
-    auto step = [&](QAction *action, const QString &text) {
+    auto step = [&](QAction *action, const QString &path) {
         auto *button = new QToolButton(mapBadge);
         button->setDefaultAction(action);
-        button->setText(text);
+        button->setProperty("symbol", path);
+        button->setIconSize(toolBar->iconSize());
         badge->addWidget(button);
     };
-    step(menuBar->acDatesGrib_prev,"‹");
+    step(menuBar->acDatesGrib_prev,"M15 5 L8 12 L15 19");
     badge->addWidget(menuBar->cbDatesGrib);
-    step(menuBar->acDatesGrib_next,"›");
+    step(menuBar->acDatesGrib_next,"M9 5 L16 12 L9 19");
     connect(menuBar->cbDatesGrib,&QComboBox::currentIndexChanged,this,[this] {
         if (boardPanel && colorScaleWidget) layoutMapControls();
     });
@@ -1796,24 +1797,17 @@ void MainWindow::slotGroupLinesThetaE (QAction *ac)
 //-------------------------------------------------
 void MainWindow::slotHelp_Help() {
 
-    QString link = "https://github.com/opengribs/XyGrib/wiki/XyGrib-User-Manual";
-    QDesktopServices::openUrl(QUrl(link));
-
-    return;
-
-    QMessageBox::information (this,
-            tr("Help"),
-            tr("Help is available at")
-               +" https://github.com/opengribs/XyGrib/wiki/XyGrib-User-Manual"
-               );
-
+    const bool nl = QLocale().language() == QLocale::Dutch;
+    QDesktopServices::openUrl(QUrl(nl
+        ? "https://github.com/kwillems/MyGrib/blob/master/README.nl.md#voorbeeld-op-het-ijsselmeer"
+        : "https://github.com/kwillems/MyGrib#example-forecast-for-the-ijsselmeer"));
 }
-//-------------------------------------------------
+
 void MainWindow::slotHelp_APropos()
 {
     QMessageBox::information (this,
             tr("About"),
-            tr("XyGrib : GRIB files visualization").replace("XyGrib", "MyGrib", Qt::CaseInsensitive)
+            QCoreApplication::applicationName()
             +"\n"+
             tr("Version : ")+Version::getVersion()
                     +"      "+Version::getDate()
@@ -1825,8 +1819,8 @@ void MainWindow::slotHelp_APropos()
                 : tr("Independent fork by kwillems · December 2026"))
             +"\nGNU GPL-3.0-or-later"
             +"\n"+ (QLocale().language() == QLocale::Dutch ? QStringLiteral("Zonder garantie") : tr("No warranty"))
-            +"\nhttps://github.com/kwillems/XyGrib"
-            +"\nhttps://opengribs.org"
+            +"\nhttps://github.com/kwillems/MyGrib"
+
         );
 }
 //-------------------------------------------------
@@ -2143,7 +2137,16 @@ void MainWindow::applyAppearance()
     palette.setColor(QPalette::WindowText,QColor(ink));
     palette.setColor(QPalette::Window,QColor(dark ? "#1e3045" : "#fafcff"));
     colorScaleWidget->setPalette(palette);
-    for (auto *button : toolBar->findChildren<QToolButton *>()) {
+    menuPopupBtRight->setStyleSheet(menuStyle + QStringLiteral(
+        "QMenu::item {padding: 7px 22px;}"));
+    QFont popupFont = QApplication::font("QMenu");
+    if (popupFont.pointSizeF() < 15) popupFont.setPointSize(15);
+    menuPopupBtRight->setFont(popupFont);
+    for (auto *action : menuPopupBtRight->actions()) action->setFont(popupFont);
+
+    const auto buttons = toolBar->findChildren<QToolButton *>()
+                       + mapBadge->findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly);
+    for (auto *button : buttons) {
         auto path = button->property("symbol").toString();
         if (path.isEmpty()) continue;
         QIcon icon;
@@ -2824,5 +2827,5 @@ void MainWindow::slotSelectToggle()
 // ----------------------------------------------------
 void MainWindow::slotCheckForUpdates()
 {
-    QDesktopServices::openUrl(QUrl("https://github.com/kwillems/XyGrib/releases"));
+    QDesktopServices::openUrl(QUrl("https://github.com/kwillems/MyGrib/releases"));
 }

@@ -16,6 +16,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include <QMenu>
+#include <QToolButton>
 #include "MapTheme.h"
 #include <QApplication>
 #include <QDir>
@@ -276,6 +278,13 @@ int main (int argc, char *argv[])
                 ok = mapSelect && mapSelect->count() == 3 && bar && panel && timeline && zoom && badge && scale && wind && wind->isEnabled()
                     && bar->appearanceMenu->actions().size() == 3;
                 if (ok) {
+                    auto *popup = win->findChild<QMenu *>("mapContextMenu");
+                    ok = popup && popup->font().pointSizeF() >= 15
+                        && bar->acHelp_APropos->text().contains("MyGrib");
+                    const auto steps = badge->findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly);
+                    ok = ok && steps.size() == 2;
+                    for (auto *step : steps)
+                        ok = ok && !step->icon().isNull() && !step->property("symbol").toString().isEmpty();
                     // Check both directions while the handle is still held down.
                     auto *slider = timeline->findChild<QSlider *>();
                     auto *plot = win->findChild<Terrain *>()->getGriddedPlotter();
