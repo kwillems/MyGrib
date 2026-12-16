@@ -1825,8 +1825,8 @@ void MainWindow::slotHelp_APropos()
             +"\n\nzyGrib — Jacques Zaninetti"
             +"\nXyGrib — David Gal & OpenGribs"
             +"\n"+ (QLocale().language() == QLocale::Dutch
-                ? QStringLiteral("Onafhankelijke fork van Koen Willems · sinds december 2026")
-                : tr("Independent fork by Koen Willems · since December 2026"))
+                ? QStringLiteral("Onafhankelijke fork van kwillems · december 2026")
+                : tr("Independent fork by kwillems · December 2026"))
             +"\nGNU GPL-3.0-or-later"
             +"\n"+ (QLocale().language() == QLocale::Dutch ? QStringLiteral("Zonder garantie") : tr("No warranty"))
             +"\nhttps://github.com/kwillems/XyGrib"

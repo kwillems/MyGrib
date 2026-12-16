@@ -6,7 +6,7 @@
 * **David Gal** and the [OpenGribs contributors](https://github.com/opengribs/XyGrib/graphs/contributors)
   developed XyGrib from zyGrib. The [upstream credits](debian/copyright)
   include © 2018 David Gal.
-* **Koen Willems** maintains and develops [this independent fork](https://github.com/kwillems/XyGrib).
+* **kwillems** created [this independent fork](https://github.com/kwillems/XyGrib).
   Changes starting in December 2026 include the Apple Silicon build and disk
   image, Qt 6 migration, forecast table, map rendering and interactive timeline.
 

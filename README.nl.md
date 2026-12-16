@@ -15,19 +15,18 @@ plek in de meteotabel. XyGrib is opensource en werkt met lokale bestanden.
 
 ## Waarom deze fork?
 
-Het begon met een installatieprobleem op een Mac met Apple Silicon.
-Het oorspronkelijke installatieprogramma liep vast bij het aanvragen van
-beheerdersrechten. Daaruit ontstond een breder doel. We willen XyGrib
-bruikbaar houden op moderne computers en de weersverwachting op het water
-makkelijker leesbaar maken.
+[kwillems](https://github.com/kwillems) begon deze fork om XyGrib op
+een Mac met Apple Silicon te kunnen gebruiken. Het installatieprogramma
+liep vast bij het aanvragen van beheerdersrechten. Daarna volgden
+aanpassingen aan de kaart en de meteotabel om wind en golven
+makkelijker te kunnen aflezen.
 
 Voor zeilers hangen twee vragen nauw samen. Wat komt er over zee of land
 aan? En wanneer bereikt dat weer mijn route? De kaart en de meteotabel
 volgen hetzelfde tijdstip als je **Volg tijdlijn** aanzet. Zo kun je van
 het regionale overzicht naar de verwachting op één plek gaan.
 
-[Koen Willems](https://github.com/kwillems) onderhoudt deze onafhankelijke
-fork van [OpenGribs XyGrib](https://github.com/opengribs/XyGrib), dat
+Deze onafhankelijke fork is gebaseerd op [OpenGribs XyGrib](https://github.com/opengribs/XyGrib), dat
 voortbouwt op zyGrib 8.0.1. In [AUTHORS.md](AUTHORS.md) vind je de
 oorspronkelijke makers en andere bijdragers.
 
@@ -82,10 +81,8 @@ voor dezelfde uren.
 
 ## Versiestatus
 
-De huidige ontwikkelversie heet **1.3.0-beta.2**. We stellen **2.0.0**
-voor als eerste stabiele versie van deze fork, met Qt 6, ondersteuning
-voor Apple Silicon en de vernieuwde kaart en meteotabel. Deze versie is
-nog niet uitgebracht.
+De huidige ontwikkelversie heet **1.3.0-beta.2**. Een mogelijk volgend
+versienummer is **2.0.0**. Er is geen releasedatum vastgesteld.
 
 De ontwikkeling en tests richten zich op Apple Silicon en Linux.
 De Windows-verpakking is nog niet gecontroleerd. Raadpleeg vóór publicatie

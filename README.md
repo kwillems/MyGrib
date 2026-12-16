@@ -15,18 +15,17 @@ wind, gusts and waves at a specific location.
 
 ## Why this fork exists
 
-This project started with a practical problem. The original Mac installer
-could fail when requesting administrator privileges on a recent Apple
-Silicon Mac. Getting XyGrib running again led to a broader effort to keep
-the application buildable on current systems and make marine forecasts
-easier to read.
+[kwillems](https://github.com/kwillems) started this fork to get XyGrib
+running on an Apple Silicon Mac after the installer stalled while requesting
+administrator privileges. Later changes to the map and forecast table
+made wind and wave forecasts easier to read.
 
 For sailors, two questions often go together. What weather is approaching
 from across the water or over land? When will it reach a particular spot?
 This fork connects the regional map and the forecast table so you can move
 between those questions without losing track of the forecast time.
 
-[Koen Willems](https://github.com/kwillems) maintains this independent fork of
+This independent fork is based on
 [OpenGribs XyGrib](https://github.com/opengribs/XyGrib), which grew out of
 zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md).
 
@@ -82,10 +81,8 @@ If the file includes wave data, check the wave heights for the same hours.
 
 ## Release status
 
-The current development build identifies itself as **1.3.0-beta.2**.
-**2.0.0** is the proposed first stable release of this independent line.
-It would mark the move to Qt 6, native Apple Silicon support and the
-redesigned map and forecast table. It has not been released.
+The current development build is **1.3.0-beta.2**. One possible next
+version is **2.0.0**. No release date has been set.
 
 Development and testing have focused on Apple Silicon and Linux.
 Windows packaging remains unverified. Before publishing a binary, review
