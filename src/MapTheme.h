@@ -20,7 +20,9 @@ inline QRgb weather(QRgb rgb, bool night)
         const int target = peak + qMin(peak / 2, ((255 - peak) * 40 + 50) / 100);
         const int base = target / 11;
         auto lift = [=](int channel) {
-            return base + ((target - base) * channel + peak / 2) / peak;
+            const int lifted = base + ((target - base) * channel + peak / 2) / peak;
+            // Mix in 35% white so saturated greens and yellows also lighten.
+            return (65 * lifted + 35 * 255 + 50) / 100;
         };
         return qRgba(lift(qRed(rgb)), lift(qGreen(rgb)), lift(qBlue(rgb)), qAlpha(rgb));
     }
