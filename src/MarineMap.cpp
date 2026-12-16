@@ -310,6 +310,7 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
     // Continuous display scale, independent of which source zoom is cached.
     const double detail = qBound(0., (std::log2(w / span / 420) - 7.) / 6., 1.);
     const QColor shore = dark ? QColor(186, 218, 228, 135) : QColor(24, 58, 64, 145);
+    const bool buildings = Util::getSetting("marineBuildings", true).toBool();
     const QColor urban = dark ? QColor(180, 207, 220, 18 + qRound(20 * detail))
                               : QColor(65, 73, 82, 22 + qRound(24 * detail));
     p.fillRect(QRect(0, 0, w, h), land);
@@ -321,7 +322,7 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
         QPainter lines(&details);
         for (int j = 0; j < rows; ++j)
             for (int i = 0; i < cols; ++i)
-                cells[j * cols + i].base.paint(p, lines, xs, ys, i, j, sea, shore, urban, detail);
+                cells[j * cols + i].base.paint(p, lines, xs, ys, i, j, sea, shore, urban, detail, buildings);
     }
     if (auto *t = MapTiming::active) t->mark(MapTiming::Paths);
     if (hasMarks || hasDepth) {

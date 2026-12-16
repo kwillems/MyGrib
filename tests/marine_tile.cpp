@@ -29,6 +29,22 @@ int main() {
         !qGreen(base.pixel(1023, 50)) || !qRed(base.pixel(1023, 50)) ||
         !qAlpha(lines.pixel(1023, 50)) || qAlpha(lines.pixel(0, 50)))
         return 5;
+    // Hiding built-up areas leaves the same water and shore pixels.
+    QPainterPath town;
+    town.addRect(QRectF(.51, .01, .02, .02));
+    tile.settlements.append(town);
+    for (bool buildings : {true, false}) {
+        base.fill(Qt::red);
+        lines.fill(Qt::transparent);
+        QPainter ground(&base), details(&lines);
+        tile.paint(ground, details, axis, axis, 0, 0, Qt::green, Qt::black, Qt::blue, 1., buildings);
+        ground.end();
+        details.end();
+        if (bool(qAlpha(lines.pixel(1060, 40))) != buildings ||
+            base.pixel(50, 50) != qRgb(0, 255, 0) || !qAlpha(lines.pixel(1023, 50)))
+            return 11;
+    }
+    tile.settlements.clear();
     // Half a logical pixel becomes a whole physical pixel at 2x.
     base = QImage(2200, 2200, QImage::Format_RGB32);
     lines = QImage(base.size(), QImage::Format_ARGB32_Premultiplied);

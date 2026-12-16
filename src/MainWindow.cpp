@@ -795,6 +795,14 @@ void MainWindow::createToolBar ()
     mapStyleSelect->setCurrentIndex(qMax(0,mapStyleSelect->findData(Util::getSetting("baseMap","classic"))));
     mapStyleSelect->setToolTip(nl ? "Maritiem laadt kaartdelen via OpenFreeMap. Extra lagen staan in het kaartmenu."
                                  : "Maritime loads tiles from OpenFreeMap. See the map menu for additional layers.");
+    auto *buildings = menuBar->menuMap->addAction(nl ? "Bebouwing" : "Built-up areas");
+    buildings->setCheckable(true);
+    buildings->setChecked(Util::getSetting("marineBuildings", true).toBool());
+    buildings->setEnabled(mapStyleSelect->currentData() == "marine");
+    connect(buildings, &QAction::toggled, this, [this](bool on) {
+        Util::setSetting("marineBuildings", on);
+        terre->updateGraphicsParameters();
+    });
     auto *layers = menuBar->menuMap->addMenu(nl ? "Maritieme lagen" : "Maritime layers");
     layers->setEnabled(mapStyleSelect->currentData()=="marine");
     auto addLayer = [this,layers](QString title,QString key) {
@@ -813,9 +821,10 @@ void MainWindow::createToolBar ()
         QDesktopServices::openUrl(QUrl("https://geo.rijkswaterstaat.nl/services/ogc/gdr/bodemhoogte_ijsselmeergebied/ows?"
             "service=WMS&version=1.1.1&request=GetLegendGraphic&layer=bodemhoogte_ijg_2022&format=image/png"));
     });
-    connect(mapStyleSelect,&QComboBox::activated,this,[this,layers](int index){
+    connect(mapStyleSelect,&QComboBox::activated,this,[this,layers,buildings](int index){
         auto key=mapStyleSelect->itemData(index).toString();
         Util::setSetting("baseMap",key);
+        buildings->setEnabled(key == "marine");
         layers->setEnabled(key=="marine");
         terre->updateGraphicsParameters();
     });

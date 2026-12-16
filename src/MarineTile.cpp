@@ -222,7 +222,7 @@ static double screen(const QVector<double> &axis, double value) {
 
 void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> &xs,
                        const QVector<double> &ys, int x, int y, QColor sea, QColor shore,
-                       QColor urban, double detail) const {
+                       QColor urban, double detail, bool buildings) const {
     auto *timing = MapTiming::active;
     // Adjacent tiles share one integer clip boundary, even at fractional zoom.
     auto boundary = [](const QVector<double> &axis, int edge) {
@@ -238,6 +238,7 @@ void MarineTile::paint(QPainter &base, QPainter &details, const QVector<double> 
     const QPen pen(shore, 0.65 + 0.45 * detail, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     for (const auto *paths : {&settlements, &water}) {
         const bool wet = paths == &water;
+        if (!wet && !buildings) continue;
         for (const auto &path : *paths) {
             const auto box = path.boundingRect().translated(x, y);
             if (box.right() < xs.first() || box.left() > xs.last() ||
