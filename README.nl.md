@@ -1,0 +1,124 @@
+[English](README.md) · **Nederlands**
+
+# XyGrib
+
+Met XyGrib bekijk je GRIB-weersverwachtingen op je computer. Volg op de kaart
+hoe het weer zich ontwikkelt en vergelijk wind, windstoten en golven op één
+plek in de meteotabel. XyGrib is opensource en werkt met lokale bestanden.
+
+| Licht | Donker |
+| --- | --- |
+| [![Windkaart van de Waddenzee in licht thema](docs/screenshots/map-light-nl.png)](docs/screenshots/map-light-nl.png) | [![Windkaart van de Waddenzee in donker thema](docs/screenshots/map-dark-nl.png)](docs/screenshots/map-dark-nl.png) |
+| [![Meteotabel met wind en windstoten in licht thema](docs/screenshots/table-light-nl.png)](docs/screenshots/table-light-nl.png) | [![Meteotabel met wind en windstoten in donker thema](docs/screenshots/table-dark-nl.png)](docs/screenshots/table-dark-nl.png) |
+
+*De schermafbeeldingen tonen fictieve weergegevens. Klik op een afbeelding voor de volledige weergave.*
+
+## Waarom deze fork?
+
+Het begon met een installatieprobleem op een Mac met Apple Silicon.
+Het oorspronkelijke installatieprogramma liep vast bij het aanvragen van
+beheerdersrechten. Daaruit ontstond een breder doel. We willen XyGrib
+bruikbaar houden op moderne computers en de weersverwachting op het water
+makkelijker leesbaar maken.
+
+Voor zeilers hangen twee vragen nauw samen. Wat komt er over zee of land
+aan? En wanneer bereikt dat weer mijn route? De kaart en de meteotabel
+volgen hetzelfde tijdstip als je **Volg tijdlijn** aanzet. Zo kun je van
+het regionale overzicht naar de verwachting op één plek gaan.
+
+[Koen Willems](https://github.com/kwillems) onderhoudt deze onafhankelijke
+fork van [OpenGribs XyGrib](https://github.com/opengribs/XyGrib), dat
+voortbouwt op zyGrib 8.0.1. In [AUTHORS.md](AUTHORS.md) vind je de
+oorspronkelijke makers en andere bijdragers.
+
+## Wat deze fork toevoegt
+
+### Kaart en tijdlijn
+
+- Wissel in de werkbalk tussen wind, golven, temperatuur en neerslag.
+  Welke lagen beschikbaar zijn, hangt af van het geopende GRIB-bestand.
+- Sleep de tijdlijn vooruit of achteruit. De kaart verandert al tijdens
+  het slepen. De tijdsbalk beslaat de volle breedte en toont dagen en
+  tijdstippen in grotere letters.
+- Volg het weer boven land én water. Dunne kustlijnen, een zachte schaduw
+  aan de waterkant, aangepaste windveren en duidelijkere plaatsnamen
+  helpen je bij de oriëntatie rond eilanden, meren en havens.
+- Kies rechtsboven **Licht**, **Donker** of **Automatisch** voor de kaart
+  en het hoofdvenster. De legenda volgt de windschaal van de kaart.
+- Voeg optioneel kustlijnen met een resolutie van 200 of 100 meter toe.
+  De resolutie van de weergegevens blijft die van het GRIB-bestand.
+
+### Meteotabel
+
+- Eén tijdmarkering loopt door de tabel en de grafiek. Gebruik de
+  pijltjestoetsen naar links en rechts of laat de tabel de kaart volgen.
+- Vergelijk wind en windstoten in de grafiek. Stel grenzen in voor
+  windstoten en golfhoogte om overschrijdingen snel te herkennen.
+- Kies **Zeilen**, **Zee**, **Algemeen** of **Persoonlijk**. Bepaal per
+  profiel welke rijen je ziet en in welke volgorde. Die volgorde blijft
+  behouden bij export naar CSV en PDF.
+- Kies eenheden, tijdzone en dagalmanak. De tabel heeft een eigen
+  themakeuze en gebruikt bij hetzelfde thema dezelfde windkleuren als
+  de kaart. De klassieke tabel blijft beschikbaar.
+
+### Bouwen en testen
+
+- XyGrib gebruikt Qt 6 en C++17. De Mac-versie draait rechtstreeks op
+  Apple Silicon. Het verpakkingsscript opent de DMG en controleert de
+  app, bibliotheken en gegevensbestanden.
+- Automatische tests controleren onder meer GRIB1 en GRIB2, de
+  versienummering, eenheden, profielen en het slepen van de tijdlijn.
+- De macOS-workflow bewaart de DMG en de [broncode](#broncode-bij-releases)
+  van dezelfde commit samen.
+
+## Voorbeeld op het IJsselmeer
+
+Open een GRIB-bestand voor het IJsselmeer en kies **Wind**. Sleep de
+tijdlijn om te zien hoe de wind boven het meer en het omringende land
+verandert. Klik met de rechtermuisknop op een punt langs je route en kies
+**Meteotabel**. Selecteer **Zeilen** en vergelijk de lijnen voor wind en
+windstoten. Bevat het bestand golfgegevens, bekijk dan ook de golfhoogte
+voor dezelfde uren.
+
+## Versiestatus
+
+De huidige ontwikkelversie heet **1.3.0-beta.2**. We stellen **2.0.0**
+voor als eerste stabiele versie van deze fork, met Qt 6, ondersteuning
+voor Apple Silicon en de vernieuwde kaart en meteotabel. Deze versie is
+nog niet uitgebracht.
+
+De ontwikkeling en tests richten zich op Apple Silicon en Linux.
+De Windows-verpakking is nog niet gecontroleerd. Raadpleeg vóór publicatie
+de [controlelijst voor distributie](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).
+
+## Bouwen en starten
+
+[INSTALL.md](INSTALL.md) beschrijft de benodigde software, de bouwstappen
+voor Apple Silicon en Linux, de optionele kustkaarten en het maken van een
+DMG. Gebruik de instructies die bij jouw versie van de broncode horen.
+
+## Licentie en auteurs
+
+Je mag XyGrib verspreiden en aanpassen onder de **GNU General Public License,
+versie 3 of naar keuze een latere versie** (`GPL-3.0-or-later`), zoals
+gepubliceerd door de Free Software Foundation. XyGrib wordt geleverd
+zonder garantie, ook wat betreft verkoopbaarheid of geschiktheid voor een
+bepaald doel. Lees de [volledige licentie](LICENSE).
+
+Behoud de oorspronkelijke vermeldingen, geef aan wat je wanneer hebt
+gewijzigd en lever bij verspreiding van de app de bijbehorende broncode
+volgens de GPL. Zie ook [auteurs](AUTHORS.md) en
+[licenties van derden](THIRD_PARTY_NOTICES.md).
+
+## Broncode bij releases
+
+Gebruik voor een gepubliceerde versie de bijbehorende tag of commit op
+[GitHub Releases](https://github.com/kwillems/XyGrib/releases). De macOS-workflow
+maakt een broncodearchief van dezelfde commit als de DMG. Voeg bij publicatie
+beide bestanden toe, samen met de benodigde broncode en licentieteksten van
+afhankelijkheden. Zie de [controlelijst](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).
+
+## Eerdere versies
+
+Lees de [oorspronkelijke Engelstalige versienotities](README.md#upstream-release-history)
+voor de geschiedenis van XyGrib vóór deze fork.

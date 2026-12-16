@@ -1,13 +1,95 @@
+**English** · [Nederlands](README.nl.md)
+
 # XyGrib
 
-Explore GRIB weather forecasts on a map, scrub through forecast times and
-compare wind, gusts and waves at a selected location in the forecast table.
+XyGrib is an open-source desktop viewer for GRIB weather forecasts. Open a
+forecast file, explore how conditions change across a region and compare
+wind, gusts and waves at a specific location.
+
+| Light | Dark |
+| --- | --- |
+| [![Wind map of the Wadden Sea in light mode](docs/screenshots/map-light-en.png)](docs/screenshots/map-light-en.png) | [![Wind map of the Wadden Sea in dark mode](docs/screenshots/map-dark-en.png)](docs/screenshots/map-dark-en.png) |
+| [![Forecast table with wind and gusts in light mode](docs/screenshots/table-light-en.png)](docs/screenshots/table-light-en.png) | [![Forecast table with wind and gusts in dark mode](docs/screenshots/table-dark-en.png)](docs/screenshots/table-dark-en.png) |
+
+*These screenshots use simulated weather data. Click any image to view it at full size.*
+
+## Why this fork exists
+
+This project started with a practical problem. The original Mac installer
+could fail when requesting administrator privileges on a recent Apple
+Silicon Mac. Getting XyGrib running again led to a broader effort to keep
+the application buildable on current systems and make marine forecasts
+easier to read.
+
+For sailors, two questions often go together. What weather is approaching
+from across the water or over land? When will it reach a particular spot?
+This fork connects the regional map and the forecast table so you can move
+between those questions without losing track of the forecast time.
 
 [Koen Willems](https://github.com/kwillems) maintains this independent fork of
-[OpenGribs XyGrib](https://github.com/opengribs/XyGrib), based on zyGrib 8.0.1.
-Since December 2026 this fork has added Qt 6 support, native Apple Silicon
-builds, light and dark themes, a redesigned map and timeline, and forecast
-profiles with configurable rows and export.
+[OpenGribs XyGrib](https://github.com/opengribs/XyGrib), which grew out of
+zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md).
+
+## What this fork adds
+
+### Map and timeline
+
+- Switch between wind, waves, temperature and precipitation from the
+  toolbar. The available layers depend on the open GRIB file.
+- Drag the full-width timeline to update the map as you move forward or
+  backward. Larger day and time labels make forecast steps easier to read.
+- Follow weather over both land and water. Thin coastlines, subtle shadows
+  on the water side, revised wind barbs and clearer place labels help you
+  locate a forecast near islands, lakes and harbours.
+- Choose Light, Dark or Automatic in the upper-right corner of the map.
+  The main window and map change together. The legend follows the same
+  wind scale as the map.
+- Load optional 200 m and 100 m coastlines for more geographic detail.
+  This changes the shoreline detail only. The weather grid keeps the
+  resolution of the original forecast.
+
+### Forecast table
+
+- Read the table and chart against a single time marker. Use the left and
+  right arrow keys to step through the forecast or let the table follow
+  the map timeline.
+- Compare wind and gusts on a labelled chart. Set thresholds for gusts
+  and wave height to highlight periods of interest.
+- Choose Sailing, Sea, General or Personal. Select and reorder rows for
+  each profile, then export the displayed order to CSV or PDF.
+- Set units, time zone and the daily almanac. The table has its own theme
+  selector and uses the same wind colour scale as the map in matching
+  themes. The classic table remains available.
+
+### Building and testing
+
+- The application now uses Qt 6 and C++17. A native arm64 build and DMG
+  packaging scripts support Apple Silicon Macs. The packaging script
+  checks the mounted app and its bundled libraries and resources.
+- Automated tests cover GRIB1 and GRIB2 startup, version reporting and
+  ordering, forecast units and profiles, and main window interactions
+  including timeline dragging.
+- The macOS workflow pairs the disk image with source from the same
+  commit. See [source for binary releases](#source-for-binary-releases).
+
+## Example forecast for the IJsselmeer
+
+Open a forecast covering the IJsselmeer and select **Wind**.
+Drag the timeline to see how the wind changes over the lake and the
+surrounding land. Right-click a point near your intended route and choose
+**Meteotable**. Select **Sailing** and compare the wind and gust curves.
+If the file includes wave data, check the wave heights for the same hours.
+
+## Release status
+
+The current development build identifies itself as **1.3.0-beta.2**.
+**2.0.0** is the proposed first stable release of this independent line.
+It would mark the move to Qt 6, native Apple Silicon support and the
+redesigned map and forecast table. It has not been released.
+
+Development and testing have focused on Apple Silicon and Linux.
+Windows packaging remains unverified. Before publishing a binary, review
+the [distribution checklist](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).
 
 ## Build and run
 
