@@ -8,10 +8,10 @@ plek in de meteotabel. MyGrib is opensource en werkt met lokale bestanden.
 
 | Licht | Donker |
 | --- | --- |
-| [![Windkaart van de Waddenzee in licht thema](docs/screenshots/map-light-nl.png)](docs/screenshots/map-light-nl.png) | [![Windkaart van de Waddenzee in donker thema](docs/screenshots/map-dark-nl.png)](docs/screenshots/map-dark-nl.png) |
+| [![Maritieme windkaart van de Waddenzee in licht thema](docs/screenshots/map-light-nl.png)](docs/screenshots/map-light-nl.png) | [![Maritieme windkaart van de Waddenzee in donker thema](docs/screenshots/map-dark-nl.png)](docs/screenshots/map-dark-nl.png) |
 | [![Meteotabel met wind en windstoten in licht thema](docs/screenshots/table-light-nl.png)](docs/screenshots/table-light-nl.png) | [![Meteotabel met wind en windstoten in donker thema](docs/screenshots/table-dark-nl.png)](docs/screenshots/table-dark-nl.png) |
 
-*De schermafbeeldingen tonen fictieve weergegevens. Klik op een afbeelding voor de volledige weergave.*
+*Deze Linux-schermafbeeldingen tonen de maritieme kaart en de meteotabel met fictieve weergegevens. Klik op een afbeelding voor de volledige weergave.*
 
 ## Waarom deze fork?
 
@@ -53,6 +53,12 @@ Kies rechtsboven onder de themakeuze **Maritiem**. MyGrib tekent de
 vectorkaart met gegevens van [OpenFreeMap](https://openfreemap.org/).
 Zoom met het muiswiel in op de plek onder de aanwijzer. Via **Kaart** kun
 je **Bebouwing** en **Kustschaduw** afzonderlijk aan- en uitzetten.
+
+| Licht | Donker |
+| --- | --- |
+| [![Baai van Van Eesteren bij Lelystad zonder GRIB-bestand (licht)](docs/screenshots/base-light-nl.png)](docs/screenshots/base-light-nl.png) | [![Baai van Van Eesteren bij Lelystad zonder GRIB-bestand (donker)](docs/screenshots/base-dark-nl.png)](docs/screenshots/base-dark-nl.png) |
+
+*De Baai van Van Eesteren bij Lelystad met bebouwing, zonder GRIB-bestand.*
 
 Via **Kaart → Maritieme lagen** kun je tekens van OpenSeaMap en de bodemhoogte
 van Rijkswaterstaat voor het IJsselmeergebied aanzetten. Zoom in voor detail.

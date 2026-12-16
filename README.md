@@ -8,10 +8,10 @@ wind, gusts and waves at a specific location.
 
 | Light | Dark |
 | --- | --- |
-| [![Wind map of the Wadden Sea in light mode](docs/screenshots/map-light-en.png)](docs/screenshots/map-light-en.png) | [![Wind map of the Wadden Sea in dark mode](docs/screenshots/map-dark-en.png)](docs/screenshots/map-dark-en.png) |
+| [![Maritime wind map of the Wadden Sea in light mode](docs/screenshots/map-light-en.png)](docs/screenshots/map-light-en.png) | [![Maritime wind map of the Wadden Sea in dark mode](docs/screenshots/map-dark-en.png)](docs/screenshots/map-dark-en.png) |
 | [![Forecast table with wind and gusts in light mode](docs/screenshots/table-light-en.png)](docs/screenshots/table-light-en.png) | [![Forecast table with wind and gusts in dark mode](docs/screenshots/table-dark-en.png)](docs/screenshots/table-dark-en.png) |
 
-*These screenshots use simulated weather data. Click any image to view it at full size.*
+*These Linux screenshots show the Maritime map and forecast table with simulated weather data. Click any image to view it at full size.*
 
 ## Why this fork exists
 
@@ -53,6 +53,12 @@ Select **Maritime** below the theme selector to draw a vector map using
 data from [OpenFreeMap](https://openfreemap.org/). Use the scroll wheel
 to zoom around the pointer. In **Earth**, toggle **Built-up areas** and
 **Coastal shadow** independently.
+
+| Light | Dark |
+| --- | --- |
+| [![Baai van Van Eesteren near Lelystad without a GRIB file (light)](docs/screenshots/base-light-en.png)](docs/screenshots/base-light-en.png) | [![Baai van Van Eesteren near Lelystad without a GRIB file (dark)](docs/screenshots/base-dark-en.png)](docs/screenshots/base-dark-en.png) |
+
+*Baai van Van Eesteren near Lelystad with built-up areas visible and no GRIB file loaded.*
 
 Under **Earth → Maritime layers**, enable OpenSeaMap seamarks or the Rijkswaterstaat layer
 for the IJsselmeer area. Zoom in for details. Hide forecast colours to see
