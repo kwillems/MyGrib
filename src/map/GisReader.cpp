@@ -16,6 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
+#include "../MapTiming.h"
 #include <algorithm>
 #include <QRegion>
 #include <QPainterPath>
@@ -223,12 +224,14 @@ void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRe
 {
     pnt.save();
     pnt.setRenderHint(QPainter::Antialiasing);
+    auto *timing = MapTiming::active;
     std::vector<GisCity*> visible;
     for (auto *city : lsCities) {
         if (city->level <= level && proj->isPointVisible(city->x,city->y))
             visible.push_back(city);
     }
     std::sort(visible.begin(),visible.end(),compareCities_sup);
+    if (timing) timing->mark(MapTiming::CitySearch);
     const QRect viewport(0, 0, proj->getW(), proj->getH());
     QHash<QString, QList<QPoint>> drawn;
     auto placeLabel = [&](const QString &name, QPoint point, const QFont &font, int tier) {
@@ -243,6 +246,7 @@ void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRe
         for (QPoint offset : {QPoint(-w/2,-h-5), QPoint(-w/2,6), QPoint(6,-h/2), QPoint(-w-5,-h/2)}) {
             const QRect label(point + offset, QSize(w,h));
             if (!viewport.contains(label) || occupied.intersects(label)) continue;
+            if (timing) timing->mark(MapTiming::CityLayout);
             QPainterPath text;
             text.addText(0,0,font,name);
             text.translate(QPointF(label.center()) - text.boundingRect().center());
@@ -251,6 +255,7 @@ void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRe
             pnt.setPen(QPen(Qt::white,1.2));
             pnt.setBrush(QColor(16,43,65));
             pnt.drawEllipse(point,3,3);
+            if (timing) timing->mark(MapTiming::CityPaint);
             const int gap = tier == 4 && level == 4 ? 12 : 1;
             occupied += label.adjusted(-gap, -gap/2, gap, gap/2);
             occupied += marker;

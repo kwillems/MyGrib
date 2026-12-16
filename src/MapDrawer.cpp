@@ -446,21 +446,26 @@ static QRegion forecastRegion(const Projection *proj, const GriddedReader *reade
 
 void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const GriddedReader *reader)
 {
+    auto *timing = MapTiming::active;
     if (gshhsReader.get() != nullptr)
 	{
         pnt.save();
         pnt.drawImage(0,0,coastShadow);
+        if (timing) timing->mark(MapTiming::Shadow);
         const auto inside = forecastRegion(proj,reader);
         const auto outside = QRegion(0,0,proj->getW(),proj->getH()) - inside;
+        if (timing) timing->mark(MapTiming::Region);
         if (!outside.isEmpty()) {
             pnt.save();
             pnt.setClipRegion(outside,Qt::IntersectClip);
             const QColor ink = MapTheme::dark() ? QColor(186,201,206,145) : QColor(35,51,49,155);
             pnt.setPen(QPen(ink,0.9));
             if (!marine.active) gshhsReader->drawSeaBorders(pnt,proj);
+            if (timing) timing->mark(MapTiming::Coast);
             if (showCountriesBorders) {
                 pnt.setPen(QPen(ink,0.8,Qt::DashLine));
                 gshhsReader->drawBoundaries(pnt,proj);
+                if (timing) timing->mark(MapTiming::Borders);
             }
             pnt.restore();
         }
@@ -473,6 +478,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
         if (qFuzzyCompare(coast.widthF(),1.4)) coast.setWidthF(1.05);
         pnt.setPen(coast);
         if (!marine.active) gshhsReader->drawSeaBorders(pnt,proj);
+            if (timing) timing->mark(MapTiming::Coast);
         if (showCountriesBorders) {
             QPen border = boundariesPen;
             if (border.color() == QColor(40,40,40) || border.color() == QColor(66,225,250))
@@ -482,23 +488,29 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
             border.setDashPattern({1.0,3.0});
             pnt.setPen(border);
             gshhsReader->drawBoundaries(pnt,proj);
+                if (timing) timing->mark(MapTiming::Borders);
         }
         pnt.restore();
 		if (showRivers && !marine.active) {
 			pnt.setPen(riversPen);
 			gshhsReader.get()->drawRivers(pnt, proj);
+			if (timing) timing->mark(MapTiming::Rivers);
 		}
 	}
 	const auto occupied = marine.overlay(pnt,mapControls);
+	if (timing) timing->mark(MapTiming::Marine);
 	if (showLonLatGrid) {
 		LonLatGrid gr;
 		gr.drawLonLatGrid(pnt, proj);
+		if (timing) timing->mark(MapTiming::Grid);
 	}
 	if (showCountriesNames) {
 		gisReader.get()->drawCountriesNames(pnt, proj);
+		if (timing) timing->mark(MapTiming::Countries);
 	}
 	if (showCitiesNamesLevel > 0) {
 		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel, occupied, marine.places);
+		if (timing) timing->mark(MapTiming::CityLayout);
 	}
 }
 
@@ -558,7 +570,11 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
         QPainter pnt (imgAll);
         pnt.setRenderHint (QPainter::Antialiasing, true);
         draw_MeteoData_Gridded (pnt, proj, plotter);
-        if (auto *t = MapTiming::active) t->weather = t->clock.nsecsElapsed() - t->background;
+        auto *timing = MapTiming::active;
+        if (timing) {
+            timing->last = timing->clock.nsecsElapsed();
+            timing->weather = timing->last - timing->background;
+        }
 
 		//===================================================
 		// Dessin des bordures et frontières
@@ -570,9 +586,11 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 		//===================================================
 		if (drawCartouche)
 			draw_Cartouche_Gridded (pnt, proj, plotter);
+        if (timing) timing->mark(MapTiming::Cartouche);
     }
-    // Recopie l'image complète
+    if (auto *t = MapTiming::active) t->mark(MapTiming::Finish);
     pntGlobal.drawPixmap(0,0, *imgAll);
+    if (auto *t = MapTiming::active) t->mark(MapTiming::Copy);
 }
 //===================================================================
 void MapDrawer::addUsedDataCenterModel (const DataCode &dtc, GriddedPlotter *plotter)

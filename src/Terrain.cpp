@@ -1334,6 +1334,7 @@ QString Terrain::benchmarkMap(bool dutch)
                                      "%1 × %2 pixels, mean of 5 draws").arg(target.width()).arg(target.height());
     for (bool cached : {false,true}) {
         qint64 total = 0, base = 0, weather = 0;
+        MapTiming::Times parts{};
         int wind = 0, shadow = 0;
         for (int i = -1; i < 5; ++i) {
             MapTiming t;
@@ -1344,6 +1345,8 @@ QString Terrain::benchmarkMap(bool dutch)
             painter.end();
             const auto elapsed = t.clock.nsecsElapsed();
             if (i < 0) continue; // warm up caches and Metal
+            t.times[MapTiming::Finish] += elapsed - t.last;
+            for (int k = 0; k < MapTiming::Count; ++k) parts[k] += t.times[k];
             total += elapsed;
             base += t.background;
             weather += t.weather;
@@ -1357,6 +1360,20 @@ QString Terrain::benchmarkMap(bool dutch)
                                 : "  %1 ms\nBackground %2 · Weather %3 · Other %4 ms\nMetal wind %5/5")
             .arg(ms(total),ms(base),ms(weather),ms(total-base-weather)).arg(wind);
         if (!cached) report += QString(dutch ? " · Metal kustschaduw %1/5" : " · Metal shadow %1/5").arg(shadow);
+        static constexpr const char *labels[][2] = {
+            {"Shadow overlay","Schaduwlaag"}, {"GRIB mask","GRIB-masker"},
+            {"Coastlines","Kustlijnen"}, {"Borders","Landsgrenzen"}, {"Rivers","Rivieren"},
+            {"Marine overlay","Maritieme details"}, {"Grid","Raster"}, {"Countries","Landnamen"},
+            {"City selection","Plaatsen selecteren"}, {"Label placement","Namen plaatsen"},
+            {"Label drawing","Namen tekenen"}, {"Map info","Kaartinfo"},
+            {"Final copy","Eindkopie"}, {"Finish","Afronding"}
+        };
+        static_assert(std::size(labels) == MapTiming::Count);
+        report += dutch ? "\nOverig in ms" : "\nOther in ms";
+        for (int k = 0; k < MapTiming::Count; ++k) {
+            report += k % 2 ? "  ·  " : "\n";
+            report += QString::fromUtf8(labels[k][dutch]) + " " + ms(parts[k]);
+        }
     }
     return report;
 }
