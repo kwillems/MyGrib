@@ -11,7 +11,7 @@ struct Axis { int lo, hi, exact; float weight; };
 struct Band { float low, high; uint a, b; };
 struct Params { uint width, height, nx, bands, dark; };
 
-float component(device const float *grid, Axis x, Axis y, uint nx) {
+float sampleWindComponent(device const float *grid, Axis x, Axis y, uint nx) {
     if (x.exact >= 0 && y.exact >= 0) return grid[uint(y.exact)*nx + uint(x.exact)];
     uint a = uint(y.lo)*nx, b = uint(y.hi)*nx;
     float l = (1.f-x.weight)*grid[a+x.lo] + x.weight*grid[a+x.hi];
@@ -45,7 +45,7 @@ kernel void windImage(constant Params &p [[buffer(0)]],
     uint pixel=0;
     if ((x.exact >= 0 && y.exact >= 0) ||
         (x.lo >= 0 && y.lo >= 0 && x.hi >= 0 && y.hi >= 0)) {
-        float u=component(east,x,y,p.nx), v=component(north,x,y,p.nx);
+        float u=sampleWindComponent(east,x,y,p.nx), v=sampleWindComponent(north,x,y,p.nx);
         float speed=sqrt(u*u+v*v);
         uint i=0;
         while (i+1 < p.bands && speed > bands[i].high) ++i;
