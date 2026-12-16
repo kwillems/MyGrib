@@ -174,6 +174,33 @@ void Projection::move (double dx, double dy)
 }
 
 //--------------------------------------------------------------
+// Work in projected coordinates to avoid accumulating geographic rounding
+// errors during animation. Use the actual scale after applying zoom limits.
+void Projection::zoomAt(double factor, double x, double y)
+{
+    const double before = scale;
+    {
+        const QSignalBlocker blocker(this);
+        zoom(factor);
+    }
+    if (before == scale) return;
+    shiftZoomCenter(x, y, 1.0 / before - 1.0 / scale);
+    updateBoundaries();
+}
+
+void Projection::shiftZoomCenter(double x, double y, double units)
+{
+    CX += (x - W / 2.0) * units;
+    CY += (H / 2.0 - y) * units;
+}
+
+void Projection_ZYGRIB::shiftZoomCenter(double x, double y, double units)
+{
+    // Match screen2map's integer centre and vertical stretch.
+    CX += (x - W / 2) * units;
+    CY += (H / 2 - y) * units / dscale;
+}
+
 void Projection::zoom (double k)
 {
     setScale(scale*k);

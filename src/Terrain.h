@@ -187,7 +187,8 @@ private:
     QPointF previewOffset;
     double previewScale = 1;
     void previewMotion(QPointF shift, double factor);
-    void zoomMap(double factor);
+    QPointF zoomAnchorOffset;
+    void zoomMap(double factor, QPointF anchorOffset = {});
     QCursor		myCrossCursor;
     QCursor     enterCursor;
 

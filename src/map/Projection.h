@@ -71,6 +71,7 @@ Q_OBJECT
 		virtual void setMapPointInScreen (double x,double y,  int pi,int pj);
         
         virtual void zoom (double k);
+        void zoomAt(double factor, double x, double y);
         virtual void move (double dx, double dy);
 
         enum ProjectionType {
@@ -97,6 +98,7 @@ Q_OBJECT
         bool   cylindrical;		// projection cylindrique (axes orthonormaux) ?
         
         virtual void updateBoundaries();
+        virtual void shiftZoomCenter(double x, double y, double units);
 	
 	private :
 		void init(int w, int h, double cx, double cy, double scale);
@@ -119,6 +121,7 @@ class Projection_ZYGRIB : public Projection
         virtual void setScale(double sc);
 	
 	private :
+        void shiftZoomCenter(double x, double y, double units) override;
         double dscale;	   // rapport scaley/scalex
 };
 

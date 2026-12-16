@@ -954,8 +954,9 @@ void Terrain::previewMotion(QPointF shift, double factor)
     update();
 }
 
-void Terrain::zoomMap(double factor)
+void Terrain::zoomMap(double factor, QPointF anchorOffset)
 {
+    zoomAnchorOffset = anchorOffset;
     // Interpolate logarithmic scale so that equal steps feel the same
     // at every zoom level. Drop residual motion on direction reversal.
     const double step = std::log(factor);
@@ -978,7 +979,8 @@ void Terrain::wheelEvent(QWheelEvent *e)
         e->ignore();
         return;
     }
-    zoomMap(std::pow(1.24, qBound(-4., delta / 120., 4.)));
+    zoomMap(std::pow(1.24, qBound(-4., delta / 120., 4.)),
+            e->position() - QPointF(width() / 2., height() / 2.));
 }
 
 void Terrain::slotTimerZoomWheel()
@@ -990,14 +992,21 @@ void Terrain::slotTimerZoomWheel()
     const double fraction = double(next) / zoomTimeLeft;
     const double tail = remainingZoom * fraction * fraction;
     const double before = proj->getScale();
-    proj->zoom(std::exp(remainingZoom - tail));
+    const double factor = std::exp(remainingZoom - tail);
+    if (zoomAnchorOffset.isNull())
+        proj->zoom(factor);
+    else {
+        const auto anchor = zoomAnchorOffset + QPointF(width() / 2., height() / 2.);
+        proj->zoomAt(factor, anchor.x(), anchor.y());
+    }
     remainingZoom = tail;
     zoomTimeLeft = next;
     if (!next || proj->getScale() == before) {
         timerZoomWheel->stop();
         remainingZoom = 0;
     }
-    previewMotion({}, proj->getScale() / before);
+    const double ratio = proj->getScale() / before;
+    previewMotion(zoomAnchorOffset * (1 - ratio), ratio);
 }
 
 void Terrain::mousePressEvent (QMouseEvent * e) {

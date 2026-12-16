@@ -357,14 +357,21 @@ int main (int argc, char *argv[])
                     QEventLoop loop;
                     QTimer::singleShot(160, &loop, &QEventLoop::quit);
                     loop.exec();
+                    auto waitForZoom = [&] {
+                        QElapsedTimer timeout;
+                        timeout.start();
+                        while (settle && settle->isActive() && timeout.elapsed() < 2000) {
+                            QTimer::singleShot(20, &loop, &QEventLoop::quit);
+                            loop.exec();
+                        }
+                    };
                     terrain->grab();
                     const double initialScale = terrain->getProjection()->getScale();
                     terrain->slot_Zoom_In();
                     const double intermediate = terrain->getProjection()->getScale();
                     ok = ok && intermediate > initialScale && intermediate < initialScale * 1.3;
                     ok = ok && settle && settle->isActive() && !terrain->grab().isNull();
-                    QTimer::singleShot(360, &loop, &QEventLoop::quit);
-                    loop.exec();
+                    waitForZoom();
                     ok = ok && settle && !settle->isActive() && !terrain->grab().isNull();
                     ok = ok && qFuzzyCompare(terrain->getProjection()->getScale(), initialScale * 1.3);
                     // A zoom-out must render map pixels in the newly exposed margins.
@@ -378,8 +385,7 @@ int main (int argc, char *argv[])
                     for (int x : {3, preview.width()-4})
                         ok = ok && preview.pixelColor(x, preview.height()/2) != QColor(Qt::magenta);
                     terrain->setPalette(original);
-                    QTimer::singleShot(360, &loop, &QEventLoop::quit);
-                    loop.exec();
+                    waitForZoom();
                     ok = ok && settle && !settle->isActive()
                         && qFuzzyCompare(terrain->getProjection()->getScale(), initialScale);
                     auto wheel = [terrain](int delta) {
@@ -387,12 +393,19 @@ int main (int argc, char *argv[])
                                           Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
                         QCoreApplication::sendEvent(terrain, &event);
                     };
+                    double anchorLon, anchorLat;
+                    terrain->getProjection()->screen2map(50, 50, &anchorLon, &anchorLat);
+                    auto anchored = [&] {
+                        double lon, lat;
+                        terrain->getProjection()->screen2map(50, 50, &lon, &lat);
+                        return qAbs(lon - anchorLon) < 1e-7 && qAbs(lat - anchorLat) < 1e-7;
+                    };
                     wheel(120);
+                    ok = ok && anchored();
                     const double turningPoint = terrain->getProjection()->getScale();
                     wheel(-120);
-                    QTimer::singleShot(360, &loop, &QEventLoop::quit);
-                    loop.exec();
-                    ok = ok && turningPoint > initialScale && !settle->isActive()
+                    waitForZoom();
+                    ok = ok && anchored() && turningPoint > initialScale && !settle->isActive()
                         && terrain->getProjection()->getScale() < turningPoint;
                     if (QCoreApplication::arguments().contains("--check-wind-default")) {
                         auto *drawer = win->findChild<Terrain *>()->getDrawer();
