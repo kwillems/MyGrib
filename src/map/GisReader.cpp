@@ -19,7 +19,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "../MapTiming.h"
 #include <algorithm>
 #include <QRegion>
-#include <QPainterPath>
 
 #include "GisReader.h"
 
@@ -247,11 +246,11 @@ void GisReader::drawCitiesNames (QPainter &pnt, Projection *proj, int level, QRe
             const QRect label(point + offset, QSize(w,h));
             if (!viewport.contains(label) || occupied.intersects(label)) continue;
             if (timing) timing->mark(MapTiming::CityLayout);
-            QPainterPath text;
-            text.addText(0,0,font,name);
-            text.translate(QPointF(label.center()) - text.boundingRect().center());
-            pnt.strokePath(text, QPen(QColor(8,29,48,215), 2.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            pnt.fillPath(text,Qt::white);
+            const int flags = Qt::AlignCenter | Qt::TextSingleLine | Qt::TextDontClip;
+            pnt.setPen(QColor(8, 29, 48, 170));
+            pnt.drawText(label.translated(1, 1), flags, name);
+            pnt.setPen(Qt::white);
+            pnt.drawText(label, flags, name);
             pnt.setPen(QPen(Qt::white,1.2));
             pnt.setBrush(QColor(16,43,65));
             pnt.drawEllipse(point,3,3);
