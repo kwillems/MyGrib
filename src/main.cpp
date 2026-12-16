@@ -370,20 +370,21 @@ int main (int argc, char *argv[])
                     auto *appearance = dialog->findChild<QComboBox *>("forecastAppearance");
                     if (appearance) {
                         const int initial = appearance->currentIndex();
-                        const QColor windColor = grid->item(0,0)->background().color();
-                        if (QCoreApplication::arguments().contains("--check-forecast-units")) {
-                            // The marine fixture reports 5 m/s as 18 km/h in the table.
-                            auto *plot = win->findChild<Terrain *>()->getGriddedPlotter();
-                            ok = ok && windColor == QColor::fromRgb(MapTheme::weather(plot->getWindColor(5.,true),MapTheme::dark()));
-                        }
+                        QColor lightWind;
                         for (int mode : {1,2,0,initial}) {
                             appearance->setCurrentIndex(mode);
                             QCoreApplication::sendPostedEvents(nullptr,QEvent::LayoutRequest);
                             const auto image = dialog->grab();
                             ok = ok && !image.isNull() && grid->currentColumn() == grid->columnCount()-1;
-                            ok = ok && grid->item(0,0)->background().color() == windColor
-                                && grid->item(0,0)->foreground().color() == DataColors::getContrastedColor(windColor);
-                            // The direction row follows the theme, wind keeps its physical scale.
+                            const QColor windColor = grid->item(0,0)->background().color();
+                            ok = ok && grid->item(0,0)->foreground().color() == DataColors::getContrastedColor(windColor);
+                            if (mode == 1) lightWind = windColor;
+                            if (mode == 2) ok = ok && lightWind.lightness() > windColor.lightness();
+                            if (mode != 0 && QCoreApplication::arguments().contains("--check-forecast-units")) {
+                                // The marine fixture reports 5 m/s as 18 km/h in the table.
+                                auto *plot = win->findChild<Terrain *>()->getGriddedPlotter();
+                                ok = ok && windColor == QColor::fromRgb(MapTheme::weather(plot->getWindColor(5.,true),mode == 2));
+                            }
                             if (mode != 0)
                                 ok = ok && (grid->item(1,0)->foreground().color().lightness() < 128) == (mode == 1);
                         }

@@ -388,7 +388,7 @@ QString ForecastView::value(int r, int c) const
 
 void ForecastView::refresh()
 {
-    const bool night = MapTheme::dark();
+    const bool night = !light;
     limits->setText(QString("▲ %1 ≥ %2 %3     ▲ %4 ≥ %5 %6")
         .arg(labels[Gust].section(" ·",0,0),QLocale().toString(gustLimit*windFactor,'f',1),labels[Gust].section(" ·",1),
              labels[Height].section(" ·",0,0),QLocale().toString(waveLimit*waveFactor,'f',1),labels[Height].section(" ·",1)));
