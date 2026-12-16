@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "MapTiming.h"
 #include "MarineMap.h"
 #include "MapTheme.h"
 #include "MarineTile.h"
@@ -212,7 +211,6 @@ MarineMap::Paint MarineMap::prepare(Projection *proj, qreal ratio, QColor land, 
     // While zooming in, keep a complete cached overview until all finer
     // tiles are ready. Never mix different resolutions within a frame.
     const int desired = z;
-    if (auto *t = MapTiming::active) t->mark(MapTiming::Coordinates);
     auto cached = [&](int level) -> bool {
         const int count = 1 << level;
         for (int y = int(floor(ys.first() * count)); y <= floor(ys.last() * count); ++y)
@@ -280,7 +278,6 @@ MarineMap::Paint MarineMap::prepare(Projection *proj, qreal ratio, QColor land, 
                 names.append({QPoint(px, py), label.second});
             }
         }
-    if (auto *t = MapTiming::active) t->mark(MapTiming::Tiles);
     if (!complete) {
         credit = store().pending.isEmpty()
                      ? (nl ? "Klassiek · kaart niet beschikbaar" : "Classic · map unavailable")
@@ -329,14 +326,12 @@ MarineMap::Paint MarineMap::prepare(Projection *proj, qreal ratio, QColor land, 
         details.fill(Qt::transparent);
         for (auto &u : xs) u = u * n - x0;
         for (auto &v : ys) v = v * n - y0;
-        if (auto *t = MapTiming::active) t->mark(MapTiming::Layers);
         {
             QPainter lines(&details);
             for (int j = 0; j < rows; ++j)
                 for (int i = 0; i < cols; ++i)
                     cells[j * cols + i].base.paint(p, lines, xs, ys, i, j, sea, shore, urban, detail, buildings);
         }
-        if (auto *t = MapTiming::active) t->mark(MapTiming::Paths);
         if (hasMarks || hasDepth) {
             for (int j = 0; j < h; ++j) {
                 const int v = int(ys[j] * 512);
@@ -349,7 +344,6 @@ MarineMap::Paint MarineMap::prepare(Projection *proj, qreal ratio, QColor land, 
                         bottom.setPixel(i, j, cell.depth.isNull() ? 0 : cell.depth.pixel(u % 512, v % 512));
                 }
             }
-            if (auto *t = MapTiming::active) t->mark(MapTiming::Nautical);
         }
 
     };

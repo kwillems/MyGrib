@@ -76,7 +76,7 @@ int main (int argc, char *argv[])
 #ifdef Q_OS_MACOS
     if (app.arguments().contains("--check-metal")) {
         if (!hasMetalDevice()) { qWarning() << "No Metal device"; return 77; }
-        return benchmarkMetalShadow();
+        return checkMetalShadow();
     }
     const QString projData = QDir(QCoreApplication::applicationDirPath()
                                   + "/../Resources/proj").absolutePath();
@@ -126,7 +126,7 @@ int main (int argc, char *argv[])
 #ifdef Q_OS_MACOS
     if (app.arguments().contains("--check-metal-wind")) {
         if (!hasMetalDevice()) { qWarning() << "No Metal device"; return 77; }
-        return benchmarkMetalWind();
+        return checkMetalWind();
     }
 #endif
 
@@ -381,14 +381,6 @@ int main (int argc, char *argv[])
                         }
                     };
                     terrain->grab();
-                    const QString timing = terrain->benchmarkMap(false);
-                    qInfo().noquote() << timing;
-                    ok = ok && timing.contains("Full map") && timing.contains("Cached background")
-                        && timing.contains("Static overlay reused 5/5")
-                        && timing.count("Weather in ms") == 2 && timing.count("Wind arrows/barbs") == 2
-                        && timing.count("Metal submit and wait") == 2 && timing.count("Isobars") == 2
-                        && timing.count("Label placement") == 2 && timing.count("Final copy") == 2
-                        && timing.count("Shadow calculation") == 1 && timing.count("Vector paths") == 1;
                     WindSymbols curve;
                     curve.trace({100,100}, [](QPointF at) {
                         return QPointF(5,(at.x()-100)/5);
@@ -447,37 +439,14 @@ int main (int argc, char *argv[])
                             QTimer::singleShot(1350, &loop, &QEventLoop::quit);
                             loop.exec();
                             ok = ok && terrain->grab().toImage() != image;
-                            const auto live = terrain->benchmarkMap(false).section('\n',1,1);
-                            qInfo() << live;
-                            ok = ok && live.contains("Live map paints");
                         }
                     }
-                    ok = ok && timing.contains("Modern maritime") && timing.contains("Animation frame")
-                        && timing.contains("Dynamic (CPU)") && !timing.contains("· 0 particles");
                     auto *shadow = bar->menuMap->findChild<QAction *>("coastShadowAction");
                     ok = ok && shadow && shadow->isCheckable();
                     if (shadow) {
                         const bool enabled = shadow->isChecked();
                         shadow->setChecked(false);
-                        const auto before = terrain->grab().toImage();
-                        const auto &symbols = terrain->getGriddedPlotter()->symbols;
-                        const bool beforeMetal = symbols.useMetal;
-                        const auto flat = terrain->benchmarkMap(false);
-                        const auto after = terrain->grab().toImage();
-                        // Cached transparent layers can round colour channels differently.
-                        ok = ok && before.size() == after.size();
-                        int maxDelta = 0;
-                        for (int y=0;ok && y<after.height();++y)
-                            for (int x=0;x<after.width();++x) {
-                                const auto a = before.pixel(x,y), b = after.pixel(x,y);
-                                for (int shift : {0,8,16})
-                                    maxDelta = qMax(maxDelta,qAbs(int((a>>shift)&255)-int((b>>shift)&255)));
-                            }
-                        qInfo() << "Map benchmark max RGB difference" << maxDelta;
-                        ok = ok && maxDelta <= 4 && symbols.style == WindSymbols::Classic && symbols.particles.isEmpty()
-                            && symbols.testPhase < 0 && symbols.useMetal == beforeMetal;
-                        ok = ok && flat.contains("Shadow calculation 0.00")
-                            && flat.count("Shadow overlay 0.00") == 2;
+                        ok = ok && !terrain->grab().isNull();
                         shadow->setChecked(enabled);
                     }
                     const double initialScale = terrain->getProjection()->getScale();

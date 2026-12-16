@@ -24,8 +24,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QComboBox>
 #include <QLabel>
 #include <QPushButton>
-#include "MapTiming.h"
-#include <QScopedValueRollback>
 #include <iostream>
 #include <cassert>
 
@@ -1450,18 +1448,8 @@ void Terrain::paintEvent(QPaintEvent *)
                     // Absolute deadlines account for render time and timer jitter.
                     const qint64 now = frameClock.nsecsElapsed();
                     const qint64 period = 1000000000LL/griddedPlot->symbols.options.fps;
-                    if (!lastPaint || now-lastPaint > 250000000) {
-                        nextFrame = fpsStart = now;
-                        frameCount = 0;
-                        windFps = 0;
-                    } else {
-                        ++frameCount;
-                        if (now-fpsStart >= 1000000000LL) {
-                            windFps = frameCount*1e9/(now-fpsStart);
-                            fpsStart = now;
-                            frameCount = 0;
-                        }
-                    }
+                    if (!lastPaint || now-lastPaint > 250000000)
+                        nextFrame = now;
                     lastPaint = now;
                     if (!windFrame.isActive()) {
                         nextFrame += period;
@@ -1471,7 +1459,6 @@ void Terrain::paintEvent(QPaintEvent *)
                 } else {
                     windFrame.stop();
                     lastPaint = 0;
-                    windFps = 0;
                 }
 				break;
 			default :
@@ -1543,154 +1530,6 @@ void Terrain::paintEvent(QPaintEvent *)
     }
 }
 //------------------------------------------------------------------
-QString Terrain::benchmarkMap(bool dutch)
-{
-    if (buildingMap || settleMap.isActive())
-        return dutch ? "Wacht tot de kaart klaar is en meet opnieuw." : "Wait for the map to settle and try again.";
-    if (currentFileType != DATATYPE_GRIB || !griddedPlot || !griddedPlot->isReaderOk())
-        return dutch ? "Open eerst een GRIB-bestand." : "Open a GRIB file first.";
-    const qreal ratio = devicePixelRatioF();
-    QPixmap target(QSize(qCeil(proj->getW()*ratio), qCeil(proj->getH()*ratio)));
-    if (target.isNull()) return dutch ? "Geen tekenruimte beschikbaar." : "Cannot allocate map buffer.";
-    target.setDevicePixelRatio(ratio);
-    target.fill(Qt::transparent);
-    QString report = QString(dutch ? "%1 × %2 pixels, gemiddelde van 5 metingen" :
-                                     "%1 × %2 pixels, mean of 5 draws").arg(target.width()).arg(target.height());
-    if (griddedPlot->symbols.style == WindSymbols::Dynamic && windFps > 0
-        && frameClock.nsecsElapsed()-lastPaint < 500000000)
-        report += QString(dutch ? "\nLive kaartweergave %1 fps · doel %2 fps"
-                                : "\nLive map paints %1 fps · target %2 fps").arg(windFps,0,'f',1).arg(griddedPlot->symbols.options.fps);
-    for (bool cached : {false,true}) {
-        qint64 total = 0, base = 0, weather = 0;
-        MapTiming::Times parts{};
-        int wind = 0, shadow = 0, hits = 0;
-        for (int i = -1; i < 5; ++i) {
-            MapTiming t;
-            QScopedValueRollback<MapTiming *> scope(MapTiming::active, &t);
-            t.clock.start();
-            QPainter painter(&target);
-            drawer->draw_GSHHS_and_GriddedData(painter,true,cached,proj,griddedPlot,drawCartouche);
-            painter.end();
-            const auto elapsed = t.clock.nsecsElapsed();
-            if (i < 0) continue; // warm up caches and Metal
-            t.times[MapTiming::Finish] += elapsed - t.last;
-            for (int k = 0; k < MapTiming::Count; ++k) parts[k] += t.times[k];
-            total += elapsed;
-            base += t.background;
-            weather += t.weather;
-            hits += t.reusedOverlay;
-            wind += t.metalWind;
-            shadow += t.metalShadow;
-        }
-        report += cached ? (dutch ? "\n\nMet bewaarde achtergrond" : "\n\nCached background")
-                         : (dutch ? "\n\nVolledige kaart" : "\n\nFull map");
-        auto ms = [](qint64 ns) { return QString::number(ns/5e6,'f',2); };
-        report += QString(dutch ? "  %1 ms\nAchtergrond %2 · Weer %3 · Overig %4 ms\nMetal wind %5/5"
-                                : "  %1 ms\nBackground %2 · Weather %3 · Other %4 ms\nMetal wind %5/5")
-            .arg(ms(total),ms(base),ms(weather),ms(total-base-weather)).arg(wind);
-        if (!cached) report += QString(dutch ? " · Metal kustschaduw %1/5" : " · Metal shadow %1/5").arg(shadow);
-        else report += QString(dutch ? "\nVaste kaartlagen hergebruikt %1/5" : "\nStatic overlay reused %1/5").arg(hits);
-        static constexpr const char *labels[][2] = {
-            {"Weather setup","Weer voorbereiden"}, {"Colour map excl. Metal","Kleurvlak excl. Metal"},
-            {"Metal buffers and encoding","Metal-buffers en opdrachten"}, {"Metal submit and wait","Metal starten en wachten"},
-            {"Metal buffer wrap","Metal-buffer koppelen"}, {"Metal wind blend","Metal-windlaag tekenen"},
-            {"Isobars","Isobaren"}, {"Other contours","Overige isolijnen"},
-            {"Wind arrows/barbs","Windpijlen en windveren"}, {"Waves and currents","Golf- en stromingspijlen"},
-            {"Weather labels","Weerlabels"}, {"Grid and cleanup","GRIB-punten en afronding"},
-            {"Shadow overlay","Schaduwlaag"}, {"GRIB mask","GRIB-masker"},
-            {"Coastlines","Kustlijnen"}, {"Borders","Landsgrenzen"}, {"Rivers","Rivieren"},
-            {"Marine overlay","Maritieme details"}, {"Grid","Raster"}, {"Countries","Landnamen"},
-            {"City selection","Plaatsen selecteren"}, {"Label placement","Namen plaatsen"},
-            {"Label drawing","Namen tekenen"}, {"Map info","Kaartinfo"},
-            {"Final copy","Eindkopie"}, {"Finish","Afronding"},
-            {"Overlay setup","Laag voorbereiden"}, {"Overlay blend","Vaste lagen tekenen"},
-            {"Setup","Opbouw"}, {"Classic land","Klassiek land"},
-            {"Projection","Projectie"}, {"Tiles and names","Tegels en namen"},
-            {"Layers and land","Lagen en land"}, {"Vector paths","Vectorpaden"},
-            {"Buildings","Bebouwing"}, {"Water fill","Watervlakken"},
-            {"Marine shores","Maritieme oevers"}, {"Marks and depth","Tekens en diepte"},
-            {"Conversion","Beeldconversie"}, {"Shadow calculation","Schaduwberekening"},
-            {"Composition","Samenvoegen"}
-        };
-        static_assert(std::size(labels) == MapTiming::Count);
-        report += dutch ? "\nWeer in ms" : "\nWeather in ms";
-        for (int k = 0; k < (cached ? MapTiming::Setup : MapTiming::Count); ++k) {
-            if (k == MapTiming::Shadow)
-                report += dutch ? "\nOverig in ms" : "\nOther in ms";
-            if (k == MapTiming::Setup)
-                report += dutch ? "\nAchtergrond in ms" : "\nBackground in ms";
-            report += k % 2 ? "  ·  " : "\n";
-            report += QString::fromUtf8(labels[k][dutch]) + " " + ms(parts[k]);
-        }
-    }
-    if (drawer->showWindArrows && drawer->hasWindForArrows) {
-        report += dutch ? "\n\nWindstijlen met bewaarde achtergrond (ms)"
-                        : "\n\nWind styles with cached background (ms)";
-        auto &symbols = griddedPlot->symbols;
-        QScopedValueRollback<bool> restoreMetal(symbols.useMetal);
-        QScopedValueRollback<double> restorePhase(symbols.testPhase);
-        QScopedValueRollback<WindSymbols::Style> restoreStyle(symbols.style);
-        QScopedValueRollback<bool> restoreBarbs(drawer->showBarbules,true);
-        const auto ms = [](qint64 ns) { return QString::number(ns/5e6,'f',2); };
-        int passes = 3;
-#ifdef Q_OS_MACOS
-        if (Util::getSetting("metalParticles",true).toBool()) ++passes;
-#endif
-        for (int pass=0; pass<passes; ++pass) {
-            const auto style = WindSymbols::Style(qMin(pass,2));
-            symbols.useMetal = pass == 3;
-            int metalDraws = 0, metalFrames = 0;
-            symbols.style = style;
-            qint64 total = 0, arrows = 0, animation = 0;
-            for (int i=-1;i<5;++i) {
-                symbols.testPhase = (i+1)*.15;
-                MapTiming t;
-                QScopedValueRollback<MapTiming *> scope(MapTiming::active,&t);
-                t.clock.start();
-                QPainter painter(&target);
-                drawer->draw_GSHHS_and_GriddedData(painter,true,true,proj,griddedPlot,drawCartouche);
-                painter.end();
-                if (i<0) continue;
-                total += t.clock.nsecsElapsed();
-                arrows += t.times[MapTiming::WindArrows];
-                if (style == WindSymbols::Dynamic) {
-                    metalDraws += symbols.usedMetal;
-                    symbols.testPhase += .02;
-                    t.clock.restart();
-                    QPainter frame(&target);
-                    drawer->draw_GSHHS_and_GriddedData(frame,false,true,proj,griddedPlot,drawCartouche);
-                    frame.end();
-                    animation += t.clock.nsecsElapsed();
-                    metalFrames += symbols.usedMetal;
-                }
-            }
-            if (symbols.useMetal && (metalDraws != 5 || metalFrames != 5)) {
-                report += QString(dutch ? "\nMetal-deeltjes niet volledig actief (%1/5 · %2/5). CPU-terugval."
-                                        : "\nMetal particles incomplete (%1/5 · %2/5). CPU fallback.")
-                              .arg(metalDraws).arg(metalFrames);
-                continue;
-            }
-            QString name = WindSymbols::name(style,dutch);
-            if (style == WindSymbols::Dynamic)
-                name += symbols.useMetal ? " (Metal 5/5)" : " (CPU)";
-            report += "\n" + name
-                + QString(dutch ? "   symbolen %1 · totaal %2" : "   symbols %1 · total %2")
-                    .arg(ms(arrows),ms(total));
-            if (style == WindSymbols::Dynamic)
-                report += QString(dutch ? "\nAnimatiebeeld inclusief kaartkopie %1 ms · %2 deeltjes"
-                                        : "\nAnimation frame including map copy %1 ms · %2 particles")
-                              .arg(ms(animation)).arg(symbols.particles.size());
-        }
-        // The last measured pixmap belongs to the test style.
-        mustRedraw = true;
-        update();
-    } else {
-        report += dutch ? "\nGeen vergelijking. Zet windpijlen aan met windgegevens in beeld."
-                        : "\nEnable wind arrows with wind data to compare styles.";
-    }
-    return report;
-}
-
 time_t Terrain::getCurrentDate()
 {
 	switch (currentFileType) {

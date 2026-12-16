@@ -16,9 +16,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
-#include "MapTiming.h"
 #include "MetalShadow.h"
-#include <QElapsedTimer>
 #include <QDebug>
 #include "MapTheme.h"
 #include <cmath>
@@ -333,7 +331,7 @@ bool verifyMetalShadow()
     return verified;
 }
 
-int benchmarkMetalShadow()
+int checkMetalShadow()
 {
     if (!verifyMetalShadow()) {
         qCritical() << "Metal shadow self-test failed";
@@ -346,22 +344,12 @@ int benchmarkMetalShadow()
         for (int x = 0; x < earth.width(); ++x)
             row[x] = (x + y/2) % 530 < 200 ? land : sea;
     }
-    QElapsedTimer clock;
-    qint64 cpuTime = 0, metalTime = 0;
-    for (int i = 0; i < 5; ++i) {
-        clock.start();
-        const auto cpu = coastalShadow(earth, land, sea, 16);
-        cpuTime += clock.nsecsElapsed();
-        clock.restart();
-        const auto gpu = metalShadow(earth, land, sea, 16);
-        metalTime += clock.nsecsElapsed();
-        if (gpu.isNull() || gpu != cpu) {
-            qCritical() << "Metal shadow mismatch or execution error";
-            return 1;
-        }
+    const auto cpu = coastalShadow(earth, land, sea, 16);
+    const auto gpu = metalShadow(earth, land, sea, 16);
+    if (gpu.isNull() || gpu != cpu) {
+        qCritical() << "Metal shadow mismatch or execution error";
+        return 1;
     }
-    qInfo() << "Coastal shadow 3600x1900 (1800x950 blur, 5 runs), identical pixels. CPU"
-            << cpuTime / 5e6 << "ms, Metal" << metalTime / 5e6 << "ms";
     return 0;
 }
 #endif
@@ -375,7 +363,6 @@ static QImage renderCoastalShadow(const QImage &earth, QRgb land, QRgb sea, int 
         if (verifyMetalShadow()) {
             auto result = metalShadow(earth, land, sea, radius);
             if (!result.isNull()) {
-                if (MapTiming::active) MapTiming::active->metalShadow = true;
                 return result;
             }
         }
@@ -445,21 +432,16 @@ void MapDrawer::draw_Map_Background(bool isEarthMapValid, Projection *proj, qrea
 			QPainter pnt1(imgEarth);
 			pnt1.setRenderHint(QPainter::Antialiasing, false);
 			gshhsReader.get()->drawBackground(pnt1, proj, seaColor, backgroundColor);
-            if (auto *t = MapTiming::active) t->mark(MapTiming::Setup);
 			const bool maritime = marine.render(proj,pnt1,landColor,seaColor);
-            if (auto *t = MapTiming::active) t->mark(MapTiming::Layers);
             if (!maritime)
                 gshhsReader.get()->drawContinents(pnt1, proj, seaColor, landColor);
             pnt1.end();
             const int radius = qBound(2,qRound(std::sqrt(proj->getScale())/3),9);
-            if (auto *t = MapTiming::active) t->mark(maritime ? MapTiming::Layers : MapTiming::Classic);
             if (Util::getSetting("showCoastShadow", true).toBool()) {
                 const auto earth = imgEarth->toImage().convertToFormat(QImage::Format_RGB32);
-                if (auto *t = MapTiming::active) t->mark(MapTiming::Conversion);
                 coastShadow = renderCoastalShadow(earth, landColor.rgb(), seaColor.rgb(),
                     qRound(radius * ratio), Util::getSetting("metalCoastShadow", false).toBool());
                 coastShadow.setDevicePixelRatio(ratio);
-                if (auto *t = MapTiming::active) t->mark(MapTiming::Relief);
             } else {
                 coastShadow = {};
             }
@@ -506,28 +488,23 @@ static QRegion forecastRegion(const Projection *proj, const GriddedReader *reade
 
 void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const GriddedReader *reader)
 {
-    auto *timing = MapTiming::active;
     if (gshhsReader.get() != nullptr)
 	{
         pnt.save();
         if (!coastShadow.isNull()) {
             pnt.drawImage(0,0,coastShadow);
-            if (timing) timing->mark(MapTiming::Shadow);
         }
         const auto inside = forecastRegion(proj,reader);
         const auto outside = QRegion(0,0,proj->getW(),proj->getH()) - inside;
-        if (timing) timing->mark(MapTiming::Region);
         if (!outside.isEmpty()) {
             pnt.save();
             pnt.setClipRegion(outside,Qt::IntersectClip);
             const QColor ink = MapTheme::dark() ? QColor(186,201,206,145) : QColor(35,51,49,155);
             pnt.setPen(QPen(ink,0.9));
             if (!marine.active) gshhsReader->drawSeaBorders(pnt,proj);
-            if (timing) timing->mark(MapTiming::Coast);
             if (showCountriesBorders) {
                 pnt.setPen(QPen(ink,0.8,Qt::DashLine));
                 gshhsReader->drawBoundaries(pnt,proj);
-                if (timing) timing->mark(MapTiming::Borders);
             }
             pnt.restore();
         }
@@ -540,7 +517,6 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
         if (qFuzzyCompare(coast.widthF(),1.4)) coast.setWidthF(1.05);
         pnt.setPen(coast);
         if (!marine.active) gshhsReader->drawSeaBorders(pnt,proj);
-            if (timing) timing->mark(MapTiming::Coast);
         if (showCountriesBorders) {
             QPen border = boundariesPen;
             if (border.color() == QColor(40,40,40) || border.color() == QColor(66,225,250))
@@ -550,29 +526,23 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
             border.setDashPattern({1.0,3.0});
             pnt.setPen(border);
             gshhsReader->drawBoundaries(pnt,proj);
-                if (timing) timing->mark(MapTiming::Borders);
         }
         pnt.restore();
 		if (showRivers && !marine.active) {
 			pnt.setPen(riversPen);
 			gshhsReader.get()->drawRivers(pnt, proj);
-			if (timing) timing->mark(MapTiming::Rivers);
 		}
 	}
 	const auto occupied = marine.overlay(pnt,mapControls);
-	if (timing) timing->mark(MapTiming::Marine);
 	if (showLonLatGrid) {
 		LonLatGrid gr;
 		gr.drawLonLatGrid(pnt, proj);
-		if (timing) timing->mark(MapTiming::Grid);
 	}
 	if (showCountriesNames) {
 		gisReader.get()->drawCountriesNames(pnt, proj);
-		if (timing) timing->mark(MapTiming::Countries);
 	}
 	if (showCitiesNamesLevel > 0) {
 		gisReader.get()->drawCitiesNames(pnt, proj, showCitiesNamesLevel, occupied, marine.places);
-		if (timing) timing->mark(MapTiming::CityLayout);
 	}
 }
 
@@ -628,20 +598,11 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 		//===================================================
 		// Dessin des données Meteo
 		//===================================================
-		if (auto *t = MapTiming::active) {
-            t->mark(MapTiming::Composite);
-            t->background = t->last;
-        }
         QPainter pnt (imgAll);
         pnt.setRenderHint (QPainter::Antialiasing, true);
         pnt.save();
         draw_MeteoData_Gridded (pnt, proj, plotter);
         pnt.restore();
-        auto *timing = MapTiming::active;
-        if (timing) {
-            timing->mark(MapTiming::WeatherFinish);
-            timing->weather = timing->last - timing->background;
-        }
 
 		//===================================================
 		// Dessin des bordures et frontières
@@ -663,17 +624,13 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
                 staticOverlay.fill(Qt::transparent);
                 QPainter layer(&staticOverlay);
                 layer.setRenderHint(QPainter::Antialiasing);
-                if (timing) timing->mark(MapTiming::OverlaySetup);
                 draw_Map_Foreground(layer, proj, reader);
             }
-        } else if (timing) {
-            timing->reusedOverlay = !staticOverlay.isNull();
         }
         if (staticOverlay.isNull()) {
             draw_Map_Foreground(pnt, proj, reader);
         } else {
             pnt.drawImage(0, 0, staticOverlay);
-            if (timing) timing->mark(MapTiming::OverlayBlend);
         }
 
 		//===================================================
@@ -681,18 +638,10 @@ void MapDrawer::draw_GSHHS_and_GriddedData (
 		//===================================================
 		if (drawCartouche)
 			draw_Cartouche_Gridded (pnt, proj, plotter);
-        if (timing) timing->mark(MapTiming::Cartouche);
     }
-    if (auto *t = MapTiming::active) t->mark(MapTiming::Finish);
     pntGlobal.drawPixmap(0,0, *imgAll);
-    if (auto *t = MapTiming::active) t->mark(MapTiming::Copy);
     if (!plotter->symbols.particles.isEmpty()) {
         plotter->symbols.animate(pntGlobal,QSize(proj->getW(),proj->getH()));
-        if (auto *t = MapTiming::active) {
-            const auto start = t->last;
-            t->mark(MapTiming::WindArrows);
-            t->weather += t->last - start;
-        }
     }
 }
 //===================================================================
@@ -716,7 +665,6 @@ void MapDrawer::draw_MeteoData_Gridded
 			( QPainter &pnt, Projection *proj,
 			GriddedPlotter   *plotter )
 {
-	auto *timing = MapTiming::active;
 	setUsedDataCenters.clear ();
 	plotter->draw_CoveredZone (pnt, proj);
 	
@@ -849,9 +797,7 @@ void MapDrawer::draw_MeteoData_Gridded
 	//-------------------------------------------------------
 	// draw complete colored map
 	//-------------------------------------------------------
-    if (timing) timing->mark(MapTiming::WeatherSetup);
 	plotter->draw_ColoredMapPlain (colorMapData, colorMapSmooth,pnt,proj);
-    if (timing) timing->mark(MapTiming::Colours);
     addUsedDataCenterModel (colorMapData, plotter);
 	//-------------------------------------------------------
 
@@ -871,7 +817,6 @@ void MapDrawer::draw_MeteoData_Gridded
 	if (! plotter->hasData (GRB_PRV_THETA_E,linesThetaEAltitude))
 		showLinesThetaE = false;
 
-    if (timing) timing->mark(MapTiming::WeatherSetup);
 	if (showIsobars) {
 		pnt.setPen (isobarsPen);
 		DataCode dtc (GRB_PRESSURE_MSL,LV_MSL,0);
@@ -881,7 +826,6 @@ void MapDrawer::draw_MeteoData_Gridded
         plotter->draw_listIsolines (listIsobars, pnt,proj);
 	}
 
-    if (timing) timing->mark(MapTiming::Isobars);
 	if (showIsotherms0) {
 		pnt.setPen (isotherms0Pen);
 		DataCode dtc (GRB_GEOPOT_HGT,LV_ISOTHERM0,0);
@@ -918,12 +862,10 @@ void MapDrawer::draw_MeteoData_Gridded
         plotter->draw_listIsolines (listLinesThetaE, pnt,proj);
 	}
 
-    if (timing) timing->mark(MapTiming::OtherLines);
 	if (showWaveArrowsType != GRB_TYPE_NOT_DEFINED && hasWaveForArrows) {
 		plotter->draw_WAVES_Arrows (showWaveArrowsType, pnt, proj);
 	}
 	
-	if (timing) timing->mark(MapTiming::WaterArrows);
     plotter->symbols.particles.clear();
 	if (showWindArrows && hasWindForArrows) {
 		if (colorMapData.dataType == GRB_PRV_WIND_XY2D || colorMapData.dataType == GRB_WIND_GUST)
@@ -932,12 +874,10 @@ void MapDrawer::draw_MeteoData_Gridded
         else windArrowsColor.setAlpha(196);
         plotter->draw_WIND_Arrows (windArrowsAltitude, showBarbules, windArrowsColor, pnt, proj);
 	}
-    if (timing) timing->mark(MapTiming::WindArrows);
 	if (showCurrentArrows && hasCurrentForArrows) {
 		plotter->draw_CURRENT_Arrows (currentArrowsAltitude, currentArrowsColor, pnt, proj);
 	}
 
-    if (timing) timing->mark(MapTiming::WaterArrows);
 	if (showIsobarsLabels && showIsobars) {
 		QColor color (40,40,40);
         plotter->draw_listIsolines_labels (listIsobars, 0.01,0, color, pnt,proj);
@@ -994,7 +934,6 @@ void MapDrawer::draw_MeteoData_Gridded
 	}
 
 	//===================================================
-    if (timing) timing->mark(MapTiming::WeatherLabels);
 	// Grille
 	//===================================================
 	if (showGribGrid) {

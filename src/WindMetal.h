@@ -9,7 +9,7 @@ class ColorScale;
 QImage windMetalImage(const GriddedRecord &u, const GriddedRecord &v, const Projection &proj,
                       const ColorScale &palette, bool interpolate, bool dark);
 bool verifyMetalWind();
-int benchmarkMetalWind();
+int checkMetalWind();
 
 // Layout shared with the Metal kernel. Coordinates are split to avoid
 // losing fractional grid positions on large grids.

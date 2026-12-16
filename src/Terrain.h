@@ -53,7 +53,6 @@ public:
     
     void editWindOptions(bool nl);
     void chooseWindStyle(int index);
-    QString benchmarkMap(bool dutch);
     MapDrawer   *getDrawer()      {return drawer;}
     Projection  *getProjection()  {return proj;}
     
@@ -188,9 +187,7 @@ private:
     QTimer settleMap;
     QTimer windFrame;
     QElapsedTimer frameClock;
-    qint64 nextFrame = 0, lastPaint = 0, fpsStart = 0;
-    int frameCount = 0;
-    double windFps = 0;
+    qint64 nextFrame = 0, lastPaint = 0;
     QThreadPool backgroundPool;
     quint64 backgroundRevision = 0;
     bool buildingMap = false;

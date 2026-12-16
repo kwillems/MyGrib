@@ -16,7 +16,6 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
-#include "MapTiming.h"
 #include "WindMetal.h"
 #include "MapTheme.h"
 #include "GriddedPlotter.h"
@@ -463,9 +462,7 @@ void  GriddedPlotter::drawColorMapGeneric_2D (
         Util::getSetting("metalWind",false).toBool() && verifyMetalWind()) {
         const auto layer = windMetalImage(*recX,*recY,*proj,colors_Wind,mustInterpolateValues,MapTheme::dark());
         if (!layer.isNull()) {
-            if (MapTiming::active) MapTiming::active->metalWind = true;
             pnt.drawImage(0,0,layer);
-            if (MapTiming::active) MapTiming::active->mark(MapTiming::WindBlend);
             return;
         }
     }

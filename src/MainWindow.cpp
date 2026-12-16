@@ -35,9 +35,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMenu>
 #include <QFileDialog>
 #include <QMessageBox>
-#include <QClipboard>
-#include <QDialogButtonBox>
-#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -465,28 +462,6 @@ mb->acMap_SelectMETARs->setVisible (false);	// TODO
         terre->slotMustRedraw();
     });
 #endif
-    const bool nlMap = QLocale().language() == QLocale::Dutch;
-    auto *measure = mb->menuOptions->addAction(nlMap ? "Kaartsnelheid meten" : "Measure map rendering");
-    connect(measure, &QAction::triggered, this, [this,nlMap] {
-        QApplication::setOverrideCursor(Qt::WaitCursor);
-        const QString report = terre->benchmarkMap(nlMap);
-        QApplication::restoreOverrideCursor();
-        QDialog box(this);
-        box.setWindowTitle(nlMap ? "Kaartsnelheid" : "Map rendering");
-        auto *layout = new QVBoxLayout(&box);
-        auto *text = new QPlainTextEdit(report, &box);
-        text->setReadOnly(true);
-        layout->addWidget(text);
-        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok, &box);
-        auto *copy = buttons->addButton(nlMap ? "Kopieer" : "Copy", QDialogButtonBox::ActionRole);
-        connect(copy, &QPushButton::clicked, &box, [report] {
-            QApplication::clipboard()->setText(report);
-        });
-        connect(buttons, &QDialogButtonBox::accepted, &box, &QDialog::accept);
-        layout->addWidget(buttons);
-        box.resize(640, 620);
-        box.exec();
-    });
     for (auto *action : mb->appearanceMenu->actions()) {
         connect(action,&QAction::triggered,this,[this,action]{
             Util::setSetting("mainAppearance",action->data());

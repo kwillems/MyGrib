@@ -5,7 +5,6 @@
 #include "ColorScale.h"
 #include "MapTheme.h"
 #include "WindPalette.h"
-#include <QElapsedTimer>
 #include <QDebug>
 #include <cmath>
 
@@ -141,29 +140,19 @@ bool verifyMetalWind()
     return verified;
 }
 
-int benchmarkMetalWind()
+int checkMetalWind()
 {
     if (!verifyMetalWind()) { qCritical() << "Wind self-test failed"; return 1; }
     Sample u(true), v(false);
     ColorScale colors;
     if (!colors.readFile(windPalettePath(),1.852/3.6,0)) return 1;
     Projection_ZYGRIB proj(3600,1900,5,52,300);
-    QElapsedTimer clock;
-    qint64 cpu=0, gpu=0;
-    int changed=0, error=0;
-    for (int n=0; n<5; ++n) {
-        clock.start();
-        const auto ref=reference(u,v,proj,colors,true,false);
-        cpu+=clock.nsecsElapsed();
-        clock.restart();
-        const auto result=windMetalImage(u,v,proj,colors,true,false);
-        gpu+=clock.nsecsElapsed();
-        if (!compare(ref,result,changed,error)) {
-            qCritical() << "Wind comparison failed" << changed << error;
-            return 1;
-        }
+    const auto ref=reference(u,v,proj,colors,true,false);
+    const auto result=windMetalImage(u,v,proj,colors,true,false);
+    int changed = 0, error = 0;
+    if (!compare(ref,result,changed,error)) {
+        qCritical() << "Wind comparison failed" << changed << error;
+        return 1;
     }
-    qInfo() << "Wind 3600x1900 (5 runs), CPU" << cpu/5e6 << "ms, Metal" << gpu/5e6
-            << "ms, changed pixels" << changed << "of" << 3600*1900 << "max RGB error" << error;
     return 0;
 }

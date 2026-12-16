@@ -27,8 +27,6 @@ struct WindSymbols {
     QVector<Particle> particles;
     QElapsedTimer clock;
     bool useMetal = false;
-    bool usedMetal = false;
-    double testPhase = -1;
 #ifdef Q_OS_MACOS
     bool drawMetal(QPainter &p, QSize view, double time) const;
 #endif
@@ -65,12 +63,10 @@ struct WindSymbols {
     }
 
     void animate(QPainter &p, QSize view) {
-        usedMetal = false;
         if (particles.isEmpty()) return;
-        const double time = testPhase >= 0 ? testPhase : double(clock.elapsed()%options.duration())/options.duration();
+        const double time = double(clock.elapsed()%options.duration())/options.duration();
 #ifdef Q_OS_MACOS
         if (useMetal && drawMetal(p,view,time)) {
-            usedMetal = true;
             return;
         }
 #else

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #import <Metal/Metal.h>
 #include "WindMetal.h"
-#include "MapTiming.h"
 #include <QDebug>
 #include <memory>
 
@@ -89,8 +88,6 @@ QImage dispatchWind(const WindParams &p, const WindAxis *xs, const WindAxis *ys,
                     const float *east, const float *north, qsizetype count, const WindBand *bands)
 {
     @autoreleasepool {
-        auto *timing = MapTiming::active;
-        if (timing) timing->mark(MapTiming::Colours);
         static WindContext ctx;
         if (!ctx.queue) return {};
         const NSUInteger bytes = NSUInteger(p.width)*p.height*4;
@@ -116,10 +113,8 @@ QImage dispatchWind(const WindParams &p, const WindAxis *xs, const WindAxis *ys,
         [encoder dispatchThreadgroups:MTLSizeMake((p.width/2+w-1)/w,(p.height/2+h-1)/h,1)
                 threadsPerThreadgroup:MTLSizeMake(w,h,1)];
         [encoder endEncoding];
-        if (timing) timing->mark(MapTiming::MetalBuffers);
         [command commit];
         [command waitUntilCompleted];
-        if (timing) timing->mark(MapTiming::MetalWait);
         if (command.status != MTLCommandBufferStatusCompleted) return {};
         // The last QImage sharing these read-only pixels releases the ARC owner.
         struct Storage { __strong id<MTLBuffer> buffer; };
@@ -129,7 +124,6 @@ QImage dispatchWind(const WindParams &p, const WindAxis *xs, const WindAxis *ys,
                       qsizetype(p.width)*4, QImage::Format_ARGB32,
                       [](void *ptr) { delete static_cast<Storage *>(ptr); }, owner.get());
         if (!result.isNull()) owner.release();
-        if (timing) timing->mark(MapTiming::MetalWrap);
         return result;
     }
 }
