@@ -553,6 +553,8 @@ int main (int argc, char *argv[])
                     // Check each menu action at Lelystad. A 0.1 degree step north
                     // has a different projected height in each cylindrical view.
                     const int originalStyle = styleSelect->currentIndex();
+                    // Exercise the half-pixel offset when the canvas and window have opposite parity.
+                    terrain->setFixedSize(901 - (win->width() % 2), 501 - (win->height() % 2));
                     for (int style : {0, 1}) {
                         styleSelect->setCurrentIndex(style);
                         styleSelect->activated(style);
@@ -573,7 +575,7 @@ int main (int argc, char *argv[])
                             p->screen2map(cx, cy, &lon, &lat);
                             int i, j;
                             p->map2screen(5.54, 52.64, &i, &j);
-                            if (!(std::abs(lon-5.44) < .003 && std::abs(lat-52.54) < .003
+                            if (!(std::abs(lon-5.44) < .0002 && std::abs(lat-52.54) < .0002
                                   && std::abs(i-cx-40) <= 1 && std::abs(cy-j-entry.second) <= 1)
                                 || terrain->grab().isNull()) {
                                 qCritical() << styleSelect->currentData() << entry.first->text()

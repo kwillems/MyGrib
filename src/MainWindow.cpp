@@ -1104,7 +1104,10 @@ void MainWindow::slotMap_Projection(QAction *act)
 	Util::setSetting("projectionId", idproj);
 
 	initProjection();
-	proj->setMapPointInScreen(x, y, proj->getW()/2, proj->getH()/2);
+    // Anchor in canvas pixels. Using the window dimensions here adds a
+    // half-pixel shift on every switch when the two sizes differ in parity.
+    proj->setScreenSize(terre->width(), terre->height());
+    proj->setMapPointInScreen(x, y, proj->getW()/2, proj->getH()/2);
 
 	terre->setProjection(proj);
 }
