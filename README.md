@@ -52,16 +52,35 @@ zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md)
 - Choose Light, Dark or Automatic in the upper-right corner of the map.
   The main window and map change together. The legend follows the same
   wind scale as the map.
-- Load optional 200 m and 100 m coastlines for the Classic map.
-  This changes the shoreline detail only. The weather grid keeps the
-  resolution of the original forecast.
+
+### Map style and projection
+
+*The new default projection and greyed-out menu options are not yet in the 1.0.0-beta.2 download.*
+
+Choose **Classic** or **Maritime** below the theme selector in the upper
+right. The **Earth** menu greys out options that do not apply to the
+selected map. MyGrib remembers your choices when you switch back.
+
+| Map style | Available options |
+| --- | --- |
+| Classic | **Map quality** and **Rivers**. Resolutions 4 (200 m) and 5 (100 m) require the [optional coastline files](INSTALL.md#apple-silicon). |
+| Maritime | **Built-up areas** and **Maritime layers**. The level of detail changes as you zoom. |
+
+Use **Earth → Projection** to choose how MyGrib displays the Earth on
+screen. **Mercator** is the default for both map styles. MyGrib keeps any
+previously saved choice. Other options are **Miller**, **Central Cylindric**,
+**Equal cylindric** (Plate Carrée) and **Classic (ZyGrib)**. The last of
+these also works on the Maritime map.
+
+When you change projections, the map and weather layer change shape together.
+Wind, wave and current arrows adjust to the local map scale. The values and
+grid resolution in the GRIB file stay the same.
 
 ### Maritime map preview
 
-Select **Maritime** below the theme selector to draw a vector map using
-data from [OpenFreeMap](https://openfreemap.org/). Use the scroll wheel
-to zoom around the pointer. In **Earth**, toggle **Built-up areas** and
-**Coastal shadow** independently.
+The Maritime vector map uses data from [OpenFreeMap](https://openfreemap.org/).
+Use the scroll wheel to zoom around the pointer. In **Earth**, toggle
+**Built-up areas** and **Coastal shadow** independently.
 
 | Light | Dark |
 | --- | --- |
@@ -108,6 +127,9 @@ during animation. You can overlay them or lower the target to 30 fps.
   and wave height to highlight periods of interest.
 - Choose Sailing, Sea, General or Personal. Select and reorder rows for
   each profile, then export the displayed order to CSV or PDF.
+- Choose **Rows** to show directions. **Wind from** and **Waves from**
+  indicate where the wind and waves come from. **Current to** indicates
+  where the water is flowing.
 - Set units, time zone and the daily almanac. The table has its own theme
   selector and uses the same wind colour scale as the map in matching
   themes. The classic table remains available.
@@ -126,7 +148,9 @@ shadows (both off by default).
   checks the mounted app and its bundled libraries and resources.
 - Automated tests cover GRIB1 and GRIB2 startup, version reporting and
   ordering, forecast units and profiles, and main window interactions
-  including timeline dragging.
+  including timeline dragging. They also check arrow directions in all
+  five projections. On Macs with Metal, the wind test compares GPU and
+  CPU wind colours for each projection.
 - The macOS workflow pairs the disk image with source from the same
   commit. See [source for binary releases](#source-for-binary-releases).
 

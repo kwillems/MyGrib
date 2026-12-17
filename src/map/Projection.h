@@ -111,14 +111,14 @@ class Projection_ZYGRIB : public Projection
         Projection_ZYGRIB(int w, int h, double cx, double cy, double scale);
         Projection_ZYGRIB(const Projection_ZYGRIB &);
         
-        Projection_ZYGRIB *clone()
+        Projection_ZYGRIB *clone() override
         		{ return new Projection_ZYGRIB(*this); }
 
-        virtual void screen2map(int i, int j, double *x, double *y) const;
-        virtual void map2screen(double x, double y, int *i, int *j) const;
+        void screen2map(int i, int j, double *x, double *y) const override;
+        void map2screen(double x, double y, int *i, int *j) const override;
         
-        virtual void setVisibleArea(double x0, double y0, double x1, double y1);
-        virtual void setScale(double sc);
+        void setVisibleArea(double x0, double y0, double x1, double y1) override;
+        void setScale(double sc) override;
 	
 	private :
         void shiftZoomCenter(double x, double y, double units) override;
@@ -131,17 +131,17 @@ class Projection_libproj : public Projection
 	public :
         Projection_libproj(int codeProj, int w, int h, double cx, double cy, double scale);
         Projection_libproj(const Projection_libproj &);
-        ~Projection_libproj();
+        ~Projection_libproj() override;
         void setMapPointInScreen(double x, double y, int i, int j) override;
 
-        Projection_libproj *clone()
+        Projection_libproj *clone() override
         		{ return new Projection_libproj(*this); }
 	
-        virtual void screen2map(int i, int j, double *x, double *y) const;
-        virtual void map2screen(double x, double y, int *i, int *j) const;
+        void screen2map(int i, int j, double *x, double *y) const override;
+        void map2screen(double x, double y, int *i, int *j) const override;
 		
-        virtual void setVisibleArea(double x0, double y0, double x1, double y1);
-        virtual void setScale(double sc);
+        void setVisibleArea(double x0, double y0, double x1, double y1) override;
+        void setScale(double sc) override;
 		
 		void  setProjection(int codeProj);
 		int   getProjection() const {return currentProj;}
@@ -163,7 +163,7 @@ class Projection_EQU_CYL : public Projection_libproj
         Projection_EQU_CYL(int w, int h, double cx, double cy, double scale)
 				: Projection_libproj(Projection::PROJ_EQU_CYL, w,h, cx,cy, scale)
 						{}
-        Projection_EQU_CYL *clone()
+        Projection_EQU_CYL *clone() override
         		{ return new Projection_EQU_CYL(*this); }
 };
 //----------------------------------------------------------
@@ -173,10 +173,10 @@ class Projection_CENTRAL_CYL : public Projection_libproj
         Projection_CENTRAL_CYL(int w, int h, double cx, double cy, double scale)
 				: Projection_libproj(Projection::PROJ_CENTRAL_CYL, w,h, cx,cy, scale)
 						{}
-        Projection_CENTRAL_CYL *clone()
+        Projection_CENTRAL_CYL *clone() override
         		{ return new Projection_CENTRAL_CYL(*this); }
 
-		void setVisibleAreaEarth() 	{setVisibleArea(-180,-72, 180,72);}
+		void setVisibleAreaEarth() override {setVisibleArea(-180,-72, 180,72);}
 };
 //----------------------------------------------------------
 class Projection_MERCATOR : public Projection_libproj
@@ -185,7 +185,7 @@ class Projection_MERCATOR : public Projection_libproj
         Projection_MERCATOR(int w, int h, double cx, double cy, double scale)
 				: Projection_libproj(Projection::PROJ_MERCATOR, w,h, cx,cy, scale)
 						{}
-        Projection_MERCATOR *clone()
+        Projection_MERCATOR *clone() override
         		{ return new Projection_MERCATOR(*this); }
 };
 //----------------------------------------------------------
@@ -195,7 +195,7 @@ class Projection_MILLER : public Projection_libproj
         Projection_MILLER(int w, int h, double cx, double cy, double scale)
 				: Projection_libproj(Projection::PROJ_MILLER, w,h, cx,cy, scale)
 						{}
-        Projection_MILLER *clone()
+        Projection_MILLER *clone() override
         		{ return new Projection_MILLER(*this); }
 };
 

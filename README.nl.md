@@ -54,13 +54,34 @@ oorspronkelijke makers en andere bijdragers.
   helpen je bij de oriëntatie rond eilanden, meren en havens.
 - Kies rechtsboven **Licht**, **Donker** of **Automatisch** voor de kaart
   en het hoofdvenster. De legenda volgt de windschaal van de kaart.
-- Voeg aan de klassieke kaart desgewenst kustlijnen met een resolutie van 200 of 100 meter toe.
-  De resolutie van de weergegevens blijft die van het GRIB-bestand.
+
+### Kaartstijl en projectie
+
+*De nieuwe standaardprojectie en de grijze menuopties zitten nog niet in de download van 1.0.0-beta.2.*
+
+Kies rechtsboven onder de themakeuze **Klassiek** of **Maritiem**.
+In het menu **Kaart** zijn opties die niet bij de gekozen kaart passen
+grijs. Als je terugschakelt, blijven je keuzes behouden.
+
+| Kaartstijl | Beschikbare opties |
+| --- | --- |
+| Klassiek | **Kaartkwaliteit** en **Rivieren**. Resolutie 4 (200 m) en 5 (100 m) vereisen de [extra kustlijnbestanden](INSTALL.md#apple-silicon). |
+| Maritiem | **Bebouwing** en **Maritieme lagen**. Het detailniveau verandert met het zoomniveau. |
+
+Via **Kaart → Projectie** kies je hoe MyGrib de aarde op het scherm
+afbeeldt. Beide kaartstijlen gebruiken standaard **Mercator**, tenzij je
+al een andere projectie hebt gekozen. De andere opties zijn **Miller**,
+**Centrale cilinderprojectie**, **Equidistante cilinderprojectie**
+(Plate Carrée) en **Klassiek (ZyGrib)**. Ook op de maritieme kaart kun
+je **Klassiek (ZyGrib)** als projectie kiezen.
+
+Bij een andere projectie veranderen de kaart en de weerlaag samen van vorm.
+De pijlen voor wind, golven en stroming volgen de lokale kaartschaal.
+De waarden en de rasterresolutie van het GRIB-bestand blijven gelijk.
 
 ### Maritieme kaart (proefversie)
 
-Kies rechtsboven onder de themakeuze **Maritiem**. MyGrib tekent de
-vectorkaart met gegevens van [OpenFreeMap](https://openfreemap.org/).
+De maritieme vectorkaart gebruikt gegevens van [OpenFreeMap](https://openfreemap.org/).
 Zoom met het muiswiel in op de plek onder de aanwijzer. Via **Kaart** kun
 je **Bebouwing** en **Kustschaduw** afzonderlijk aan- en uitzetten.
 
@@ -112,6 +133,9 @@ animatie leggen of het tempo verlagen naar 30 fps.
 - Kies **Zeilen**, **Zee**, **Algemeen** of **Persoonlijk**. Bepaal per
   profiel welke rijen je ziet en in welke volgorde. Die volgorde blijft
   behouden bij export naar CSV en PDF.
+- Kies **Rijen** om de richtingen te tonen. **Windrichting uit** en
+  **Golfrichting uit** geven aan waar wind en golven vandaan komen.
+  **Stroomrichting naar** geeft aan waar het water naartoe stroomt.
 - Kies eenheden, tijdzone en dagalmanak. De tabel heeft een eigen
   themakeuze en gebruikt bij hetzelfde thema dezelfde windkleuren als
   de kaart. De klassieke tabel blijft beschikbaar.
@@ -130,6 +154,9 @@ windkleuren en kustschaduw (standaard uit).
   app, bibliotheken en gegevensbestanden.
 - Automatische tests controleren onder meer GRIB1 en GRIB2, de
   versienummering, eenheden, profielen en het slepen van de tijdlijn.
+  Ze controleren ook de pijlrichtingen in alle vijf projecties. Op een Mac
+  met Metal vergelijkt de windtest de windkleuren van de GPU en de CPU
+  voor elke projectie.
 - De macOS-workflow bewaart de DMG en de [broncode](#broncode-bij-releases)
   van dezelfde commit samen.
 
