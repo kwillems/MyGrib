@@ -101,12 +101,12 @@ ForecastView::ForecastView(const std::vector<DataPointInfo *> &points, QString p
       waveLimit(Util::getSetting("forecast/waveM", 2.).toDouble())
 {
     windScale.readFile(windPalettePath(), 1.852/3.6, 0);
-    labels = {"Wind · kn", local("Direction · °","Windrichting · °"), local("Gusts · kn","Windstoten · kn"),
+    labels = {"Wind · kn", local("Wind from · °","Windrichting uit · °"), local("Gusts · kn","Windstoten · kn"),
               "Beaufort · Bft", local("Wave height · m","Golfhoogte · m"), local("Wave period · s","Golfperiode · s"),
               local("Pressure · hPa","Luchtdruk · hPa"), local("Temperature · °C","Temperatuur · °C"),
               local("Rain · mm/h","Neerslag · mm/h")};
-    labels << local("Current","Stroming") << local("Current to · °","Stroom naar · °")
-           << local("Water temperature","Watertemperatuur") << local("Wave direction · °","Golfrichting · °")
+    labels << local("Current","Stroming") << local("Current to · °","Stroomrichting naar · °")
+           << local("Water temperature","Watertemperatuur") << local("Waves from · °","Golfrichting uit · °")
            << local("Maximum wave","Max. golfhoogte") << local("Max. wave period · s","Max. golfperiode · s")
            << local("Max. wave direction · °","Max. golfrichting · °")
            << local("Wind sea height","Windzee hoogte") << local("Wind sea period · s","Windzee periode · s")
