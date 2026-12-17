@@ -169,7 +169,13 @@ keeps your choices. Use **Save area…** to name the area for later use.
 The blue outline shows your selection. In **Advanced**, **Fit area** shows
 the file boundary as a dashed line when the two areas overlap. For HARMONIE via Euros Zeilen, MyGrib suggests
 the smallest of eight regions covering your area. Select **HARMONIE** and choose
-**Entire model domain** under **Fixed region** in either view.
+**Entire model domain** at the bottom left of the map in either view.
+
+MyGrib automatically retries a temporary connection failure up to twice.
+For ICON-D2 via DWD, completed parts are kept during the download.
+Choose **Retry** to continue with the failed part. HARMONIE and OpenSkiron
+each provide one file, which restarts from the beginning on retry.
+**Cancel** also stops the wait and discards temporary data.
 
 **ICON-D2** offers two sources for the Netherlands and surrounding area.
 

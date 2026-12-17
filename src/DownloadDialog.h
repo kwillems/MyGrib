@@ -40,7 +40,7 @@ private:
     QMap<QString,QRectF> saved;
     DownloadMap *map;
     QComboBox *filter, *areas, *region, *fields, *iconSource;
-    QPushButton *theme, *draw, *download, *remove, *use;
+    QPushButton *theme, *draw, *download, *remove, *use, *fullDomain;
     QPushButton *model[2], *star[2];
     QLabel *status, *source, *hint, *estimate, *legend, *regionLabel, *fieldLabel;
     QCheckBox *open;

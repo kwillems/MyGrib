@@ -79,8 +79,9 @@ int main(int argc, char **argv)
     CHECK(fields->isVisible() && region && region->isVisible());
     const int full = region->findText("Hele modelgebied");
     CHECK(full>=0);
-    region->setCurrentIndex(full);
-    region->activated(full);
+    auto *whole = button("fullDomain");
+    CHECK(whole && whole->isVisible() && simple->isChecked());
+    whole->click();
     CHECK(dialog.area()==eurosRegions().at(full).box && dialog.package().region==full);
     CHECK(button("downloadNow")->isEnabled());
     CHECK(eurosUrl(dialog.package().region,false).fileName()=="harmonie_xy.grb");
@@ -93,10 +94,15 @@ int main(int argc, char **argv)
     areas->setCurrentIndex(areas->findData(lake));
     areas->activated(areas->currentIndex());
     CHECK(dialog.area()==lake && dialog.package().region==0);
+    region->setCurrentIndex(full);
+    region->activated(full);
+    CHECK(dialog.area()==eurosRegions().at(full).box);
+    areas->setCurrentIndex(areas->findData(lake));
+    areas->activated(areas->currentIndex());
     fields->setCurrentIndex(1);
     CHECK(dialog.package().wind);
     button("ICON-D2")->click();
-    CHECK(dialog.package().icon && fields->isHidden());
+    CHECK(dialog.package().icon && fields->isHidden() && !whole->isVisible());
     advanced->click();
     CHECK(west->isVisible() && filter->isVisible());
     west->setValue(8);

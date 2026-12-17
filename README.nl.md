@@ -176,8 +176,15 @@ Met **Bewaar…** geef je het gebied een naam voor later.
 
 De blauwe lijn geeft je keuze aan. In **Geavanceerd** toont **Overzicht**
 ook de bestandsgrens als stippellijn bij overlappende gebieden. HARMONIE via Euros Zeilen stelt de kleinste van acht
-passende regio’s voor. Kies bij **HARMONIE** onder **Vaste regio** de optie
-**Hele modelgebied** voor het volledige bestand. Dit kan in beide weergaven.
+passende regio’s voor. Kies **HARMONIE** en klik linksonder op het kaartje
+op **Hele modelgebied**. Dit kan in beide weergaven.
+
+Bij een tijdelijke verbindingsfout probeert MyGrib het bestand automatisch
+nog twee keer op te halen. Bij ICON-D2 via DWD blijven de al ontvangen
+deelbestanden tijdens de download bewaard. Met **Opnieuw proberen** ga je
+verder bij het mislukte deelbestand. HARMONIE en OpenSkiron leveren elk
+één bestand dat bij een nieuwe poging opnieuw wordt opgehaald.
+**Annuleren** stopt ook het wachten en verwijdert de tijdelijke gegevens.
 
 Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
 

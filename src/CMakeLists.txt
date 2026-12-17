@@ -76,6 +76,7 @@ DownloadCatalog.cpp
 DownloadDialog.cpp
 DownloadMap.cpp
 RegionalDownload.cpp
+DownloadTransfer.cpp
 DialogProxy.cpp
 DialogSelectMetar.cpp
 DialogServerStatus.cpp

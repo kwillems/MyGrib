@@ -205,6 +205,14 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
         map->setDrawing(on);
         updateDetails();
     });
+    fullDomain = new QPushButton(text("Hele modelgebied","Entire model domain"));
+    fullDomain->setObjectName("fullDomain");
+    tools->addWidget(fullDomain);
+    connect(fullDomain,&QPushButton::clicked,this,[this] {
+        // The unsuffixed Euros file contains the entire HARMONIE domain.
+        const int index = region->findData(QString(""));
+        if (index>=0) selectArea(region->itemText(index),eurosRegions().at(index).box);
+    });
     tools->addStretch();
     for (int i : {1,-1}) {
         auto *button = new QPushButton(i==1 ? "+" : "−");
@@ -438,6 +446,7 @@ void DownloadDialog::updateDetails()
     const bool empty = model[0]->isHidden() && model[1]->isHidden();
     const bool details = advanced->isChecked();
     const bool showSource = !empty && details;
+    fullDomain->setVisible(!empty && !icon);
     region->setVisible(!empty && !icon);
     regionLabel->setText(icon ? text("Downloadbron","Download source") : text("Vaste regio","Fixed region"));
     regionLabel->setVisible(!empty && (!icon || details));
