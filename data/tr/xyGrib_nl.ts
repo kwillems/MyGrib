@@ -2602,7 +2602,7 @@
     </message>
     <message>
         <source>Equal cylindric</source>
-        <translation>Afst. getrouwe cilinderprojectie</translation>
+        <translation>Equidistante cilinderprojectie</translation>
     </message>
     <message>
         <source>Last forecast [page up]</source>
@@ -2638,7 +2638,7 @@
     </message>
     <message>
         <source>Central Cylindric</source>
-        <translation>Opp.getrouwe cilinderprojectie</translation>
+        <translation>Centrale cilinderprojectie</translation>
     </message>
     <message>
         <source>Whitecap probability</source>

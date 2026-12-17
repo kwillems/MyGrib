@@ -120,35 +120,45 @@ Projection_libproj::~Projection_libproj()
 }
 
 //-------------------------------------------------------------------------------
-void Projection_libproj::map2screen(double x, double y, int *i, int *j) const
+// Raw PROJ operations use radians. The map API uses geographic degrees.
+void Projection_libproj::project(double lon, double lat, double &u, double &v) const
 {
+    lat = qBound(-89.99999, lat, 89.99999);
 #ifdef ACCEPT_USE_OF_DEPRECATED_PROJ_API_H
-	projUV data, res;
+    projUV data;
+    data.u = lon * DEG_TO_RAD;
+    data.v = lat * DEG_TO_RAD;
+    const auto res = pj_fwd(data, libProj);
+    u = res.u / 111319.0;
+    v = res.v / 111319.0;
 #else
-	PJ_COORD data, res;
+    const auto data = proj_coord(proj_torad(lon), proj_torad(lat), 0, 0);
+    const auto res = proj_trans(libProj, PJ_FWD, data);
+    u = res.xy.x / 111319.0;
+    v = res.xy.y / 111319.0;
 #endif
-	if (y <= -90.0)
-		y = -90.0+1e-5;
-	if (y >= 90.0)
-		y = 90.0-1e-5;
-#ifdef ACCEPT_USE_OF_DEPRECATED_PROJ_API_H
-	data.v =  y * DEG_TO_RAD;
-	data.u =  x * DEG_TO_RAD;
-	res = pj_fwd(data, libProj);
-	*i =  (int) (W/2.0 + scale * (res.u/111319.0-CX) + 0.5);
-	*j =  (int) (H/2.0 - scale * (res.v/111319.0-CY) + 0.5);
-#else
-	data.uv.v =  y;
-	data.uv.u =  x;
-	res = proj_trans(libProj, PJ_FWD, data);
-	*i =  (int) (W/2.0 + scale * (res.uv.u/111319.0-CX) + 0.5);
-	*j =  (int) (H/2.0 - scale * (res.uv.v/111319.0-CY) + 0.5);
-#endif
-	//printf("PROJ   map2screen (%f %f) -> (%3d %3d)\n", x,y, *i,*j);
 }
 
+void Projection_libproj::setMapPointInScreen(double x, double y, int i, int j)
+{
+    // Projected northings can exceed the generic search range at high latitudes.
+    double u, v;
+    project(std::remainder(x, 360.0), y, u, v);
+    CX = u - (i - W/2.0) / scale;
+    CY = v - (H/2.0 - j) / scale;
+    updateBoundaries();
+}
 
-//-------------------------------------------------------------------------------
+void Projection_libproj::map2screen(double x, double y, int *i, int *j) const
+{
+    double u, v;
+    project(x, y, u, v);
+    // Keep off-screen polar coordinates representable even at maximum zoom.
+    auto pixel = [](double value) { return int(qBound(-1.e9, std::round(value), 1.e9)); };
+    *i = pixel(W/2.0 + scale * (u - CX));
+    *j = pixel(H/2.0 - scale * (v - CY));
+}
+
 void Projection_libproj::screen2map(int i, int j, double *x, double *y) const
 {
 #ifdef ACCEPT_USE_OF_DEPRECATED_PROJ_API_H
@@ -159,12 +169,12 @@ void Projection_libproj::screen2map(int i, int j, double *x, double *y) const
 	*x = (double)(res.u*RAD_TO_DEG);
 	*y = (double)(res.v*RAD_TO_DEG);
 #else
-	PJ_COORD data, res;
+	PJ_COORD data{}, res;
 	data.uv.u =  ((i-W/2.0)/scale+ CX)*111319.0 ;
 	data.uv.v =  ((H/2.0-j)/scale+ CY)*111319.0 ;
 	res = proj_trans(libProj, PJ_INV, data);
-	*x = (double)(res.uv.u);
-	*y = (double)(res.uv.v);
+	*x = proj_todeg(res.lp.lam);
+	*y = proj_todeg(res.lp.phi);
 #endif
 	//printf("PROJ   screen2map (%3d %3d) -> (%f %f)\n", i,j, *x,*y);
 }

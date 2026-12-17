@@ -132,6 +132,7 @@ class Projection_libproj : public Projection
         Projection_libproj(int codeProj, int w, int h, double cx, double cy, double scale);
         Projection_libproj(const Projection_libproj &);
         ~Projection_libproj();
+        void setMapPointInScreen(double x, double y, int i, int j) override;
 
         Projection_libproj *clone()
         		{ return new Projection_libproj(*this); }
@@ -146,6 +147,7 @@ class Projection_libproj : public Projection
 		int   getProjection()   {return currentProj;}
 
 	private :
+        void project(double lon, double lat, double &u, double &v) const;
 #ifdef ACCEPT_USE_OF_DEPRECATED_PROJ_API_H
 		projPJ libProj;
 #else

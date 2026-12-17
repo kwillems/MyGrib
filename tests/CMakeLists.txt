@@ -52,7 +52,7 @@ set_tests_properties(forecast_profiles PROPERTIES
 
 set(home "${CMAKE_CURRENT_BINARY_DIR}/main_window")
 file(MAKE_DIRECTORY "${home}")
-add_test(NAME main_window COMMAND MyGrib --check-startup --check-window
+add_test(NAME main_window COMMAND MyGrib --check-startup --check-window -Ini:marineOffline=true
     -Ini:appLanguage=nl -Ini:showIsotherms=true --check-wind-default "${CMAKE_CURRENT_SOURCE_DIR}/marine.grib2")
 set_tests_properties(main_window PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"

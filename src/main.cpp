@@ -536,6 +536,40 @@ int main (int argc, char *argv[])
                     waitForZoom();
                     ok = ok && anchored() && turningPoint > initialScale && !settle->isActive()
                         && terrain->getProjection()->getScale() < turningPoint;
+                    // Check each menu action at Lelystad. A 0.1 degree step north
+                    // has a different projected height in each cylindrical view.
+                    const int originalStyle = styleSelect->currentIndex();
+                    for (int style : {0, 1}) {
+                        styleSelect->setCurrentIndex(style);
+                        styleSelect->activated(style);
+                        auto *initial = terrain->getProjection();
+                        initial->setScale(400);
+                        initial->setMapPointInScreen(5.44, 52.54, initial->getW()/2, initial->getH()/2);
+                        terrain->setProjection(initial);
+                        const QPair<QAction *, int> projections[] = {
+                            {bar->acMap_PROJ_MERCATOR, 66}, {bar->acMap_PROJ_MILLER, 54},
+                            {bar->acMap_PROJ_CENTRAL_CYL, 108}, {bar->acMap_PROJ_EQU_CYL, 40},
+                            {bar->acMap_PROJ_ZYGRIB, 48}
+                        };
+                        for (const auto &entry : projections) {
+                            entry.first->trigger();
+                            auto *p = terrain->getProjection();
+                            const int cx = p->getW()/2, cy = p->getH()/2;
+                            double lon, lat;
+                            p->screen2map(cx, cy, &lon, &lat);
+                            int i, j;
+                            p->map2screen(5.54, 52.64, &i, &j);
+                            if (!(std::abs(lon-5.44) < .003 && std::abs(lat-52.54) < .003
+                                  && std::abs(i-cx-40) <= 1 && std::abs(cy-j-entry.second) <= 1)
+                                || terrain->grab().isNull()) {
+                                qCritical() << styleSelect->currentData() << entry.first->text()
+                                            << lon << lat << i-cx << cy-j;
+                                ok = false;
+                            }
+                        }
+                    }
+                    styleSelect->setCurrentIndex(originalStyle);
+                    styleSelect->activated(originalStyle);
                     if (QCoreApplication::arguments().contains("--check-wind-default")) {
                         auto *drawer = win->findChild<Terrain *>()->getDrawer();
                         if (wind->isChecked()) wind->trigger();
