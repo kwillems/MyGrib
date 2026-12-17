@@ -1,0 +1,27 @@
+name: Attach verified beta 2 files
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify CircleCI build 1
+        run: |
+          base=https://output.circle-artifacts.com/output/job/d65844fb-d157-4593-8fcf-ce533e50d95f/artifacts/0/MyGrib
+          cat >SHA256SUMS <<'SUMS'
+          586d04d3a229fbf04f7d026ebe2972317bab62035b1cde89ee82f4246f2c9bac  MyGrib-1.0.0-beta.2-arm64.dmg
+          62b1b47752422fdc3827cac4f2c1f98635d451729aa517e5e4bbe4500ba4d6a2  MyGrib-344181851f543c63463853b47c8b89540d53bb66-source.tar.gz
+          SUMS
+          while read -r hash file; do
+            curl -fsSL --retry 2 "$base/$file" -o "$file"
+          done < SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Upload to the beta 2 draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: kwillems/MyGrib
+        run: |
+          test "$(gh api repos/kwillems/MyGrib/releases/485645579 --jq .draft)" = true
+          gh release upload v1.0.0-beta.2 *.dmg *.tar.gz SHA256SUMS
