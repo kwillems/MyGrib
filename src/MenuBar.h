@@ -337,6 +337,7 @@ public:
     QMenu *menuColorMap;
     QMenu *menuIsolines;
     QMenu *menuMap;
+    QMenu *menuQuality;
     QMenu *menuAltitude;
     QMenu *menuOptions;
     QMenu *menuHelp;

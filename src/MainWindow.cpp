@@ -1004,13 +1004,13 @@ void MainWindow::createToolBar ()
     auto *buildings = menuBar->menuMap->addAction(nl ? "Bebouwing" : "Built-up areas");
     buildings->setCheckable(true);
     buildings->setChecked(Util::getSetting("marineBuildings", true).toBool());
-    buildings->setEnabled(mapStyleSelect->currentData() == "marine");
+    buildings->setObjectName("marineBuildings");
     connect(buildings, &QAction::toggled, this, [this](bool on) {
         Util::setSetting("marineBuildings", on);
         terre->updateGraphicsParameters();
     });
     auto *layers = menuBar->menuMap->addMenu(nl ? "Maritieme lagen" : "Maritime layers");
-    layers->setEnabled(mapStyleSelect->currentData()=="marine");
+    layers->setObjectName("marineLayers");
     auto addLayer = [this,layers](QString title,QString key) {
         auto *action=layers->addAction(title);
         action->setCheckable(true);
@@ -1027,11 +1027,25 @@ void MainWindow::createToolBar ()
         QDesktopServices::openUrl(QUrl("https://geo.rijkswaterstaat.nl/services/ogc/gdr/bodemhoogte_ijsselmeergebied/ows?"
             "service=WMS&version=1.1.1&request=GetLegendGraphic&layer=bodemhoogte_ijg_2022&format=image/png"));
     });
-    connect(mapStyleSelect,&QComboBox::activated,this,[this,layers,buildings](int index){
-        auto key=mapStyleSelect->itemData(index).toString();
-        Util::setSetting("baseMap",key);
-        buildings->setEnabled(key == "marine");
-        layers->setEnabled(key=="marine");
+    // Disable the submenu as a unit so missing resolution files stay disabled.
+    const auto riverHint = menuBar->acMap_Rivers->statusTip();
+    const auto updateMapOptions = [this,layers,buildings,nl,riverHint] {
+        const bool marine = mapStyleSelect->currentData() == "marine";
+        const auto available = [](QAction *action, bool enabled, const QString &hint, const QString &normal = {}) {
+            action->setEnabled(enabled);
+            action->setStatusTip(enabled ? normal : hint);
+        };
+        const QString classicOnly = nl ? "Alleen beschikbaar bij Klassiek" : "Available on Classic maps only";
+        const QString marineOnly = nl ? "Alleen beschikbaar bij Maritiem" : "Available on Maritime maps only";
+        available(menuBar->menuQuality->menuAction(), !marine, classicOnly);
+        available(menuBar->acMap_Rivers, !marine, classicOnly, riverHint);
+        available(buildings, marine, marineOnly);
+        available(layers->menuAction(), marine, marineOnly);
+    };
+    updateMapOptions();
+    connect(mapStyleSelect, &QComboBox::currentIndexChanged, this, updateMapOptions);
+    connect(mapStyleSelect,&QComboBox::activated,this,[this](int index){
+        Util::setSetting("baseMap",mapStyleSelect->itemData(index).toString());
         terre->updateGraphicsParameters();
     });
     mapThemeSelect = new QComboBox(terre);

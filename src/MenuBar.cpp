@@ -295,7 +295,7 @@ MenuBar::MenuBar (QWidget *parent)
     //======================================================================
     menuMap = new QMenu(tr("Earth"));
     //======================================================================
-		QMenu *menuQuality = new QMenu(tr("Map quality"));
+		menuQuality = new QMenu(tr("Map quality"), menuMap);
         acMap_GroupQuality = new QActionGroup(menuQuality);
             acMap_Quality1 = addGroup (acMap_GroupQuality, menuQuality, tr("Resolution 1 (25 km)"), "", tr("Niveau de détail de la carte"));
             acMap_Quality2 = addGroup (acMap_GroupQuality, menuQuality, tr("Resolution 2 (5 km)"), "", tr("Niveau de détail de la carte"));

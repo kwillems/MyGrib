@@ -463,6 +463,29 @@ int main (int argc, char *argv[])
                     }
                     auto *shadow = bar->menuMap->findChild<QAction *>("coastShadowAction");
                     ok = ok && shadow && shadow->isCheckable();
+                    auto *buildings = bar->menuMap->findChild<QAction *>("marineBuildings");
+                    auto *layers = bar->menuMap->findChild<QMenu *>("marineLayers");
+                    ok = ok && buildings && layers;
+                    if (buildings && layers) {
+                        const int original = styleSelect->currentIndex();
+                        const bool rivers = bar->acMap_Rivers->isChecked();
+                        const bool built = buildings->isChecked();
+                        auto *quality = bar->acMap_GroupQuality->checkedAction();
+                        const bool highRes = bar->acMap_Quality5->isEnabled();
+                        for (const auto &style : {"classic", "marine", "classic"}) {
+                            const bool marine = QString(style) == "marine";
+                            styleSelect->setCurrentIndex(styleSelect->findData(style));
+                            ok = ok && bar->menuQuality->menuAction()->isEnabled() == !marine
+                                && bar->acMap_Rivers->isEnabled() == !marine
+                                && buildings->isEnabled() == marine
+                                && layers->menuAction()->isEnabled() == marine
+                                && shadow->isEnabled() && bar->acMap_CountriesBorders->isEnabled()
+                                && bar->acMap_Rivers->isChecked() == rivers && buildings->isChecked() == built
+                                && bar->acMap_GroupQuality->checkedAction() == quality
+                                && bar->acMap_Quality5->isEnabled() == highRes;
+                        }
+                        styleSelect->setCurrentIndex(original);
+                    }
                     if (shadow) {
                         const bool enabled = shadow->isChecked();
                         shadow->setChecked(false);
