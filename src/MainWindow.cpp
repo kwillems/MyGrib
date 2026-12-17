@@ -1151,7 +1151,8 @@ void MainWindow::initProjection()
     delete proj;
     proj = nullptr;
 
-    int idproj = Util::getSetting("projectionId", Projection::PROJ_ZYGRIB).toInt();
+    const QVariant savedProjection = Util::getSetting("projectionId", QVariant());
+    int idproj = savedProjection.isValid() ? savedProjection.toInt() : Projection::PROJ_MERCATOR;
     double cx = (double) Util::getSetting("projectionCX", 0.0).toDouble();
     double cy = (double) Util::getSetting("projectionCY", 0.0).toDouble();
     double scale = (double) Util::getSetting("projectionScale", 0.5).toDouble();
@@ -1165,6 +1166,8 @@ void MainWindow::initProjection()
 			proj = new Projection_CENTRAL_CYL (width(), height(), cx, cy, scale);
 			break;
     	case Projection::PROJ_MERCATOR :
+        default:
+            idproj = Projection::PROJ_MERCATOR;
 			proj = new Projection_MERCATOR (width(), height(), cx, cy, scale);
 			break;
     	case Projection::PROJ_MILLER :
@@ -1172,10 +1175,15 @@ void MainWindow::initProjection()
 			break;
 
     	case Projection::PROJ_ZYGRIB :
-    	default :
 			proj = new Projection_ZYGRIB (width(), height(), cx, cy, scale);
 	}
-	assert(proj);
+    if (!savedProjection.isValid()) {
+        // The previous implicit ZyGrib default stored the centre in degrees.
+        proj->setMapPointInScreen(cx, cy, proj->getW()/2, proj->getH()/2);
+        Util::setSetting("projectionCX", proj->getCX(), false);
+        Util::setSetting("projectionCY", proj->getCY(), false);
+        Util::setSetting("projectionId", idproj);
+    }
 	menuBar->setProjection(idproj);
 }
 //-------------------------------------------------
