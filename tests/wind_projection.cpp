@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "WindProjection.h"
+#include "MapVectorProjection.h"
 #include <QDebug>
 
 // ECEF coordinates on the WGS84 meridian, in metres.
@@ -24,10 +24,28 @@ static bool check(Projection &map, double latitude)
     const double dx = meridian(lat).x() * qDegreesToRadians(east-west);
     const QPointF delta = meridian(north) - meridian(south);
     const double dy = std::hypot(delta.x(),delta.y());
-    WindProjection wind(map);
+    MapVectorProjection projection(map);
+    // A wave from the SW and a current towards the NE must have
+    // the same tip direction. Check both axes and all four quadrants.
+    for (double from = 0; from < 360; from += 45) {
+        const double to = qDegreesToRadians(from + 180);
+        const QPointF current = projection.vector(std::sin(to), std::cos(to), lat);
+        const QPointF polar = projection.fromBearing(1., from, lat);
+        const double shaft = qDegreesToRadians(projection.waveBearing(from, lat) - 90);
+        const QPointF waveTip(-std::cos(shaft), std::sin(shaft));
+        for (const QPointF &tip : {current, polar, waveTip}) {
+            const double x = tip.x()*dx, y = tip.y()*dy;
+            const double error = std::atan2(x*std::cos(to)-y*std::sin(to),
+                                            x*std::sin(to)+y*std::cos(to));
+            if (!(std::abs(error) < 1e-6 && std::abs(std::hypot(tip.x(), tip.y())-1.) < 1e-10)) {
+                qCritical() << "Arrow mismatch" << latitude << from << tip;
+                return false;
+            }
+        }
+    }
     for (double u : {-3.,0.,3.}) {
         for (double v : {-4.,0.,4.}) {
-            const QPointF w = wind.vector(u,v,lat);
+            const QPointF w = projection.vector(u,v,lat);
             const double x = w.x()*dx, y = w.y()*dy;
             if (!(std::abs(std::hypot(w.x(),w.y()) - std::hypot(u,v)) < 1e-10
                   && std::abs(std::atan2(x*v-y*u,x*u+y*v)) < 1e-6)) {

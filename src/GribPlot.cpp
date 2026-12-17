@@ -17,7 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "GribPlot.h"
-#include "WindProjection.h"
+#include "MapVectorProjection.h"
 #include <QMessageBox>
 #include <QObject>
 
@@ -214,12 +214,9 @@ void GribPlot::draw_WIND_Arrows (
     int i, j;
     double lon, lat;
 
-    const WindProjection windProjection(*proj);
+    const MapVectorProjection windProjection(*proj);
     auto mapWind = [&](double u, double v, double latitude) {
-        if (polar) {
-            const double angle = qDegreesToRadians(v);
-            return windProjection.vector(-u * std::sin(angle), -u * std::cos(angle), latitude);
-        }
+        if (polar) return windProjection.fromBearing(u, v, latitude);
         return windProjection.vector(u, v, latitude);
     };
 
@@ -351,18 +348,16 @@ void GribPlot::draw_CURRENT_Arrows (
 		draw_on_grid = false;
 	}
 
+    const MapVectorProjection projection(*proj);
 	auto draw_current_arrow = [&] {
 		if (recx->isPointInMap(lon, lat)) {
 			double vx = recx->getInterpolatedValue(lon, lat, mustInterpolateValues);
 			double vy = recy->getInterpolatedValue(lon, lat, mustInterpolateValues);
 			if (GribDataIsDef(vx) && GribDataIsDef(vy)) {
-				if (polar) {
-					double ang = vy/180.0*M_PI;
-					double si=vx*sin(ang),  co=vx*cos(ang);
-					vx = -si;
-					vy = -co;
-				}
-				drawCurrentArrow(pnt, i,j, vx,vy);
+				const QPointF flow = polar ? projection.fromBearing(vx, vy, lat)
+                                             : projection.vector(vx, vy, lat);
+                if (!flow.isNull())
+                    drawCurrentArrow(pnt, i, j, flow.x(), flow.y());
 			}
 		}
 	};
@@ -537,6 +532,7 @@ void GribPlot::draw_WAVES_Arrows (
     int i, j;
     double lon, lat;
 
+    const MapVectorProjection projection(*proj);
     auto draw_wave_arrow = [&] {
 		if (recDir->isPointInMap(lon, lat)) {
 			double vxy = recDir->getInterpolatedValue(lon, lat, mustInterpolateValues);
@@ -544,7 +540,7 @@ void GribPlot::draw_WAVES_Arrows (
 				if (   (!recHt  || recHt->getInterpolatedValue(lon, lat, mustInterpolateValues) >= 0.01)
 					&& (!recPer || recPer->getInterpolatedValue(lon, lat, mustInterpolateValues) >= 0.01))
 				{
-					drawWaveArrow (pnt, i,j, vxy);
+					drawWaveArrow(pnt, i, j, projection.waveBearing(vxy, lat));
 				}
 			}
 		}

@@ -6,11 +6,11 @@
 #include <QtMath>
 #include <cmath>
 
-// Convert east/north wind to map axes (still north-positive). Only the
+// Convert east/north components to map axes (still north-positive). Only the
 // direction changes: barb counts and animation speed depend on the norm.
-class WindProjection {
+class MapVectorProjection {
 public:
-    explicit WindProjection(const Projection &projection) {
+    explicit MapVectorProjection(const Projection &projection) {
         if (auto *p = dynamic_cast<const Projection_libproj *>(&projection))
             type = p->getProjection();
     }
@@ -35,6 +35,19 @@ public:
         const double vertical = north * ratio;
         const double scale = std::hypot(east, north) / std::hypot(east, vertical);
         return {east * scale, vertical * scale};
+    }
+
+    // Compass bearings are clockwise from north. MyGrib's polar records
+    // use source bearings (see DataPointInfo for the current conversion).
+    QPointF fromBearing(double speed, double degrees, double latitude) const {
+        const double angle = qDegreesToRadians(degrees);
+        return vector(-speed * std::sin(angle), -speed * std::cos(angle), latitude);
+    }
+
+    // drawWaveArrow takes a source bearing and puts the tip opposite it.
+    double waveBearing(double degrees, double latitude) const {
+        const QPointF flow = fromBearing(1., degrees, latitude);
+        return qRadiansToDegrees(std::atan2(-flow.x(), -flow.y()));
     }
 
 private:
