@@ -472,9 +472,12 @@ int main (int argc, char *argv[])
                         const bool built = buildings->isChecked();
                         auto *quality = bar->acMap_GroupQuality->checkedAction();
                         const bool highRes = bar->acMap_Quality5->isEnabled();
-                        for (const auto &style : {"classic", "marine", "classic"}) {
-                            const bool marine = QString(style) == "marine";
-                            styleSelect->setCurrentIndex(styleSelect->findData(style));
+                        // Check the initial menu before any user interaction.
+                        for (int step = 0; step < 3; ++step) {
+                            if (step) styleSelect->setCurrentIndex(step == 1 ? 1-original : original);
+                            const bool marine = styleSelect->currentData() == "marine";
+                            ok = ok && bar->menuQuality->isEnabled() == !marine
+                                && layers->isEnabled() == marine;
                             ok = ok && bar->menuQuality->menuAction()->isEnabled() == !marine
                                 && bar->acMap_Rivers->isEnabled() == !marine
                                 && buildings->isEnabled() == marine

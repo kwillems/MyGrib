@@ -1037,12 +1037,16 @@ void MainWindow::createToolBar ()
         };
         const QString classicOnly = nl ? "Alleen beschikbaar bij Klassiek" : "Available on Classic maps only";
         const QString marineOnly = nl ? "Alleen beschikbaar bij Maritiem" : "Available on Maritime maps only";
-        available(menuBar->menuQuality->menuAction(), !marine, classicOnly);
+        menuBar->menuQuality->setEnabled(!marine);
+        menuBar->menuQuality->menuAction()->setStatusTip(marine ? classicOnly : QString());
         available(menuBar->acMap_Rivers, !marine, classicOnly, riverHint);
         available(buildings, marine, marineOnly);
-        available(layers->menuAction(), marine, marineOnly);
+        layers->setEnabled(marine);
+        layers->menuAction()->setStatusTip(marine ? QString() : marineOnly);
     };
-    updateMapOptions();
+    // The native menu bar is installed after createToolBar().
+    QTimer::singleShot(0, this, updateMapOptions);
+    connect(menuBar->menuMap, &QMenu::aboutToShow, this, updateMapOptions);
     connect(mapStyleSelect, &QComboBox::currentIndexChanged, this, updateMapOptions);
     connect(mapStyleSelect,&QComboBox::activated,this,[this](int index){
         Util::setSetting("baseMap",mapStyleSelect->itemData(index).toString());
