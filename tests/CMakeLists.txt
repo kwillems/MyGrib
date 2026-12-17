@@ -74,3 +74,10 @@ endif()
 add_executable(gribtools_test gribtools.cpp)
 target_link_libraries(gribtools_test PRIVATE Qt6::Core)
 add_test(NAME gribtools COMMAND gribtools_test)
+
+add_executable(wind_projection_test wind_projection.cpp ../src/map/Projection.cpp
+    ../src/map/Projection_libproj.cpp ../src/map/Projection.h)
+set_target_properties(wind_projection_test PROPERTIES AUTOMOC ON)
+target_include_directories(wind_projection_test PRIVATE ../src ../src/map ${PROJ_INCLUDE_DIRS})
+target_link_libraries(wind_projection_test PRIVATE Qt6::Core ${PROJ_LIBRARIES})
+add_test(NAME wind_projection COMMAND wind_projection_test)

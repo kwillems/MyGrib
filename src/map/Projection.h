@@ -144,7 +144,7 @@ class Projection_libproj : public Projection
         virtual void setScale(double sc);
 		
 		void  setProjection(int codeProj);
-		int   getProjection()   {return currentProj;}
+		int   getProjection() const {return currentProj;}
 
 	private :
         void project(double lon, double lat, double &u, double &v) const;

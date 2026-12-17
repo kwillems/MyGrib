@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***********************************************************************/
 
 #include "GribPlot.h"
+#include "WindProjection.h"
 #include <QMessageBox>
 #include <QObject>
 
@@ -213,18 +214,23 @@ void GribPlot::draw_WIND_Arrows (
     int i, j;
     double lon, lat;
 
+    const WindProjection windProjection(*proj);
+    auto mapWind = [&](double u, double v, double latitude) {
+        if (polar) {
+            const double angle = qDegreesToRadians(v);
+            return windProjection.vector(-u * std::sin(angle), -u * std::cos(angle), latitude);
+        }
+        return windProjection.vector(u, v, latitude);
+    };
+
 	auto draw_wind_arrow = [&] {
 		if (recx->isPointInMap(lon, lat)) {
             double vx = recx->getInterpolatedValue(lon, lat, mustInterpolateValues);
             double vy = recy->getInterpolatedValue(lon, lat, mustInterpolateValues);
             if (GribDataIsDef(vx) && GribDataIsDef(vy)) {
-            	if (polar) {
-                    // vx speed, vy angle
-                    double ang = vy/180.0*M_PI;
-                    double si=vx*sin(ang),  co=vx*cos(ang);
-                    vx = -si;
-                    vy = -co;
-            	}
+                const QPointF wind = mapWind(vx, vy, lat);
+                vx = wind.x();
+                vy = wind.y();
                 if (barbules && symbols.style == WindSymbols::Maritime)
                     WindSymbols::maritime(pnt,QPointF(i,j),vx,vy,lat<0,arrowsColor,thinWindArrows,barbSize());
                 else if (barbules)
@@ -264,8 +270,8 @@ void GribPlot::draw_WIND_Arrows (
             const double u = recx->getInterpolatedValue(x,y,mustInterpolateValues);
             const double v = recy->getInterpolatedValue(x,y,mustInterpolateValues);
             if (!GribDataIsDef(u) || !GribDataIsDef(v)) return {};
-            if (polar) return {-u*sin(v*M_PI/180.),u*cos(v*M_PI/180.)};
-            return {u,-v};
+            const QPointF wind = mapWind(u, v, y);
+            return {wind.x(), -wind.y()};
         };
         const int count = int(qMin<qint64>(5000,qint64(W)*H/750)*(symbols.options.density+1)/2);
         symbols.particles.reserve(count);
