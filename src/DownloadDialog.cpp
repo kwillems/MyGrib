@@ -2,6 +2,7 @@
 #include "DownloadCatalog.h"
 #include "DownloadMap.h"
 #include "GribTools.h"
+#include "DwdWind.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -206,6 +207,13 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     params->addWidget(fieldLabel,0,1);
     params->addWidget(region,1,0);
     params->addWidget(fields,1,1);
+    iconSource = new QComboBox;
+    iconSource->setObjectName("iconSource");
+    if (DwdWind::available())
+        iconSource->addItem(text("DWD · wind op 10 m", "DWD · 10 m wind"),true);
+    iconSource->addItem(text("OpenSkiron · met EWAM-golven","OpenSkiron · with EWAM waves"),false);
+    params->addWidget(iconSource,1,0,1,2);
+    connect(iconSource,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
     hint = new QLabel;
     hint->setWordWrap(true);
     hint->setMinimumHeight(40);
@@ -294,7 +302,9 @@ void DownloadDialog::updateDetails()
     const bool empty = model[0]->isHidden() && model[1]->isHidden();
     region->setVisible(!empty && !icon);
     fields->setVisible(!empty && !icon);
-    regionLabel->setVisible(!empty && !icon);
+    regionLabel->setText(icon ? text("Bron en gegevens","Source and data") : text("Vaste regio","Fixed region"));
+    regionLabel->setVisible(!empty);
+    iconSource->setVisible(!empty && icon);
     fieldLabel->setVisible(!empty && !icon);
     use->setVisible(!empty);
     map->showArea(current,empty ? QRectF() : file);
@@ -313,7 +323,10 @@ void DownloadDialog::updateDetails()
     const auto link = [&blue](const QString &url, const QString &label) {
         return "<a style='color:"+blue+"' href='"+url+"'>"+label+"</a>";
     };
-    source->setText(icon ?
+    source->setText(pack.dwd ?
+        link("https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/", "Deutscher Wetterdienst")+
+        text(" · 24 uur · elke 3 uur · ca. 16 MB download"," · 24 hours · every 3 hours · ≈ 16 MB download") :
+        icon ?
         "DWD · "+link("https://openskiron.org/","OpenSkiron")+" · "+
         link("https://github.com/chartcatalogs/gribcatalog","chartcatalogs/gribcatalog")+" (CC BY)" :
         "KNMI (CC BY 4.0) · "+link("https://www.euroszeilen.utwente.nl/weer/grib/","Euros Zeilen")+" · "+
@@ -331,6 +344,9 @@ void DownloadDialog::updateDetails()
         QString name = icon ? text("Nederland","Netherlands") : region->currentText();
         hint->setText(name + text(" dekt je vaargebied niet volledig. Pas het gebied aan, kies het bestandsgebied of gebruik een andere bron.",
                                     " does not cover the whole area. Adjust the selection, use the file area or choose another source."));
+    } else if (pack.dwd) {
+        hint->setText(text("Nederland en omgeving. Alleen wind, zonder windstoten of golven. MyGrib zet de DWD-gegevens om naar een regelmatig rooster van 0,02°.",
+                           "Netherlands and surroundings. Wind only, without gusts or waves. MyGrib resamples the DWD data onto a regular 0.02° grid."));
     } else if (icon) {
         hint->setText(text("Vaste regio Nederland met EWAM-golven. Experimenteel. MyGrib controleert de modelrun vóór de download.",
                            "Fixed Netherlands region with EWAM waves. Experimental. MyGrib checks the run before downloading."));
@@ -476,7 +492,7 @@ void DownloadDialog::search()
 
 Package DownloadDialog::package() const
 {
-    return {icon, region->currentIndex(), fields->currentIndex()==1};
+    return {icon, region->currentIndex(), fields->currentIndex()==1, icon && iconSource->currentData().toBool()};
 }
 
 bool DownloadDialog::openAfter() const { return open->isChecked(); }

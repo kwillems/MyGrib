@@ -9,7 +9,7 @@ jobs:
       - checkout
       - run:
           name: Install Qt 6 and build dependencies
-          command: brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
+          command: brew install cmake pkgconf libnova libaec openjpeg libpng qtbase qttools qtsvg proj
       - run:
           name: Build MyGrib for Apple Silicon
           command: ./mac-arm64.sh

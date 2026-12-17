@@ -34,6 +34,7 @@ tree. In the Mac app, look under `Contents/Resources` for the data and notices.
 | g2clib 1.6.0 | [Bundled GRIB2 decoder](src/g2clib-1.6.0/README) from NCEP. Retain the source notices and verify redistribution terms for this copy. |
 | Qt 6 | [Qt licensing](https://doc.qt.io/qt-6/licensing.html). Check the licenses of the actual modules, plugins and embedded third-party code deployed by macdeployqt. Open-source options vary by component and include LGPLv3 and GPLv3. |
 | PROJ | [PROJ license](https://proj.org/en/stable/about.html#license). The library uses the MIT license. The DMG includes `proj.db` and `proj.ini` from the installed PROJ version. Review the [database attribution and terms](https://proj.org/en/stable/about.html#license) before distribution. Regional transformation grids are excluded. |
+| libaec | [Project](https://github.com/Deutsches-Klimarechenzentrum/libaec), BSD-2-Clause, for optional DWD ICON-D2 downloads. |
 | libnova | [Project](https://libnova.sourceforge.net/), GNU LGPL. |
 | OpenJPEG | [License](https://github.com/uclouvain/openjpeg/blob/master/LICENSE), BSD-style terms. |
 | libpng | [License](https://github.com/pnggroup/libpng/blob/libpng16/LICENSE), libpng terms. |
@@ -67,3 +68,30 @@ the selected providers. A local cache is for viewing recently visited areas.
 
 Retain map credits on exports. Review provider terms before redistributing
 tiles or derivative datasets. The layers are for orientation only.
+
+## libaec 1.1.8
+
+Copyright 2026 Mathis Rosenhauer, Moritz Hanke, Joerg Behrens, Luis Kornblueh
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

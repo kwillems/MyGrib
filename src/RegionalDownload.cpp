@@ -1,6 +1,8 @@
 #include "RegionalDownload.h"
 #include "DownloadCatalog.h"
 #include "GribTools.h"
+#include "DwdWind.h"
+#include <QEventLoop>
 #include "Util.h"
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -14,7 +16,7 @@ namespace Downloads {
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
                  const QString &directory, bool nl)
 {
-    const QString title = package.icon ? "ICON-D2 · OpenSkiron" : "HARMONIE · Euros Zeilen";
+    const QString title = package.dwd ? "ICON-D2 · DWD" : package.icon ? "ICON-D2 · OpenSkiron" : "HARMONIE · Euros Zeilen";
     auto fail = [&](QString error) {
         QMessageBox::warning(parent,title,error);
         return QString();
@@ -22,16 +24,26 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
     QUrl finalUrl;
     bool cancelled = false;
     QString error;
-    auto fetch = [&](const QUrl &url, int limit, const QString &label) {
+    QProgressDialog progress("",nl ? "Annuleren" : "Cancel",0,0,parent);
+    progress.setWindowTitle(title);
+    progress.setWindowModality(Qt::WindowModal);
+    progress.setAutoClose(false);
+    progress.setAutoReset(false);
+    progress.setMinimumDuration(0);
+    auto fetch = [&](const QUrl &url, int limit, const QString &label, int step=0, int count=0) {
+        if (cancelled || progress.wasCanceled()) {
+            cancelled = true;
+            return QByteArray();
+        }
+        progress.setLabelText(label);
+        progress.setRange(0,count);
+        if (step) progress.setValue(step-1);
+        progress.show();
+        QEventLoop loop;
         QNetworkRequest request(url);
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
         request.setTransferTimeout(60000);
         request.setRawHeader("User-Agent","MyGrib (https://github.com/kwillems/MyGrib)");
-        QProgressDialog progress(label, nl ? "Annuleren" : "Cancel",0,0,parent);
-        progress.setWindowTitle(title);
-        progress.setAutoClose(false);
-        progress.setAutoReset(false);
-        progress.setMinimumDuration(0);
         QByteArray data;
         auto *reply = network->get(request);
         reply->setReadBufferSize(512*1024);
@@ -43,15 +55,20 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
                 reply->abort();
             }
         };
-        QObject::connect(reply,&QNetworkReply::readyRead,&progress,read);
-        QObject::connect(reply,&QNetworkReply::downloadProgress,&progress,[&](qint64 done,qint64 total) {
-            if (total > 0 && done <= total) {
+        QObject::connect(reply,&QNetworkReply::readyRead,&loop,read);
+        QObject::connect(reply,&QNetworkReply::downloadProgress,&loop,[&](qint64 done,qint64 total) {
+            if (!count && total > 0 && done <= total) {
                 progress.setMaximum(100);
                 progress.setValue(int(100.0*done/total));
             }
         });
-        QObject::connect(reply,&QNetworkReply::finished,&progress,&QDialog::accept);
-        cancelled = !reply->isFinished() && progress.exec() != QDialog::Accepted;
+        QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+        QObject::connect(&progress,&QProgressDialog::canceled,&loop,[&]{
+            cancelled = true;
+            loop.quit();
+        });
+        if (!reply->isFinished() && !progress.wasCanceled()) loop.exec();
+        cancelled = cancelled || progress.wasCanceled() || !reply->isFinished();
         if (cancelled) reply->abort();
         if (reply->isReadable()) read();
         finalUrl = reply->url();
@@ -66,7 +83,24 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
     };
 
     auto url = eurosUrl(package.region,package.wind);
-    if (package.icon) {
+    QByteArray data;
+    QString name;
+    if (package.dwd) {
+        const auto forecast = DwdWind::download([&](const QUrl &file, int step, int count) {
+            const QString label = step ? QString("ICON-D2 · %1 / %2").arg(step).arg(count) :
+                (nl ? "Volledige modelrun opzoeken…" : "Looking up complete forecast…");
+            return fetch(file,step ? 4*1024*1024 : 65536,label,step,count);
+        },QDateTime::currentDateTimeUtc());
+        progress.hide();
+        if (cancelled) return {};
+        if (forecast.grib.isEmpty()) {
+            if (!error.isEmpty()) return fail(error);
+            return fail(nl ? "Geen volledige, leesbare ICON-D2-windverwachting van de afgelopen 12 uur gevonden bij DWD."
+                           : "No complete, readable ICON-D2 wind forecast from the last 12 hours found at DWD.");
+        }
+        data = forecast.grib;
+        name = "DWD_ICON-D2_NL_wind_"+forecast.run.toString("yyyyMMdd-HH")+"Z.grb2";
+    } else if (package.icon) {
         const auto json = fetch(iconIndex,65536,nl ? "Modelrun opzoeken…" : "Looking up model run…");
         if (cancelled) return {};
         bool stale = false;
@@ -75,12 +109,17 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
             const auto directoryData = fetch(iconDirectory,1024*1024,
                 nl ? "Actuele bestanden bij OpenSkiron opzoeken…" : "Checking current files at OpenSkiron…");
             if (cancelled) return {};
+            progress.hide();
             if (directoryData.isEmpty()) {
-                if (stale) return fail(nl ?
-                    "De ICON-D2-catalogus verwijst naar een verouderde of toekomstige modelrun. "
-                    "De actuele lijst bij OpenSkiron is niet bereikbaar. Probeer het later opnieuw." :
-                    "The ICON-D2 catalog lists an outdated or future run. "
-                    "The current OpenSkiron listing is unavailable. Try again later.");
+                if (stale) {
+                    QString message = nl ?
+                        "Geen actuele ICON-D2-run in de catalogus. De bestandslijst van OpenSkiron is onbereikbaar." :
+                        "No current ICON-D2 run in the catalog. The OpenSkiron file listing is unavailable.";
+                    if (DwdWind::available())
+                        message += nl ? "\n\nKies bij Bron en gegevens ‘DWD · wind op 10 m’ voor alleen wind."
+                                      : "\n\nSelect ‘DWD · 10 m wind’ under Source and data for wind only.";
+                    return fail(message);
+                }
                 return fail(error);
             }
             url = iconFromDirectory(directoryData,QDateTime::currentDateTimeUtc(),stale);
@@ -92,14 +131,17 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
             }
         }
     }
-    const auto data = fetch(url,256*1024*1024,url.fileName());
+    if (!package.dwd) {
+        data = fetch(url,256*1024*1024,url.fileName());
+        progress.hide();
+        name = url.fileName();
+    }
     if (cancelled) return {};
     if (data.isEmpty()) return fail(error);
     if (!(package.icon ? supportedGrib2(data) : GribTools::completeEurosFile(data)))
         return fail(nl ? "Ongeldig, onvolledig of niet ondersteund GRIB-bestand."
                        : "Invalid, incomplete or unsupported GRIB file.");
 
-    auto name = url.fileName();
     if (!package.icon && QRegularExpression("^harmonie_xy_[0-9A-Za-z_-]+[.]grb$").match(finalUrl.fileName()).hasMatch())
         name = finalUrl.fileName();
     const auto dir = directory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : directory;

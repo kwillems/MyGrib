@@ -10,7 +10,7 @@ Use a native arm64 terminal with Xcode Command Line Tools and Homebrew.
 From the root of the checkout, run
 
 ```sh
-brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
+brew install cmake pkgconf libnova libaec openjpeg libpng qtbase qttools qtsvg proj
 ./mac-arm64.sh
 ctest --test-dir build-qt6-arm64 --output-on-failure
 open -n build-qt6-arm64/src/MyGrib.app
@@ -42,7 +42,7 @@ distribution, review third-party licenses and test on a Mac without Homebrew.
 On Debian 13, install the build dependencies with
 
 ```sh
-sudo apt install build-essential cmake qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-qpa-plugins libpng-dev libopenjp2-7-dev libnova-dev libproj-dev zlib1g-dev libbz2-dev
+sudo apt install build-essential cmake qt6-base-dev qt6-tools-dev qt6-l10n-tools qt6-qpa-plugins libpng-dev libopenjp2-7-dev libnova-dev libaec-dev libproj-dev zlib1g-dev libbz2-dev
 ```
 
 Build and test from the repository root

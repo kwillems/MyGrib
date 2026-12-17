@@ -36,7 +36,7 @@ private:
     QRectF current;
     QMap<QString,QRectF> saved;
     DownloadMap *map;
-    QComboBox *filter, *areas, *region, *fields;
+    QComboBox *filter, *areas, *region, *fields, *iconSource;
     QPushButton *theme, *draw, *download, *remove, *use;
     QPushButton *model[2], *star[2];
     QLabel *heading, *status, *source, *hint, *estimate, *legend, *regionLabel, *fieldLabel;

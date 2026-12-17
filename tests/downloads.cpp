@@ -1,4 +1,5 @@
 #include "DownloadCatalog.h"
+#include "DwdWind.h"
 #include "DownloadDialog.h"
 #include "GisReader.h"
 #include "Settings.h"
@@ -69,6 +70,14 @@ int main(int argc, char **argv)
     CHECK(dialog.package().icon && fields->isHidden());
     button("downloadTheme")->click();
     if (argc>2) dialog.grab().save(argv[2]);
+    auto *source = dialog.findChild<QComboBox *>("iconSource");
+    CHECK(source && source->isVisible() && dialog.package().dwd==DwdWind::available());
+    source->setCurrentIndex(source->count()-1);
+    CHECK(!dialog.package().dwd && dialog.package().icon);
+    source->setCurrentIndex(0);
+    button("HARMONIE")->click();
+    CHECK(source->isHidden() && !dialog.package().dwd && dialog.package().wind);
+    button("ICON-D2")->click();
     QTimer::singleShot(0,[] {
         auto *form = qobject_cast<QDialog *>(QApplication::activeModalWidget());
         if (!form) return;

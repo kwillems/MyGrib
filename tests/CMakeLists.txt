@@ -84,8 +84,15 @@ add_test(NAME wind_projection COMMAND wind_projection_test)
 
 add_executable(download_test downloads.cpp ../src/DownloadCatalog.cpp
     ../src/DownloadDialog.cpp ../src/DownloadMap.cpp)
-target_link_libraries(download_test PRIVATE map util ${LIBNOVA_LIBRARY} ${PROJ_LIBRARIES}
+target_link_libraries(download_test PRIVATE dwdwind map util ${LIBNOVA_LIBRARY} ${PROJ_LIBRARIES}
     ${ZLIB_LIBRARIES} ${BZIP2_LIBRARIES})
 add_test(NAME downloads COMMAND download_test)
 set_tests_properties(downloads PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+if(AEC_INCLUDE_DIR AND AEC_LIBRARY)
+    add_executable(dwd_wind_test dwdwind.cpp ../src/DownloadCatalog.cpp)
+    target_include_directories(dwd_wind_test PRIVATE ../src ${AEC_INCLUDE_DIR})
+    target_link_libraries(dwd_wind_test PRIVATE dwdwind ${AEC_LIBRARY})
+    add_test(NAME dwd_wind COMMAND dwd_wind_test)
+endif()

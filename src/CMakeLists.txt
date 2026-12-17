@@ -150,3 +150,18 @@ if ( CMAKE_VERSION VERSION_GREATER 3.4 )
      target_link_libraries(${CMAKE_PROJECT_NAME} -fsanitize=${ENABLE_SANITIZER})
   endif()
 endif()
+
+# Optional on platforms without a libaec package. OpenSkiron still works
+# independently of the DWD decoder.
+add_library(dwdwind STATIC DwdWind.cpp)
+target_link_libraries(dwdwind PUBLIC Qt6::Core)
+find_path(AEC_INCLUDE_DIR libaec.h)
+find_library(AEC_LIBRARY NAMES aec)
+if(AEC_INCLUDE_DIR AND AEC_LIBRARY)
+    target_include_directories(dwdwind PRIVATE ${AEC_INCLUDE_DIR})
+    target_link_libraries(dwdwind PRIVATE ${AEC_LIBRARY})
+    target_compile_definitions(dwdwind PRIVATE HAVE_LIBAEC)
+else()
+    message(STATUS "libaec not found, disabling direct ICON-D2 wind downloads from DWD")
+endif()
+target_link_libraries(${CMAKE_PROJECT_NAME} dwdwind)

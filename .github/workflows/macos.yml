@@ -8,7 +8,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - run: brew install cmake pkgconf libnova openjpeg libpng qtbase qttools qtsvg proj
+      - run: brew install cmake pkgconf libnova libaec openjpeg libpng qtbase qttools qtsvg proj
       - run: ./mac-arm64.sh
       - run: ctest --test-dir build-qt6-arm64 --output-on-failure
       - name: Check packaged resources outside the checkout

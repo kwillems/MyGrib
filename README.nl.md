@@ -171,11 +171,24 @@ Met **Bewaar…** geef je het gebied een naam voor later.
 De blauwe lijn geeft je keuze aan. De stippellijn toont de grens van het
 bestand dat je krijgt. HARMONIE via Euros Zeilen stelt de kleinste van acht
 passende regio’s voor. Met **Gebruik bestandsgebied** kies je de hele regio.
-Voor ICON-D2 met EWAM-golven is er één vaste regio rond Nederland.
-Deze experimentele optie gebruikt de [catalogus](https://github.com/chartcatalogs/gribcatalog)
-en [OpenSkiron](https://openskiron.org/). MyGrib controleert de tijd in de
-bestandsnaam en weigert runs ouder dan 36 uur. Controleer na het openen
-altijd de referentietijd en de geldigheid van de verwachting.
+
+Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
+
+- **DWD · wind op 10 m** haalt rechtstreeks bij de [Duitse weerdienst](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/)
+  de nieuwste volledige modelrun van maximaal 12 uur oud op. De verwachting
+  loopt vanaf de modelstart tot 24 uur later, in stappen van 3 uur. De download
+  is ongeveer 16 MB en bevat alleen wind, zonder windstoten of golven.
+  MyGrib zet de gegevens om naar een GRIB2-bestand van ongeveer 1,6 MB.
+  Elk punt op het rooster van 0,02° krijgt beide windcomponenten van het
+  dichtstbijzijnde DWD-punt. Houd vooral bij de kust rekening met dit verschil
+  in positie. Voor deze optie moet libaec bij het bouwen geïnstalleerd zijn
+  (op de Mac eenmalig `brew install libaec`).
+- **OpenSkiron · met EWAM-golven** gebruikt de [catalogus](https://github.com/chartcatalogs/gribcatalog)
+  en [OpenSkiron](https://openskiron.org/). MyGrib weigert bestanden waarvan
+  de naam wijst op een modelrun ouder dan 36 uur. Als de dienst niet bereikbaar
+  is, kun je zelf voor de wind van DWD kiezen.
+
+Controleer na het openen de referentietijd en de geldigheid van de verwachting.
 
 Onder **Andere bronnen** vind je OpenGribs en de GFS-aanvraag per e-mail
 via Saildocs. Een eigen bestand open je zoals gewoonlijk met **Bestand → Openen**.
