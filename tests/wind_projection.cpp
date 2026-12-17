@@ -14,6 +14,20 @@ static QPointF meridian(double latitude)
 static bool check(Projection &map, double latitude)
 {
     map.setMapPointInScreen(5.44, latitude, 600, 400);
+    // Signed offsets on both sides of the centre must round back to the same pixel.
+    for (int x : {500, 599, 600, 601, 700}) {
+        for (int y : {300, 399, 400, 401, 500}) {
+            double lon, lat;
+            int i, j;
+            map.screen2map(x, y, &lon, &lat);
+            map.map2screen(lon, lat, &i, &j);
+            if (i != x || j != y) {
+                qCritical() << "Pixel round-trip mismatch" << latitude << x << y << "->" << i << j;
+                return false;
+            }
+        }
+    }
+
     // Measure the ground distance of two perpendicular 2-pixel spans
     // using the map's inverse transform, independently of the wind code.
     double west, east, north, south, lon, lat;

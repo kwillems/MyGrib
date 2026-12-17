@@ -250,9 +250,9 @@ Projection_ZYGRIB::Projection_ZYGRIB (const Projection_ZYGRIB &model)
 //-------------------------------------------------------------------------------
 void Projection_ZYGRIB::map2screen (double x, double y, int *i, int *j) const
 {
-	double scaley = scale*dscale;
-	*i =  W/2 + (int) (scale * (x-CX) + 0.5);
-	*j =  H/2 - (int) (scaley * (y-CY) + 0.5);
+	const double scaley = scale*dscale;
+	*i = W/2 + static_cast<int>(std::round(scale * (x-CX)));
+	*j = H/2 - static_cast<int>(std::round(scaley * (y-CY)));
 //printf("Projection_ZYGRIB::map2screen: x= %g   %d\n", x, *i);
 }
 
