@@ -40,7 +40,7 @@ extern QSettings *GLOB_IniSettings_POI;
 class Settings
 {
 public:
-	static void     initializeSettingsDir ();	// Don't forget to call it
+	static void     initializeSettingsDir (const QString &isolatedDir = {});
 	static void     initializeGribFilesDir ();	// Don't forget to call it
     static bool     findAppDataDir();
 	

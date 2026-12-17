@@ -44,9 +44,9 @@ QSettings *GLOB_IniSettings_POI;
 // 2. under application current directory (data/config/)
 // 3. OS system temporary folder if all else fails
 //---------------------------------------------------------------------
-void Settings::initializeSettingsDir ()
+void Settings::initializeSettingsDir (const QString &isolatedDir)
 {
-	QString path="";
+	QString path = isolatedDir;
 	QDir dir;
 	
 	if (path == "")
@@ -115,7 +115,7 @@ void Settings::initializeSettingsDir ()
         GLOB_IniSettings     = nullptr;
         GLOB_IniSettings_POI = nullptr;
 	}
-    GLOB_NatSettings = new QSettings ("xyGrib");
+    GLOB_NatSettings = isolatedDir.isEmpty() ? new QSettings("xyGrib") : nullptr;
 			
 }
 

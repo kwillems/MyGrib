@@ -49,6 +49,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QCheckBox>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <optional>
 #include "Settings.h"
 #include "Version.h"
 #include "Font.h"
@@ -117,8 +118,21 @@ int main (int argc, char *argv[])
 	//----------------------------------------------------------
     // Find/initialize application settings files
     //----------------------------------------------------------
-	Settings::initializeSettingsDir();
-	Settings::initializeGribFilesDir();
+    // A saved row profile takes precedence over the test's row flags. Keep
+    // test reads and writes separate from user preferences, including on macOS.
+    std::optional<QTemporaryDir> testSettings;
+    if (app.arguments().contains("--check-startup") || app.arguments().contains("--check-metal-wind")) {
+        testSettings.emplace();
+        if (!testSettings->isValid()) {
+            qCritical() << "Cannot create test settings directory" << testSettings->errorString();
+            return 1;
+        }
+        Settings::initializeSettingsDir(testSettings->path());
+        Settings::setUserSetting("gribFilePath", testSettings->path());
+    } else {
+        Settings::initializeSettingsDir();
+        Settings::initializeGribFilesDir();
+    }
 
     //----------------------------------------------------------
     // Find application data files
@@ -606,6 +620,7 @@ int main (int argc, char *argv[])
                             && data.at(20) == "4.9" && data.at(28) == "80.0"
                             && data.at(29) == "70.0" && data.at(30) == "41.0"
                             && data.at(31) == "9.0" && data.at(35) == "15.0";
+                        if (!ok) qCritical() << "Unexpected forecast CSV" << columns << data;
                     }
                     if (QCoreApplication::arguments().contains("--check-profiles")) {
                         auto choose = [view](QString id){

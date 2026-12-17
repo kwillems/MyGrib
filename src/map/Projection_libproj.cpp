@@ -89,7 +89,9 @@ void Projection_libproj::setProjection(int code)
 			cylindrical = true;
 			break;
 	}
-    params[nbpar++] = "ellps=WGS84";
+    // Keep Plate Carree linear in latitude, as assumed by MapVectorProjection.
+    // Newer PROJ versions use the ellipsoidal form of eqc when given an ellipsoid.
+    params[nbpar++] = code == PROJ_EQU_CYL ? "R=6378137" : "ellps=WGS84";
     params[nbpar++] = "no_defs";
     params[nbpar++] = "over";	// allow longitude > 180Â°
 #ifdef ACCEPT_USE_OF_DEPRECATED_PROJ_API_H
