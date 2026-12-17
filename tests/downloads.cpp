@@ -5,6 +5,8 @@
 #include "Settings.h"
 #include <QApplication>
 #include <QComboBox>
+#include <QCheckBox>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMouseEvent>
@@ -69,10 +71,40 @@ int main(int argc, char **argv)
     button("ICON-D2")->click();
     CHECK(dialog.package().icon && fields->isHidden());
     button("downloadTheme")->click();
+    app.processEvents();
     if (argc>2) dialog.grab().save(argv[2]);
     auto *source = dialog.findChild<QComboBox *>("iconSource");
     CHECK(source && source->isVisible() && dialog.package().dwd==DwdWind::available());
+    auto *profile = dialog.findChild<QComboBox *>("dwdProfile");
+    CHECK(profile);
+    if (DwdWind::available()) {
+        auto *hours = dialog.findChild<QComboBox *>("dwdHours");
+        auto *interval = dialog.findChild<QComboBox *>("dwdInterval");
+        auto *estimate = dialog.findChild<QLabel *>("downloadEstimate");
+        auto *gust = dialog.findChild<QCheckBox *>("dwdField2");
+        auto *wind = dialog.findChild<QCheckBox *>("dwdField1");
+        CHECK(hours && interval && gust && wind && estimate && profile->isVisible());
+        const auto opt = dialog.package().options;
+        CHECK(opt.fields==DwdWind::Sailing && opt.hours==24 && opt.interval==1);
+        CHECK(estimate->text().contains(QString::number(opt.estimatedMB())));
+        profile->setCurrentIndex(profile->findData(DwdWind::Extended));
+        CHECK(dialog.package().options.fields==DwdWind::Extended);
+        profile->setCurrentIndex(profile->findData(DwdWind::Compact));
+        CHECK(dialog.package().options.fields==DwdWind::Compact);
+        gust->click();
+        CHECK(profile->currentIndex()==-1 && dialog.package().options.fields==DwdWind::Wind);
+        wind->click();
+        CHECK(!button("downloadNow")->isEnabled() && estimate->text().isEmpty());
+        gust->click();
+        wind->click();
+        CHECK(button("downloadNow")->isEnabled() && profile->currentData()==DwdWind::Compact);
+        hours->setCurrentIndex(hours->findData(48));
+        interval->setCurrentIndex(interval->findData(3));
+        CHECK(dialog.package().options.hours==48 && dialog.package().options.interval==3);
+        CHECK(estimate->text().contains(QString::number(dialog.package().options.estimatedMB())));
+    }
     source->setCurrentIndex(source->count()-1);
+    CHECK(profile->isHidden());
     CHECK(!dialog.package().dwd && dialog.package().icon);
     source->setCurrentIndex(0);
     button("HARMONIE")->click();

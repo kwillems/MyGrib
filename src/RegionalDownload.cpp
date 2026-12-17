@@ -90,16 +90,23 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
             const QString label = step ? QString("ICON-D2 · %1 / %2").arg(step).arg(count) :
                 (nl ? "Volledige modelrun opzoeken…" : "Looking up complete forecast…");
             return fetch(file,step ? 4*1024*1024 : 65536,label,step,count);
-        },QDateTime::currentDateTimeUtc());
+        },QDateTime::currentDateTimeUtc(),package.options);
         progress.hide();
         if (cancelled) return {};
         if (forecast.grib.isEmpty()) {
             if (!error.isEmpty()) return fail(error);
-            return fail(nl ? "Geen volledige, leesbare ICON-D2-windverwachting van de afgelopen 12 uur gevonden bij DWD."
-                           : "No complete, readable ICON-D2 wind forecast from the last 12 hours found at DWD.");
+            return fail(nl ? "Geen volledige, leesbare ICON-D2-verwachting van de afgelopen 12 uur gevonden bij DWD."
+                           : "No complete, readable ICON-D2 forecast from the last 12 hours found at DWD.");
         }
         data = forecast.grib;
-        name = "DWD_ICON-D2_NL_wind_"+forecast.run.toString("yyyyMMdd-HH")+"Z.grb2";
+        const auto &o = package.options;
+        const QString profile = o.fields==DwdWind::Sailing ? (nl ? "Zeilen" : "Sailing") :
+            o.fields==DwdWind::Compact ? "Compact" :
+            o.fields==DwdWind::Extended ? (nl ? "Uitgebreid" : "Extended") :
+            QString(nl ? "Aangepast-%1" : "Custom-%1").arg(o.fields,0,16);
+        name = QString("DWD_ICON-D2_NL_%1Z_%2h_%3h_%4.grb2")
+            .arg(forecast.run.toString("yyyyMMdd-HH")).arg(o.hours).arg(o.interval)
+            .arg(profile);
     } else if (package.icon) {
         const auto json = fetch(iconIndex,65536,nl ? "Modelrun opzoeken…" : "Looking up model run…");
         if (cancelled) return {};
@@ -116,8 +123,8 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
                         "Geen actuele ICON-D2-run in de catalogus. De bestandslijst van OpenSkiron is onbereikbaar." :
                         "No current ICON-D2 run in the catalog. The OpenSkiron file listing is unavailable.";
                     if (DwdWind::available())
-                        message += nl ? "\n\nKies bij Bron en gegevens ‘DWD · wind op 10 m’ voor alleen wind."
-                                      : "\n\nSelect ‘DWD · 10 m wind’ under Source and data for wind only.";
+                        message += nl ? "\n\nKies DWD als bron voor weergegevens zonder golven."
+                                      : "\n\nChoose DWD for weather data without waves.";
                     return fail(message);
                 }
                 return fail(error);

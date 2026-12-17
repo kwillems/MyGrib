@@ -12,6 +12,45 @@
 #endif
 
 namespace DwdWind {
+namespace {
+struct Product {
+    int field;
+    const char *name;
+    int category, number, surface, height;
+    int kB; // typical compressed DWD transfer per time step
+    double minValue, maxValue;
+    bool needed(int hour) const { return field!=Gust || hour>0; }
+};
+constexpr Product products[] = {
+    {Wind, "U_10M", 2,2,103,10, 818,-150,150},
+    {Wind, "V_10M", 2,3,103,10, 820,-150,150},
+    {Gust, "VMAX_10M", 2,22,103,10, 827,0,150},
+    {Pressure, "PMSL", 3,1,101,0, 621,70000,120000},
+    {Temperature, "T_2M", 0,0,103,2, 781,150,350},
+    {Rain, "TOT_PREC", 1,52,1,0, 422,0,3000},
+    {Cloud, "CLCT", 6,1,1,0, 596,0,101},
+    {DewPoint, "TD_2M", 0,6,103,2, 748,100,350},
+    {Humidity, "RELHUM_2M", 1,1,103,2, 857,0,120},
+    {Cape, "CAPE_ML", 7,6,192,0, 462,0,30000},
+    {Reflectivity, "DBZ_CMAX", 15,1,1,0, 808,-150,120}
+};
+}
+
+bool Options::valid() const
+{
+    return fields && !(fields & ~Extended) && (interval==1 || interval==3) &&
+           hours>=12 && hours<=48 && hours%12==0;
+}
+
+int Options::estimatedMB() const
+{
+    if (!valid()) return 0;
+    int kb = 1172; // longitude and latitude
+    for (const auto &p : products)
+        if (fields & p.field) kb += p.kB * (hours/interval + int(p.needed(0)));
+    return qRound(kb/1000.);
+}
+
 QList<QDateTime> runs(const QByteArray &index, const QDateTime &now)
 {
     static const QRegularExpression link(
@@ -22,7 +61,7 @@ QList<QDateTime> runs(const QByteArray &index, const QDateTime &now)
     while (matches.hasNext()) {
         const auto stamp = matches.next().captured(1);
         const auto run = QDateTime::fromString(stamp+":00:00Z", Qt::ISODate);
-        // Only offer 24-hour forecasts with at least twelve hours remaining.
+        // Do not substitute a stale run while the latest one is being published.
         if (run.isValid() && run <= now && run >= now.addSecs(-12*3600) && !result.contains(run))
             result.append(run);
     }
@@ -32,7 +71,7 @@ QList<QDateTime> runs(const QByteArray &index, const QDateTime &now)
 
 #ifndef HAVE_LIBAEC
 bool available() { return false; }
-Forecast download(const Fetch &, const QDateTime &) { return {}; }
+Forecast download(const Fetch &, const QDateTime &, const Options &) { return {}; }
 #else
 bool available() { return true; }
 
@@ -41,17 +80,39 @@ constexpr int points = 542040;
 constexpr int nx = 240, ny = 189, count = nx*ny;
 constexpr double spacing = .02;
 constexpr int missing = -1;
-constexpr int lastHour = 24, interval = 3;
+constexpr Product longitude = {0,"CLON",191,2,1,0,0,-180,180};
+constexpr Product latitude = {0,"CLAT",191,1,1,0,0,-90,90};
 
 quint32 u32(QByteArrayView a, int i) { return qFromBigEndian<quint32>(a.data()+i); }
 quint16 u16(QByteArrayView a, int i) { return qFromBigEndian<quint16>(a.data()+i); }
 void put(QByteArray &a, int i, quint32 value) { qToBigEndian(value,a.data()+i); }
 
+bool matches(QByteArrayView product, const Product &p, const QDateTime &run, int hour)
+{
+    const bool statistical = p.field==Gust || p.field==Rain;
+    if (product.size()!=(statistical ? 58 : 34) || u16(product,7)!=(statistical ? 8 : 0) ||
+        quint8(product[9])!=p.category || quint8(product[10])!=p.number ||
+        product[17]!=0 || quint8(product[22])!=p.surface || product[23]!=0 ||
+        u32(product,24)!=quint32(p.height) || (p.field==Reflectivity && product[28]!=8))
+        return false;
+    const auto start = u32(product,18);
+    if (!statistical) return start==quint32(hour*60);
+    // Template 4.8 uses minutes. Gusts cover only the preceding hour, even
+    // when sampling every three hours. Rain accumulates from the run start.
+    const auto end = run.addSecs(hour*3600);
+    const bool gust = p.field==Gust;
+    return start==quint32(gust ? (hour-1)*60 : 0) &&
+        QDate(u16(product,34),product[36],product[37])==end.date() &&
+        QTime(product[38],product[39],product[40])==end.time() &&
+        product[41]==1 && u32(product,42)==0 && product[46]==(gust ? 2 : 1) &&
+        product[47]==2 && product[48]==0 && u32(product,49)==quint32(gust ? 60 : hour*60);
+}
+
 struct Field {
     QByteArrayView section[8];
     QVector<int> samples;
     // Only the DWD ICON-D2 native mesh and 16-bit CCSDS packing are supported.
-    bool read(QByteArrayView data, const QDateTime &run, int hour, int category, int parameter)
+    bool read(QByteArrayView data, const QDateTime &run, int hour, const Product &p)
     {
         if (data.size()<20 || !data.startsWith("GRIB") || data[6]!=0 || data[7]!=2 ||
             qFromBigEndian<quint64>(data.data()+8)!=quint64(data.size()) || !data.endsWith("7777"))
@@ -67,33 +128,33 @@ struct Field {
         }
         const auto &id = section[1], &grid = section[3], &product = section[4];
         const auto &pack = section[5], &bitmap = section[6], &payload = section[7];
-        const bool wind = category==2;
+        const bool constant = pack.size()==25 && pack[19]==0;
         if (!rest.isEmpty() || id.size()!=21 || u16(id,5)!=78 ||
             QDate(u16(id,12),id[14],id[15])!=run.date() || QTime(id[16],id[17],id[18])!=run.time() ||
             grid.size()!=35 || u32(grid,6)!=points || u16(grid,12)!=101 ||
             grid.sliced(19)!=QByteArray::fromHex("c6b12daa91ad64045b26c1b6452a2a20") ||
-            product.size()!=34 || u16(product,7)!=0 || quint8(product[9])!=category ||
-            product[10]!=parameter || product[17]!=0 || u32(product,18)!=quint32(hour*60) ||
-            (wind && (product[22]!=103 || product[23]!=0 || u32(product,24)!=10)) ||
-            pack.size()!=25 || u16(pack,9)!=42 || pack[19]!=16 || pack[20]!=0 ||
+            !matches(product,p,run,hour) ||
+            pack.size()!=25 || u16(pack,9)!=42 || (!constant && pack[19]!=16) || pack[20]!=0 ||
             quint8(pack[21])!=14 || pack[22]!=32 || u16(pack,23)!=128 ||
-            bitmap.size()<6 || payload.size()<=5) return false;
+            bitmap.size()<6 || (constant ? payload.size()!=5 : payload.size()<=5)) return false;
         const auto n = u32(pack,5);
         const bool mask = bitmap[5]==0;
         if (!n || n>points || (mask ? bitmap.size()!=6+points/8 :
             (quint8(bitmap[5])!=255 || bitmap.size()!=6 || n!=points))) return false;
-        if (!wind && n!=points) return false;
-        QByteArray raw(2*n,Qt::Uninitialized);
-        aec_stream stream{};
-        stream.bits_per_sample = 16;
-        stream.block_size = 32;
-        stream.rsi = 128;
-        stream.flags = AEC_DATA_MSB | AEC_DATA_PREPROCESS;
-        stream.next_in = reinterpret_cast<const unsigned char *>(payload.data()+5);
-        stream.avail_in = payload.size()-5;
-        stream.next_out = reinterpret_cast<unsigned char *>(raw.data());
-        stream.avail_out = raw.size();
-        if (aec_buffer_decode(&stream)!=AEC_OK || stream.total_out!=size_t(raw.size())) return false;
+        if (!p.field && n!=points) return false;
+        QByteArray raw(2*n,0);
+        if (!constant) {
+            aec_stream stream{};
+            stream.bits_per_sample = 16;
+            stream.block_size = 32;
+            stream.rsi = 128;
+            stream.flags = AEC_DATA_MSB | AEC_DATA_PREPROCESS;
+            stream.next_in = reinterpret_cast<const unsigned char *>(payload.data()+5);
+            stream.avail_in = payload.size()-5;
+            stream.next_out = reinterpret_cast<unsigned char *>(raw.data());
+            stream.avail_out = raw.size();
+            if (aec_buffer_decode(&stream)!=AEC_OK || stream.total_out!=size_t(raw.size())) return false;
+        }
         samples.resize(points);
         int k = 0;
         for (int i=0; i<points; ++i) {
@@ -153,7 +214,7 @@ QVector<int> nearest(const Field &lon, const Field &lat)
 
 // Repack the original unsigned integers on GRIB2 template 3.0 with simple
 // packing (5.0). Preserve the source reference value and both scale factors.
-QByteArray regular(const Field &field, const QVector<int> &index)
+QByteArray regular(const Field &field, const QVector<int> &index, const Product &p)
 {
     const auto &box = Downloads::iconNL;
     QByteArray grid(72,0);
@@ -177,12 +238,14 @@ QByteArray regular(const Field &field, const QVector<int> &index)
     put(pack,0,21);
     put(pack,5,count);
     pack[9]=pack[10]=0;
+    pack[19]=16; // Also expand constant fields such as zero rain at run start.
     QByteArray values(5+2*count,Qt::Uninitialized);
     put(values,0,values.size());
     values[4]=7;
     for (int i=0;i<count;++i) {
         const int sample=field.samples[index[i]];
-        if (sample==missing || !(std::abs(field.value(index[i]))<150)) return {};
+        const auto value=field.value(index[i]);
+        if (sample==missing || !(value>=p.minValue && value<=p.maxValue)) return {};
         qToBigEndian(quint16(sample),values.data()+5+i*2);
     }
     QByteArray out("GRIB\xff\xff\0\2",8);
@@ -204,40 +267,54 @@ QString stepName(int hour)
 }
 }
 
-Forecast download(const Fetch &fetch, const QDateTime &now)
+Forecast download(const Fetch &fetch, const QDateTime &now, const Options &options)
 {
+    if (!options.valid()) return {};
+    QList<Product> selected;
+    int countFiles=2;
+    for (const auto &p : products) {
+        if (!(options.fields & p.field)) continue;
+        selected.append(p);
+        countFiles+=options.hours/options.interval+int(p.needed(0));
+    }
     const QString root = "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/";
-    auto load = [&](QString parameter, QString path, int step=0) {
-        return fetch(QUrl(root+parameter+"/r/"+path),step,2+2*(lastHour/interval+1));
+    auto load = [&](const Product &p, const QString &path, int step=0) {
+        return fetch(QUrl(root+p.name+"/r/"+path),step,countFiles);
     };
-    const auto candidates = runs(load("U_10M",""),now);
+    const auto candidates = runs(load(selected.first(),""),now);
     for (const auto &run : candidates) {
+        if (run.addSecs(options.hours*3600)<=now) continue;
         const QString path = run.toString("yyyy-MM-dd'T'hh:mm")+"/s/";
         // A newly published run may only contain the first few forecast hours.
         bool complete = true;
-        for (auto component : {"U_10M","V_10M"}) {
-            auto listing = load(component,path);
+        for (const auto &p : selected) {
+            const auto listing = load(p,path);
             if (listing.isEmpty()) return {};
-            for (int hour=0;hour<=lastHour;hour+=interval)
-                if (!listing.contains(("href=\""+stepName(hour)+"\"").toUtf8())) complete=false;
+            for (int hour=0;hour<=options.hours;hour+=options.interval) {
+                if (p.needed(hour) && !listing.contains(("href=\""+stepName(hour)+"\"").toUtf8())) {
+                    complete=false;
+                    break;
+                }
+            }
             if (!complete) break;
         }
         if (!complete) continue;
-        const auto lon = load("CLON",path+stepName(0),1);
+        const auto lon = load(longitude,path+stepName(0),1);
         if (lon.isEmpty()) return {};
-        const auto lat = load("CLAT",path+stepName(0),2);
+        const auto lat = load(latitude,path+stepName(0),2);
         Field x,y;
-        if (!x.read(lon,run,0,191,2) || !y.read(lat,run,0,191,1)) return {};
+        if (!x.read(lon,run,0,longitude) || !y.read(lat,run,0,latitude)) return {};
         const auto index = nearest(x,y);
         if (index.isEmpty()) return {};
         QByteArray data;
         int step = 2;
-        for (int hour=0;hour<=lastHour;hour+=interval) {
-            for (int parameter : {2,3}) {
-                const auto raw = load(parameter==2 ? "U_10M" : "V_10M",path+stepName(hour),++step);
-                Field wind;
-                if (!wind.read(raw,run,hour,2,parameter)) return {};
-                const auto grib = regular(wind,index);
+        for (int hour=0;hour<=options.hours;hour+=options.interval) {
+            for (const auto &p : selected) {
+                if (!p.needed(hour)) continue;
+                const auto raw = load(p,path+stepName(hour),++step);
+                Field field;
+                if (!field.read(raw,run,hour,p)) return {};
+                const auto grib = regular(field,index,p);
                 if (grib.isEmpty()) return {};
                 data += grib;
             }

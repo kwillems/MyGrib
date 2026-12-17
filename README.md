@@ -168,19 +168,32 @@ to select the whole region.
 
 **ICON-D2** offers two sources for the Netherlands and surrounding area.
 
-- **DWD · 10 m wind** retrieves the latest complete run up to 12 hours old
-  from the [German weather service](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/).
-  The forecast covers the first 24 hours from the model start in 3-hour steps.
-  The download is about 16 MB and contains only wind, without gusts or waves.
-  MyGrib converts the data into a GRIB2 file of about 1.6 MB. Each point on the
-  0.02° grid takes both wind components from the nearest DWD point. Allow for
-  the difference in position, particularly near the coast. Install libaec
-  before building to enable this option (`brew install libaec` on Mac).
+- **DWD** retrieves the latest complete run for your selection, up to 12 hours
+  old, from the [German weather service](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/).
+  The defaults are **Sailing, 24 hours, hourly**. Choose 12, 24, 36 or 48 hours
+  from the model start at 1- or 3-hour intervals. You can also select individual
+  variables.
+  - **Compact** includes 10 m wind and gusts.
+  - **Sailing** adds mean sea level pressure, 2 m temperature, precipitation
+    and total cloud cover.
+  - **Extended** adds dew point, relative humidity, CAPE and simulated radar
+    reflectivity.
+
+  Gusts show the maximum over the preceding hour even at 3-hour intervals.
+  There is no gust value at the model start. Precipitation in mm/h is the
+  average over the selected interval.
+
+  The dialog estimates the download size, about 122 MB with the defaults.
+  MyGrib saves the Netherlands and surrounding area as a GRIB2 file of about
+  16 MB. Each point on the 0.02° grid takes its values from the nearest DWD
+  point. Allow for the difference in position, particularly near the coast.
+  Install libaec before building to enable this option (`brew install libaec`
+  on Mac).
 - **OpenSkiron · with EWAM waves** uses the
   [catalog](https://github.com/chartcatalogs/gribcatalog) and
   [OpenSkiron](https://openskiron.org/). MyGrib rejects files whose names
   indicate a run older than 36 hours. If the service is unavailable, you can
-  select DWD wind yourself.
+  select DWD yourself.
 
 Always check the reference time and forecast validity after opening the file.
 

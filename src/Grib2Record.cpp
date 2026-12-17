@@ -406,7 +406,7 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
         else if (unit_of_time_range(gfld->ipdtmpl[25]) == 60 && gfld->ipdtmpl[8] % 60 == 0 &&  gfld->ipdtmpl[26] % 60 == 0) {
             periodP1 = gfld->ipdtmpl[8] /60;
             periodP2 = periodP1 + gfld->ipdtmpl[26] /60; // time_length
-            resosec = 3660;
+            resosec = 3600; // P1 and P2 above are now expressed in hours.
         }
 
         else {
@@ -446,7 +446,7 @@ void Grib2Record::analyseProductDefinitionTemplate (gribfield  *gfld)
 	//-------------------------
 	paramcat = gfld->ipdtmpl[0];   // Parameter category (see Code table 4.1)
 	paramnumber = gfld->ipdtmpl[1];   //Parameter number (see Code table 4.2)
-	dataType = analyseProductType ();
+	dataType = analyseProductType (gfld->ipdtmpl[12]==8);
 	if (dataType == GRB_TYPE_NOT_DEFINED) {
 		ok = false;
 		return;
@@ -571,7 +571,7 @@ void Grib2Record::readAltitude (gribfield *gfld)
 	}
 }
 //----------------------------------------------
-int Grib2Record::analyseProductType ()
+int Grib2Record::analyseProductType (bool topOfAtmosphere)
 {
 	if (   pdtnum<0 ||pdtnum>65535
 		|| paramcat<0 ||paramcat>65535
@@ -690,7 +690,13 @@ int Grib2Record::analyseProductType ()
 			else if (paramnumber==7)
 				return GRB_CIN;
 		}
-        // added by david
+        // DWD DBZ_CMAX is the simulated maximum from ground to atmosphere top.
+        else if (idCenter==78 && paramcat==15 && paramnumber==1 &&
+                 levelType==LV_GND_SURF && topOfAtmosphere) {
+            levelType = LV_ATMOS_ALL;
+            levelValue = 0;
+            return GRB_COMP_REFL;
+        }
         else if (paramcat==16) {//TABLE 4.2-0-16
             if (paramnumber==5 || paramnumber==196)
                 return GRB_COMP_REFL;

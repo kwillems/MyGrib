@@ -174,19 +174,31 @@ passende regio’s voor. Met **Gebruik bestandsgebied** kies je de hele regio.
 
 Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
 
-- **DWD · wind op 10 m** haalt rechtstreeks bij de [Duitse weerdienst](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/)
-  de nieuwste volledige modelrun van maximaal 12 uur oud op. De verwachting
-  loopt vanaf de modelstart tot 24 uur later, in stappen van 3 uur. De download
-  is ongeveer 16 MB en bevat alleen wind, zonder windstoten of golven.
-  MyGrib zet de gegevens om naar een GRIB2-bestand van ongeveer 1,6 MB.
-  Elk punt op het rooster van 0,02° krijgt beide windcomponenten van het
-  dichtstbijzijnde DWD-punt. Houd vooral bij de kust rekening met dit verschil
-  in positie. Voor deze optie moet libaec bij het bouwen geïnstalleerd zijn
-  (op de Mac eenmalig `brew install libaec`).
+- **DWD** haalt bij de [Duitse weerdienst](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/)
+  de nieuwste volledige modelrun voor je selectie op, maximaal 12 uur oud.
+  Standaard krijg je **Zeilen, 24 uur, ieder uur**. Kies 12, 24, 36 of 48 uur
+  vanaf de modelstart, met stappen van 1 of 3 uur. Je kunt elk gegeven ook
+  afzonderlijk aan- of uitvinken.
+  - **Compact** bevat wind op 10 m en windstoten.
+  - **Zeilen** voegt luchtdruk op zeeniveau, temperatuur op 2 m, neerslag en
+    totale bewolking toe.
+  - **Uitgebreid** voegt dauwpunt, relatieve luchtvochtigheid, CAPE en
+    gesimuleerde radarreflectiviteit toe.
+
+  Windstoten geven het maximum over het voorafgaande uur, ook bij stappen
+  van 3 uur. Bij de modelstart is er nog geen waarde. Neerslag in mm/u is
+  het gemiddelde over de gekozen tijdstap.
+
+  Het venster toont een schatting van het dataverbruik. Bij de standaardkeuze
+  is dat circa 122 MB. MyGrib slaat alleen Nederland en omgeving op in een
+  GRIB2-bestand van circa 16 MB. Elk punt op het rooster van 0,02° krijgt de
+  waarden van het dichtstbijzijnde DWD-punt. Houd vooral bij de kust rekening
+  met dit verschil in positie. Installeer voor deze optie libaec vóór het
+  bouwen (op de Mac eenmalig `brew install libaec`).
 - **OpenSkiron · met EWAM-golven** gebruikt de [catalogus](https://github.com/chartcatalogs/gribcatalog)
   en [OpenSkiron](https://openskiron.org/). MyGrib weigert bestanden waarvan
   de naam wijst op een modelrun ouder dan 36 uur. Als de dienst niet bereikbaar
-  is, kun je zelf voor de wind van DWD kiezen.
+  is, kun je zelf voor DWD kiezen.
 
 Controleer na het openen de referentietijd en de geldigheid van de verwachting.
 

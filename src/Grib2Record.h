@@ -71,7 +71,7 @@ class Grib2Record : public GribRecord
 	private:
 		//gribfield  *gfld;
 		void analyseProductDefinitionTemplate (gribfield  *gfld);
-		int  analyseProductType ();
+		int  analyseProductType (bool topOfAtmosphere);
 		void readAltitude (gribfield  *gfld);
 
 		int pdtnum;      // = Product Definition Template Number(see Code Table 4.0)

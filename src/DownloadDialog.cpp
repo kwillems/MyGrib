@@ -204,15 +204,16 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     fields->addItems({text("Alle gegevens","All data"),text("Alleen wind","Wind only")});
     fields->setCurrentIndex(Util::getSetting("downloads/windOnly",false).toBool()?1:0);
     params->addWidget(regionLabel,0,0);
-    params->addWidget(fieldLabel,0,1);
-    params->addWidget(region,1,0);
-    params->addWidget(fields,1,1);
+    params->addWidget(fieldLabel,0,2,1,2);
+    params->addWidget(region,1,0,1,2);
+    params->addWidget(fields,1,2,1,2);
     iconSource = new QComboBox;
     iconSource->setObjectName("iconSource");
     if (DwdWind::available())
-        iconSource->addItem(text("DWD · wind op 10 m", "DWD · 10 m wind"),true);
-    iconSource->addItem(text("OpenSkiron · met EWAM-golven","OpenSkiron · with EWAM waves"),false);
-    params->addWidget(iconSource,1,0,1,2);
+        iconSource->addItem("DWD",true);
+    iconSource->addItem("OpenSkiron",false);
+    params->addWidget(iconSource,1,0);
+    setupDwdOptions(params);
     connect(iconSource,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
     hint = new QLabel;
     hint->setWordWrap(true);
@@ -239,6 +240,7 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     actions->addWidget(open);
     actions->addStretch();
     estimate = new QLabel;
+    estimate->setObjectName("downloadEstimate");
     actions->addWidget(estimate);
     auto *cancel = new QPushButton(text("Annuleren","Cancel"));
     actions->addWidget(cancel);
@@ -253,6 +255,80 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     selectArea(areas->itemText(first),areas->itemData(first).toRectF());
     updateTheme();
     resize(828,594);
+}
+
+void DownloadDialog::setupDwdOptions(QGridLayout *params)
+{
+    auto combo = [&](int col, QString title, QString name) {
+        auto *label = new QLabel(title);
+        auto *box = new QComboBox;
+        box->setObjectName(name);
+        label->setBuddy(box);
+        params->addWidget(label,0,col);
+        params->addWidget(box,1,col);
+        dwdControls << label << box;
+        return box;
+    };
+    profile = combo(1,text("Profiel","Profile"),"dwdProfile");
+    profile->setPlaceholderText(text("Aangepast","Custom"));
+    profile->addItem("Compact",DwdWind::Compact);
+    profile->addItem(text("Zeilen","Sailing"),DwdWind::Sailing);
+    profile->addItem(text("Uitgebreid","Extended"),DwdWind::Extended);
+    hours = combo(2,text("Duur","Duration"),"dwdHours");
+    for (int h : {12,24,36,48})
+        hours->addItem(QString::number(h)+text(" uur"," hours"),h);
+    interval = combo(3,text("Interval","Interval"),"dwdInterval");
+    interval->addItem(text("Ieder uur","Hourly"),1);
+    interval->addItem(text("Elke 3 uur","Every 3 hours"),3);
+    const DwdWind::Options defaults;
+    hours->setCurrentIndex(hours->findData(defaults.hours));
+    interval->setCurrentIndex(interval->findData(defaults.interval));
+    profile->setCurrentIndex(profile->findData(defaults.fields));
+    auto *options = new QWidget;
+    auto *grid = new QGridLayout(options);
+    grid->setContentsMargins(0,4,0,0);
+    params->addWidget(options,2,0,1,4);
+    dwdControls << options;
+    auto add = [&](int field, QString label, int row, int column) {
+        auto *box = new QCheckBox(label);
+        box->setObjectName("dwdField"+QString::number(field));
+        box->setChecked(defaults.fields & field);
+        variables.insert(field,box);
+        grid->addWidget(box,row,column);
+        connect(box,&QCheckBox::toggled,this,[this] {
+            const QSignalBlocker block(profile);
+            profile->setCurrentIndex(profile->findData(dwdOptions().fields));
+            updateDetails();
+        });
+    };
+    add(DwdWind::Wind,text("Wind (10 m)","Wind (10 m)"),0,0);
+    add(DwdWind::Gust,text("Windstoten","Gusts"),0,1);
+    add(DwdWind::Pressure,text("Luchtdruk","Pressure"),0,2);
+    add(DwdWind::Temperature,text("Temperatuur","Temperature"),0,3);
+    add(DwdWind::Rain,text("Neerslag","Precipitation"),1,0);
+    add(DwdWind::Cloud,text("Bewolking","Cloud cover"),1,1);
+    add(DwdWind::DewPoint,text("Dauwpunt","Dew point"),1,2);
+    add(DwdWind::Humidity,text("Luchtvochtigheid","Humidity"),1,3);
+    add(DwdWind::Cape,"CAPE",2,0);
+    add(DwdWind::Reflectivity,text("Radarsimulatie","Simulated radar"),2,1);
+    connect(profile,&QComboBox::currentIndexChanged,this,[this](int i) {
+        if (i<0) return;
+        for (auto it=variables.cbegin();it!=variables.cend();++it) {
+            const QSignalBlocker block(it.value());
+            it.value()->setChecked(profile->itemData(i).toInt() & it.key());
+        }
+        updateDetails();
+    });
+    connect(hours,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
+    connect(interval,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
+}
+
+DwdWind::Options DownloadDialog::dwdOptions() const
+{
+    int selected = 0;
+    for (auto it=variables.cbegin();it!=variables.cend();++it)
+        if (it.value()->isChecked()) selected |= it.key();
+    return {selected,hours->currentData().toInt(),interval->currentData().toInt()};
 }
 
 void DownloadDialog::selectArea(const QString &name, const QRectF &box)
@@ -302,9 +378,10 @@ void DownloadDialog::updateDetails()
     const bool empty = model[0]->isHidden() && model[1]->isHidden();
     region->setVisible(!empty && !icon);
     fields->setVisible(!empty && !icon);
-    regionLabel->setText(icon ? text("Bron en gegevens","Source and data") : text("Vaste regio","Fixed region"));
+    regionLabel->setText(icon ? text("Bron","Source") : text("Vaste regio","Fixed region"));
     regionLabel->setVisible(!empty);
     iconSource->setVisible(!empty && icon);
+    for (auto *control : dwdControls) control->setVisible(!empty && pack.dwd);
     fieldLabel->setVisible(!empty && !icon);
     use->setVisible(!empty);
     map->showArea(current,empty ? QRectF() : file);
@@ -325,7 +402,7 @@ void DownloadDialog::updateDetails()
     };
     source->setText(pack.dwd ?
         link("https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/", "Deutscher Wetterdienst")+
-        text(" · 24 uur · elke 3 uur · ca. 16 MB download"," · 24 hours · every 3 hours · ≈ 16 MB download") :
+        text(" · Nieuwste volledige modelrun · Nederland en omgeving"," · Latest complete run · Netherlands and surroundings") :
         icon ?
         "DWD · "+link("https://openskiron.org/","OpenSkiron")+" · "+
         link("https://github.com/chartcatalogs/gribcatalog","chartcatalogs/gribcatalog")+" (CC BY)" :
@@ -333,7 +410,10 @@ void DownloadDialog::updateDetails()
         text("2 km · 60 uur · per uur","2 km · 60 hours · hourly"));
     estimate->setText(!icon && pack.region==0 ? (pack.wind ? text("ca. 1,8 MB","≈ 1.8 MB") :
                                                   text("ca. 4,3 MB","≈ 4.3 MB")) : "");
-    download->setEnabled(!empty && coverageType==Coverage::Full && !draw->isChecked());
+    if (pack.dwd && pack.options.valid())
+        estimate->setText(text("Download ca. %1 MB","Download ≈ %1 MB").arg(pack.options.estimatedMB()));
+    download->setEnabled(!empty && coverageType==Coverage::Full && !draw->isChecked() &&
+                         (!pack.dwd || pack.options.valid()));
     if (empty) {
         heading->setText(text("Geen passende modellen","No matching models"));
         source->clear();
@@ -345,8 +425,14 @@ void DownloadDialog::updateDetails()
         hint->setText(name + text(" dekt je vaargebied niet volledig. Pas het gebied aan, kies het bestandsgebied of gebruik een andere bron.",
                                     " does not cover the whole area. Adjust the selection, use the file area or choose another source."));
     } else if (pack.dwd) {
-        hint->setText(text("Nederland en omgeving. Alleen wind, zonder windstoten of golven. MyGrib zet de DWD-gegevens om naar een regelmatig rooster van 0,02°.",
-                           "Netherlands and surroundings. Wind only, without gusts or waves. MyGrib resamples the DWD data onto a regular 0.02° grid."));
+        if (!pack.options.valid())
+            hint->setText(text("Kies ten minste één gegeven.","Select at least one variable."));
+        else if (pack.options.fields & DwdWind::Gust)
+            hint->setText(text("Windstoten tonen het maximum van het voorafgaande uur, ook bij stappen van 3 uur. Op de starttijd ontbreekt die waarde.",
+                               "Gusts show the maximum for the preceding hour, even at 3-hour steps. No gust value is available at the start."));
+        else
+            hint->setText(text("De verwachting begint bij de modelstart. Je ontvangt het hele bestandsgebied op een rooster van 0,02°.",
+                               "The forecast begins at the model start. You receive the entire file area on a 0.02° grid."));
     } else if (icon) {
         hint->setText(text("Vaste regio Nederland met EWAM-golven. Experimenteel. MyGrib controleert de modelrun vóór de download.",
                            "Fixed Netherlands region with EWAM waves. Experimental. MyGrib checks the run before downloading."));
@@ -492,7 +578,7 @@ void DownloadDialog::search()
 
 Package DownloadDialog::package() const
 {
-    return {icon, region->currentIndex(), fields->currentIndex()==1, icon && iconSource->currentData().toBool()};
+    return {icon, region->currentIndex(), fields->currentIndex()==1, icon && iconSource->currentData().toBool(), dwdOptions()};
 }
 
 bool DownloadDialog::openAfter() const { return open->isChecked(); }

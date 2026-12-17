@@ -23,6 +23,8 @@ private:
     QString text(const char *dutch, const char *english) const;
     void selectArea(const QString &name, const QRectF &box);
     void updateModels();
+    void setupDwdOptions(class QGridLayout *params);
+    DwdWind::Options dwdOptions() const;
     void updateDetails();
     void updateTheme();
     void search();
@@ -41,6 +43,9 @@ private:
     QPushButton *model[2], *star[2];
     QLabel *heading, *status, *source, *hint, *estimate, *legend, *regionLabel, *fieldLabel;
     QCheckBox *open;
+    QComboBox *profile, *hours, *interval;
+    QList<QWidget *> dwdControls;
+    QMap<int,QCheckBox *> variables;
     QListWidget *bookmarks;
     bool icon = false;
 };

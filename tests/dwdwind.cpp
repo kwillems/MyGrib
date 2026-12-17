@@ -21,6 +21,10 @@ QByteArray sample(bool coordinate, int parameter)
     QByteArray product = QByteArray::fromHex("000000220400000000020202000b000000000000000067000000000affffffffffff");
     product[9] = coordinate ? char(191) : 2;
     product[10] = char(parameter);
+    if (coordinate) {
+        product[22]=1;
+        put(product,24,0);
+    }
     QByteArray pack = QByteArray::fromHex("000000190500080310002a00000000800d000010000e200080");
     const int n = coordinate ? mesh : size;
     put(pack,5,n);
@@ -67,6 +71,14 @@ int main()
     const auto runs = DwdWind::runs(index,now);
     CHECK(runs.size()==2 && runs.first().time().hour()==18);
     const auto lon=sample(true,2), lat=sample(true,1), u=sample(false,2), v=sample(false,3);
+    const DwdWind::Options defaults;
+    CHECK(defaults.fields==DwdWind::Sailing && defaults.hours==24 && defaults.interval==1);
+    CHECK(defaults.valid() && defaults.estimatedMB()>100);
+    CHECK((DwdWind::Options{DwdWind::Compact,24,3}.estimatedMB()<defaults.estimatedMB()));
+    CHECK((DwdWind::Options{DwdWind::Extended,48,1}.estimatedMB()>defaults.estimatedMB()));
+    CHECK(!(DwdWind::Options{0}.valid()) && !(DwdWind::Options{1024}.valid()));
+    CHECK(!(DwdWind::Options{DwdWind::Wind,72,1}.valid()));
+    CHECK(!(DwdWind::Options{DwdWind::Wind,12,2}.valid()));
     int fault=0;
     auto load = [&](QUrl url,int step,int) -> QByteArray {
         const auto path=url.path();
@@ -75,7 +87,7 @@ int main()
         if (!path.contains("T15:00")) return {};
         if (path.endsWith("/s/")) {
             QByteArray listing;
-            for (int i=0;i<=24;i+=3)
+            for (int i=path.contains("/VMAX_10M/") ? 1 : 0;i<=24;++i)
                 listing += QString("href=\"PT%1H00M.grib2\"").arg(i,3,10,QChar('0')).toUtf8();
             return listing;
         }
@@ -83,7 +95,40 @@ int main()
         if (path.contains("/CLAT/")) return lat;
         QByteArray data = path.contains("/U_10M/") ? u : v;
         if (data.isEmpty()) return {};
-        put(data,16+21+35+18,url.fileName().mid(2,3).toInt()*60);
+        constexpr int p = 16+21+35;
+        const int hour = url.fileName().mid(2,3).toInt();
+        put(data,p+18,hour*60);
+        const bool gust = path.contains("/VMAX_10M/");
+        if (gust || path.contains("/TOT_PREC/")) {
+            if (gust && !hour) return {};
+            data.insert(p+34,QByteArray(24,0));
+            put(data,p,58);
+            data[p+8]=8;
+            data[p+9]=gust ? 2 : 1;
+            data[p+10]=gust ? 22 : 52;
+            data[p+22]=gust ? 103 : 1;
+            put(data,p+24,gust ? 10 : 0);
+            put(data,p+18,gust ? (hour-1)*60 : 0);
+            const auto end=runs.last().addSecs(hour*3600);
+            qToBigEndian(quint16(end.date().year()),data.data()+p+34);
+            data[p+36]=end.date().month();
+            data[p+37]=end.date().day();
+            data[p+38]=end.time().hour();
+            data[p+41]=1;
+            data[p+46]=gust ? 2 : 1;
+            data[p+47]=2;
+            put(data,p+49,gust ? 60 : hour*60);
+            if (fault==5 && gust) put(data,p+49,180);
+            if (fault==6 && !gust) data[p+46]=2;
+            if (!hour) { // Constant zero precipitation at run start.
+                data[p+58+19]=0;
+                const int payload=p+58+25+6+mesh/8;
+                data.truncate(payload+5);
+                put(data,payload,5);
+                data.append("7777");
+            }
+            qToBigEndian(quint64(data.size()),data.data()+8);
+        }
         if (step==4) {
             if (fault==1) data[16+16]=12; // different run
             if (fault==2) data.chop(1);
@@ -92,7 +137,7 @@ int main()
         }
         return data;
     };
-    auto forecast = DwdWind::download(load,now);
+    auto forecast = DwdWind::download(load,now,{DwdWind::Wind,24,3});
     CHECK(forecast.run==runs.last() && Downloads::supportedGrib2(forecast.grib));
     auto rest = QByteArrayView(forecast.grib);
     for (int i=0;i<18;++i) {
@@ -106,6 +151,29 @@ int main()
         rest=rest.sliced(length);
     }
     CHECK(rest.isEmpty());
-    for (fault=1;fault<=4;++fault) CHECK(DwdWind::download(load,now).grib.isEmpty());
+    for (fault=1;fault<=4;++fault) CHECK(DwdWind::download(load,now,{DwdWind::Wind,24,3}).grib.isEmpty());
+    fault=0;
+    for (int interval : {1,3}) {
+        const auto timed=DwdWind::download(load,now,{DwdWind::Gust|DwdWind::Rain,12,interval});
+        CHECK(Downloads::supportedGrib2(timed.grib));
+        auto messages=QByteArrayView(timed.grib);
+        for (int h=0;h<=12;h+=interval) {
+            for (bool gust : {true,false}) {
+                if (gust && !h) continue;
+                constexpr int p=16+21+72;
+                CHECK(messages.size()>=p+58);
+                const auto length=qFromBigEndian<quint64>(messages.data()+8);
+                CHECK(length==p+58+21+6+5+2*size+4 && length<=quint64(messages.size()));
+                CHECK(messages[p+10]==(gust ? 22 : 52));
+                CHECK(qFromBigEndian<quint32>(messages.data()+p+18)==quint32(gust ? (h-1)*60 : 0));
+                CHECK(qFromBigEndian<quint32>(messages.data()+p+49)==quint32(gust ? 60 : h*60));
+                if (!h) CHECK(messages.sliced(length-4-2*size,2*size)==QByteArray(2*size,0));
+                messages=messages.sliced(length);
+            }
+        }
+        CHECK(messages.isEmpty());
+    }
+    for (fault=5;fault<=6;++fault)
+        CHECK(DwdWind::download(load,now,{DwdWind::Gust|DwdWind::Rain,12,3}).grib.isEmpty());
     return 0;
 }

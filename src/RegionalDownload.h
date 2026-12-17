@@ -1,5 +1,5 @@
 #pragma once
-#include <QString>
+#include "DwdWind.h"
 
 class QNetworkAccessManager;
 class QWidget;
@@ -9,6 +9,7 @@ struct Package {
     int region;
     bool wind;
     bool dwd = false;
+    DwdWind::Options options;
 };
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
                  const QString &directory, bool nl);
