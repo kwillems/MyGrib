@@ -154,6 +154,26 @@ shadows (both off by default).
 - The macOS workflow pairs the disk image with source from the same
   commit. See [source for binary releases](#source-for-binary-releases).
 
+### Downloading GRIB files in the development version
+
+Choose **File → Download GRIB files…** (⌘D on Mac). MyGrib uses your current
+view or an existing map selection. Use **Find place…** to search for another
+location. Choose **Draw area** and drag from corner to corner on the preview
+map. Use **Save area…** to name the area for later use.
+
+The blue outline shows your selection. The dashed line marks the boundary
+of the file you will receive. For HARMONIE via Euros Zeilen, MyGrib suggests
+the smallest of eight regions covering your area. Choose **Use file area**
+to select the whole region. ICON-D2 with EWAM waves covers one fixed region
+around the Netherlands. This experimental option uses the
+[catalog](https://github.com/chartcatalogs/gribcatalog) and
+[OpenSkiron](https://openskiron.org/). MyGrib checks the timestamp in the
+filename and rejects runs older than 36 hours. Always check the reference
+time and forecast validity after opening the file.
+
+Under **Other sources** you can access OpenGribs or request GFS by email via
+Saildocs. Use **File → Open** as usual for your own files.
+
 ### GRIB files in 1.0.0-beta.2
 
 Choose **File → HARMONIE · Euros Zeilen** for

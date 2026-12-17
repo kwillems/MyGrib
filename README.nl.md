@@ -160,6 +160,26 @@ windkleuren en kustschaduw (standaard uit).
 - De macOS-workflow bewaart de DMG en de [broncode](#broncode-bij-releases)
   van dezelfde commit samen.
 
+### GRIB-bestanden downloaden in de ontwikkelversie
+
+Open **Bestand → GRIB-bestanden downloaden…** (⌘D op de Mac). Je kunt meteen
+het huidige kaartbeeld gebruiken. Heb je al een gebied geselecteerd, dan neemt
+MyGrib die selectie over. Met **Zoek plaats…** kun je ook een ander vaargebied
+opzoeken. Kies **Teken gebied** en sleep op het kaartje van hoek naar hoek.
+Met **Bewaar…** geef je het gebied een naam voor later.
+
+De blauwe lijn geeft je keuze aan. De stippellijn toont de grens van het
+bestand dat je krijgt. HARMONIE via Euros Zeilen stelt de kleinste van acht
+passende regio’s voor. Met **Gebruik bestandsgebied** kies je de hele regio.
+Voor ICON-D2 met EWAM-golven is er één vaste regio rond Nederland.
+Deze experimentele optie gebruikt de [catalogus](https://github.com/chartcatalogs/gribcatalog)
+en [OpenSkiron](https://openskiron.org/). MyGrib controleert de tijd in de
+bestandsnaam en weigert runs ouder dan 36 uur. Controleer na het openen
+altijd de referentietijd en de geldigheid van de verwachting.
+
+Onder **Andere bronnen** vind je OpenGribs en de GFS-aanvraag per e-mail
+via Saildocs. Een eigen bestand open je zoals gewoonlijk met **Bestand → Openen**.
+
 ### GRIB-bestanden in 1.0.0-beta.2
 
 Kies **Bestand → HARMONIE · Euros Zeilen** voor de door

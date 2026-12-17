@@ -85,6 +85,7 @@ class GisReader
 {
     public:
         GisReader();
+        const std::vector<GisCity*> &cities() const { return lsCities; }
         ~GisReader();
         
         void drawCountriesNames (QPainter &pnt, Projection *proj);

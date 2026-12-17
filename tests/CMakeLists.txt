@@ -81,3 +81,11 @@ set_target_properties(wind_projection_test PROPERTIES AUTOMOC ON)
 target_include_directories(wind_projection_test PRIVATE ../src ../src/map ${PROJ_INCLUDE_DIRS})
 target_link_libraries(wind_projection_test PRIVATE Qt6::Core ${PROJ_LIBRARIES})
 add_test(NAME wind_projection COMMAND wind_projection_test)
+
+add_executable(download_test downloads.cpp ../src/DownloadCatalog.cpp
+    ../src/DownloadDialog.cpp ../src/DownloadMap.cpp)
+target_link_libraries(download_test PRIVATE map util ${LIBNOVA_LIBRARY} ${PROJ_LIBRARIES}
+    ${ZLIB_LIBRARIES} ${BZIP2_LIBRARIES})
+add_test(NAME downloads COMMAND download_test)
+set_tests_properties(downloads PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)

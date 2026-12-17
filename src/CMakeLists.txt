@@ -72,6 +72,10 @@ DialogBoxColumn.cpp
 DialogFonts.cpp
 DialogGraphicsParams.cpp
 DialogLoadGRIB.cpp
+DownloadCatalog.cpp
+DownloadDialog.cpp
+DownloadMap.cpp
+RegionalDownload.cpp
 DialogProxy.cpp
 DialogSelectMetar.cpp
 DialogServerStatus.cpp

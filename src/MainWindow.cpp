@@ -23,10 +23,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QApplication>
 #include <QNetworkReply>
 #include <QCheckBox>
-#include <QProgressDialog>
-#include <QSaveFile>
-#include <QStandardPaths>
-#include <QRegularExpression>
+#include "DownloadDialog.h"
+#include "DownloadCatalog.h"
 #include "GribTools.h"
 #include <QClipboard>
 #include <QListWidget>
@@ -325,115 +323,8 @@ void MainWindow::connectSignals()
             openMeteoDataFile(paths.at(list->currentRow()));
     });
 
-    auto *mail = new QAction(dutch ? "GFS aanvragen via Saildocs…" : "Request GFS via Saildocs…",mb);
-    mb->menuFile->insertAction(mb->acFile_GribServerStatus,mail);
-    auto *harmonie = new QAction("HARMONIE · Euros Zeilen…",mb);
-    harmonie->setObjectName("downloadHarmonie");
-    mb->menuFile->insertAction(mail,harmonie);
-    connect(harmonie,&QAction::triggered,this,[this,dutch] {
-        QDialog options(this);
-        options.setWindowTitle("HARMONIE · Euros Zeilen");
-        auto *layout = new QVBoxLayout(&options);
-        auto *source = new QLabel("<a href=\"https://www.euroszeilen.utwente.nl/weer/grib/\">"
-                                  "Euros Zeilen</a> · KNMI (CC BY 4.0)");
-        source->setOpenExternalLinks(true);
-        layout->addWidget(source);
-        auto *area = new QComboBox;
-        area->addItem("IJsselmeer","_ijmg");
-        area->addItem(dutch ? "Waddenzee" : "Wadden Sea","_wad");
-        area->addItem("Zeeland","_zld");
-        area->addItem(dutch ? "Nederland" : "Netherlands","_nl");
-        area->addItem(dutch ? "Noordzee" : "North Sea","_nz");
-        area->addItem(dutch ? "Duitse Bocht" : "German Bight","_db");
-        area->addItem("Dover","_dov");
-        area->addItem(dutch ? "Hele modelgebied" : "Entire model domain","");
-        area->setCurrentIndex(qMax(0,area->findData(Util::getSetting("eurosArea","_ijmg"))));
-        layout->addWidget(area);
-        auto *wind = new QCheckBox(dutch ? "Alleen wind" : "Wind only");
-        layout->addWidget(wind);
-        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
-        buttons->button(QDialogButtonBox::Ok)->setText("Download");
-        layout->addWidget(buttons);
-        connect(buttons,&QDialogButtonBox::accepted,&options,&QDialog::accept);
-        connect(buttons,&QDialogButtonBox::rejected,&options,&QDialog::reject);
-        if (options.exec() != QDialog::Accepted) return;
-        const QString region = area->currentData().toString();
-        Util::setSetting("eurosArea",region);
-        const auto name = "harmonie_xy" + region + (wind->isChecked() ? "_wind.grb" : ".grb");
-        QNetworkRequest request(QUrl("https://www.euroszeilen.utwente.nl/weer/grib/download/" + name));
-        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
-        request.setTransferTimeout(60000);
-        request.setRawHeader("User-Agent","MyGrib (https://github.com/kwillems/MyGrib)");
-        QProgressDialog progress("HARMONIE · "+area->currentText(),tr("Cancel"),0,0,this);
-        progress.setWindowTitle("Euros Zeilen");
-        progress.setAutoClose(false);
-        progress.setAutoReset(false);
-        progress.setMinimumDuration(0);
-        auto *reply = networkManager->get(request);
-        connect(reply,&QNetworkReply::downloadProgress,&progress,[&progress,reply](qint64 done,qint64 total) {
-            if (qMax(done,total) > 256LL*1024*1024) { reply->abort(); return; }
-            if (total > 0) {
-                progress.setMaximum(100);
-                progress.setValue(int(done*100/total));
-            }
-        });
-        connect(reply,&QNetworkReply::finished,&progress,&QDialog::accept);
-        if (!reply->isFinished() && progress.exec() != QDialog::Accepted) {
-            reply->abort();
-            reply->deleteLater();
-            return;
-        }
-        reply->deleteLater();
-        if (reply->error() != QNetworkReply::NoError) {
-            QMessageBox::warning(this,"Euros Zeilen",reply->errorString());
-            return;
-        }
-        const auto bytes = reply->readAll();
-        if (!GribTools::completeEurosFile(bytes)) {
-            QMessageBox::warning(this,"Euros Zeilen",dutch ? "Ongeldig of onvolledig GRIB-bestand." :
-                                 "Invalid or incomplete GRIB file.");
-            return;
-        }
-        auto suggested = reply->url().fileName();
-        if (!QRegularExpression("^harmonie_xy_[0-9A-Za-z_-]+[.]grb$").match(suggested).hasMatch())
-            suggested = name;
-        const auto dir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-        const auto path = Util::getSaveFileName(this,tr("Save GRIB file"),
-            QDir(gribFilePath.isEmpty() ? dir : gribFilePath).filePath(suggested));
-        if (path.isEmpty()) return;
-        QSaveFile output(path);
-        if (!output.open(QIODevice::WriteOnly) || output.write(bytes)!=bytes.size() || !output.commit()) {
-            QMessageBox::warning(this,"Euros Zeilen",output.errorString());
-            return;
-        }
-        gribFilePath = QFileInfo(path).absolutePath();
-        Util::setSetting("gribFilePath",gribFilePath);
-        openMeteoDataFile(path);
-    });
-    connect(mail,&QAction::triggered,this,[this,dutch,mail] {
-        double w,s,e,n;
-        const QString request = terre->getSelectedRectangle(&w,&s,&e,&n)
-            ? GribTools::saildocs(w,s,e,n) : QString();
-        if (request.isEmpty()) {
-            QMessageBox::information(this,mail->text(),dutch ?
-                "Selecteer een gebied dat de datumgrens niet kruist." :
-                "Select an area that does not cross the date line.");
-            return;
-        }
-        QMessageBox preview(QMessageBox::Information,mail->text(),
-            (dutch ? "Wind en luchtdruk voor 72 uur. Verstuur de aanvraag zelf naar query@saildocs.com.\n\n"
-                   : "Wind and pressure for 72 hours. Send the request yourself to query@saildocs.com.\n\n")
-            + request,QMessageBox::Cancel,this);
-        preview.setTextInteractionFlags(Qt::TextSelectableByMouse);
-        auto *compose = preview.addButton(dutch ? "Mail opstellen" : "Compose email",QMessageBox::AcceptRole);
-        auto *copy = preview.addButton(dutch ? "Aanvraag kopiëren" : "Copy request",QMessageBox::ActionRole);
-        preview.exec();
-        if (preview.clickedButton() == copy) QApplication::clipboard()->setText(request);
-        if (preview.clickedButton() == compose && !QDesktopServices::openUrl(QUrl::fromEncoded(
-                "mailto:query@saildocs.com?subject=GRIB&body=" + QUrl::toPercentEncoding(request))))
-            QMessageBox::warning(this,mail->text(),dutch ? "Mail openen mislukt. Kopieer de aanvraag." :
-                                  "Could not open mail. Copy the request instead.");
-    });
+    mb->acFile_Load_GRIB->setText(dutch ? "GRIB-bestanden downloaden…" : "Download GRIB files…");
+    mb->acFile_Load_GRIB->setToolTip(mb->acFile_Load_GRIB->text());
     connect(mb->acFile_Close, SIGNAL(triggered()), this, SLOT(slotFile_Close()));
     connect(mb->acFile_NewInstance, SIGNAL(triggered()), this, SLOT(slotGenericAction()));
     connect(mb->acFile_Load_GRIB, SIGNAL(triggered()), this, SLOT(slotFile_Load_GRIB()));
@@ -2145,28 +2036,58 @@ void MainWindow::slotFile_Open()
 //---------------------------------------------
 void MainWindow::slotFile_Load_GRIB ()
 {
-    double x0, y0, x1, y1;
-    if ( terre->getSelectedRectangle (&x0,&y0, &x1,&y1)
-		 || terre->getGribFileRectangle (&x0,&y0, &x1,&y1) )
-    {
-//        DBG("Rect is: %f, %f,   %f, %f", x0, y0, x1, y1);
-
-        // open the grib download dialog
-		QString fname = DialogLoadGRIB::getFile (networkManager, this, x0,y0,x1,y1);
-
-        // Stop showing limited area model limits
-        menuBar->cbModelRect->setCurrentIndex(0);
-        slotModelRectChanged(0);
-
-        // open the returned file
-		if (fname != "") {
-			openMeteoDataFile (fname);
-		}
-    }
-    else {
-        QMessageBox::warning (this,
-            tr("Download a GRIB file"),
-            tr("Please select an area on the map."));
+    const bool dutch = QLocale().language()==QLocale::Dutch;
+    double w,s,e,n;
+    auto box = [&] {
+        if (w >= 180 && e > 180) { w-=360; e-=360; }
+        if (w < -180 && e <= -180) { w+=360; e+=360; }
+        return Downloads::bounds(w,qMax(-90.,s),e,qMin(90.,n));
+    };
+    auto *projection = terre->getProjection();
+    projection->screen2map(0,projection->getH(),&w,&s);
+    projection->screen2map(projection->getW(),0,&e,&n);
+    const auto view = box();
+    const auto selection = terre->getSelectedRectangle(&w,&s,&e,&n) ? box() : QRectF();
+    const auto file = terre->getGribFileRectangle(&w,&s,&e,&n) ? box() : QRectF();
+    DownloadDialog dialog(this,terre->getDrawer()->places(),view,selection,file);
+    for (;;) {
+        const int result = dialog.exec();
+        const auto area = dialog.area();
+        if (result == QDialog::Rejected) return;
+        if (result == QDialog::Accepted) {
+            const auto path = Downloads::download(this,networkManager,dialog.package(),gribFilePath,dutch);
+            if (path.isEmpty()) continue;
+            gribFilePath = QFileInfo(path).absolutePath();
+            Util::setSetting("gribFilePath",gribFilePath);
+            if (dialog.openAfter()) openMeteoDataFile(path);
+            return;
+        }
+        if (result == DownloadDialog::OpenGribs) {
+            const auto path = DialogLoadGRIB::getFile(networkManager,this,
+                area.left(),area.top(),area.right(),area.bottom());
+            menuBar->cbModelRect->setCurrentIndex(0);
+            slotModelRectChanged(0);
+            if (path.isEmpty()) continue;
+            if (dialog.openAfter()) openMeteoDataFile(path);
+            return;
+        }
+        if (result != DownloadDialog::Saildocs) return;
+        const QString title = dutch ? "GFS aanvragen via Saildocs" : "Request GFS via Saildocs";
+        const auto request = GribTools::saildocs(area.left(),area.top(),area.right(),area.bottom());
+        QMessageBox preview(QMessageBox::Information,title,
+            (dutch ? "Wind en luchtdruk voor 72 uur. Verstuur de aanvraag zelf naar query@saildocs.com.\n\n"
+                   : "Wind and pressure for 72 hours. Send the request yourself to query@saildocs.com.\n\n")
+            + request,QMessageBox::Cancel,this);
+        preview.setTextInteractionFlags(Qt::TextSelectableByMouse);
+        auto *compose = preview.addButton(dutch ? "Mail opstellen" : "Compose email",QMessageBox::AcceptRole);
+        auto *copy = preview.addButton(dutch ? "Aanvraag kopiëren" : "Copy request",QMessageBox::ActionRole);
+        preview.exec();
+        if (preview.clickedButton() == copy) QApplication::clipboard()->setText(request);
+        if (preview.clickedButton() == compose && !QDesktopServices::openUrl(QUrl::fromEncoded(
+                "mailto:query@saildocs.com?subject=GRIB&body=" + QUrl::toPercentEncoding(request))))
+            QMessageBox::warning(this,title,dutch ? "Mail openen mislukt. Kopieer de aanvraag." :
+                                  "Could not open mail. Copy the request instead.");
+        if (preview.clickedButton()==copy || preview.clickedButton()==compose) return;
     }
 }
 //-----------------------------------------------

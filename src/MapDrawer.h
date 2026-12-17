@@ -83,6 +83,7 @@ friend class Terrain;	// TODO (or not) getters setters
 						const QList<POI*>& lspois );
 
         void	initGraphicsParameters  ();
+        const GisReader &places() const { return *gisReader; }
 					
 	private:
         struct Background {
