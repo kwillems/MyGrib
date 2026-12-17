@@ -6,6 +6,8 @@ Met MyGrib bekijk je GRIB-weersverwachtingen op je computer. Volg op de kaart
 hoe het weer zich ontwikkelt en vergelijk wind, windstoten en golven op één
 plek in de meteotabel. MyGrib is opensource en werkt met lokale bestanden.
 
+[Download MyGrib 1.0.0-beta.2 (DMG, 56 MB)](https://github.com/kwillems/MyGrib/releases/download/v1.0.0-beta.2/MyGrib-1.0.0-beta.2-arm64.dmg) · [Broncode en controlesommen](https://github.com/kwillems/MyGrib/releases/tag/v1.0.0-beta.2)
+
 | Licht | Donker |
 | --- | --- |
 | [![Maritieme windkaart van de Waddenzee in licht thema](docs/screenshots/map-light-nl.png)](docs/screenshots/map-light-nl.png) | [![Maritieme windkaart van de Waddenzee in donker thema](docs/screenshots/map-dark-nl.png)](docs/screenshots/map-dark-nl.png) |
@@ -153,13 +155,17 @@ verandert. Klik met de rechtermuisknop op een punt langs je route en kies
 windstoten. Bevat het bestand golfgegevens, bekijk dan ook de golfhoogte
 voor dezelfde uren.
 
-## Versiestatus
+## Installeren op Apple Silicon
 
-MyGrib begint met een eigen versienummering. De eerste ontwikkelversie heet **1.0.0-beta.1**. Voor **1.0.0** is nog geen releasedatum vastgesteld.
+Deze bèta is ad-hoc ondertekend en niet door Apple genotariseerd.
 
-De ontwikkeling en tests richten zich op Apple Silicon en Linux.
-De Windows-verpakking is nog niet gecontroleerd. Raadpleeg vóór publicatie
-de [controlelijst voor distributie](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).
+1. Open de DMG en sleep MyGrib naar **Programma’s**.
+2. Open MyGrib vanuit **Programma’s**. Als macOS de ontwikkelaar niet kan verifiëren, sluit dan de melding.
+3. Vertrouw je de download? Ga dan naar **Systeeminstellingen → Privacy en beveiliging → Open toch** en bevestig. Open de app niet als macOS schadelijke software meldt.
+
+Kies **Bestand → HARMONIE · Euros Zeilen** om een verwachting op te halen. Via Saildocs kun je per e-mail GFS-gegevens aanvragen.
+
+CircleCI bouwt en test de Mac-versie op `master` en `release/beta-2`. GitHub Actions blijft handmatig beschikbaar.
 
 ## Bouwen en starten
 

@@ -6,6 +6,8 @@ MyGrib is an open-source desktop viewer for GRIB weather forecasts. Open a
 forecast file, explore how conditions change across a region and compare
 wind, gusts and waves at a specific location.
 
+[Download MyGrib 1.0.0-beta.2 (DMG, 56 MB)](https://github.com/kwillems/MyGrib/releases/download/v1.0.0-beta.2/MyGrib-1.0.0-beta.2-arm64.dmg) · [Source and checksums](https://github.com/kwillems/MyGrib/releases/tag/v1.0.0-beta.2)
+
 | Light | Dark |
 | --- | --- |
 | [![Maritime wind map of the Wadden Sea in light mode](docs/screenshots/map-light-en.png)](docs/screenshots/map-light-en.png) | [![Maritime wind map of the Wadden Sea in dark mode](docs/screenshots/map-dark-en.png)](docs/screenshots/map-dark-en.png) |
@@ -149,13 +151,17 @@ surrounding land. Right-click a point near your intended route and choose
 **Meteotable**. Select **Sailing** and compare the wind and gust curves.
 If the file includes wave data, check the wave heights for the same hours.
 
-## Release status
+## Install on Apple Silicon
 
-MyGrib starts its own version series with **1.0.0-beta.1**. There is no scheduled release date for **1.0.0**.
+This beta is ad hoc signed and has not been notarized by Apple.
 
-Development and testing have focused on Apple Silicon and Linux.
-Windows packaging remains unverified. Before publishing a binary, review
-the [distribution checklist](THIRD_PARTY_NOTICES.md#before-distributing-a-binary).
+1. Open the DMG and drag MyGrib to **Applications**.
+2. Open MyGrib from **Applications**. If macOS cannot verify the developer, dismiss the alert.
+3. If you trust the download, go to **System Settings → Privacy & Security → Open Anyway** and confirm. Do not open the app if macOS reports malware.
+
+Choose **File → HARMONIE · Euros Zeilen** to download a forecast. You can also request GFS data by email via Saildocs.
+
+CircleCI builds and tests the Mac app on `master` and `release/beta-2`. GitHub Actions remains available for manual builds.
 
 ## Build and run
 

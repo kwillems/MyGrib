@@ -45,4 +45,4 @@ workflows:
       - apple-silicon:
           filters:
             branches:
-              only: release/beta-2
+              only: [master, release/beta-2]
