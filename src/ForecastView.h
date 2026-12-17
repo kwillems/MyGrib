@@ -17,6 +17,7 @@ class ForecastView : public QWidget {
     Q_OBJECT
 public:
     ForecastView(const std::vector<DataPointInfo *> &points, QString location, QWidget *parent);
+    void setOpenMeteo(bool enabled) { openMeteo=enabled; }
     void setLightTheme(bool enabled);
     void refresh();
     void followDate(time_t date);
@@ -26,6 +27,7 @@ signals:
     void dateRequested(time_t date);
 
 private:
+    bool openMeteo = false;
     ColorScale windScale;
     enum Metric { Wind, Direction, Gust, Beaufort, Height, Period, Pressure, Temperature, Rain,
         Current, CurrentDir, Water, WaveDir, MaxHeight, MaxPeriod, MaxDir,

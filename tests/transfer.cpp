@@ -1,4 +1,5 @@
 #include "DownloadTransfer.h"
+#include "OpenMeteo.h"
 #include <QApplication>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -23,11 +24,16 @@ public:
         QTimer::singleShot(0,this,[this,status] {
             setAttribute(QNetworkRequest::HttpStatusCodeAttribute,status);
             payload = status==200 ? "complete" : "partial";
+            if (status==206) {
+                setRawHeader("Content-Range",this->request().rawHeader("Range")=="bytes=-7" ?
+                    "bytes 13-19/20" : "bytes 1-7/20");
+                setRawHeader("ETag","\"v1\"");
+            }
             emit readyRead();
             if (isFinished()) return;
             emit downloadProgress(8,8);
             if (status==1) setError(RemoteHostClosedError,"Connection lost");
-            else if (status!=200) setError(status==404 ? ContentNotFoundError : ServiceUnavailableError,"Unavailable");
+            else if (status!=200 && status!=206) setError(status==404 ? ContentNotFoundError : ServiceUnavailableError,"Unavailable");
             setFinished(true);
             emit finished();
         });
@@ -85,6 +91,20 @@ int main(int argc,char **argv)
     CHECK(prompted && transfer.error().isEmpty() && !transfer.cancelled());
     CHECK(bar->value()==bar->maximum());
     CHECK(net.requests==QList<QUrl>({a,b,b,b,b}));
+    OpenMeteo::Object object;
+    OpenMeteo::Range range{object,-1,7};
+    net.responses={206,206,206,206,200};
+    CHECK(transfer.fetch(a,100,"suffix",1,2,&range)=="partial");
+    CHECK(object.size==20 && object.etag=="\"v1\"");
+    range.offset=1;
+    CHECK(transfer.fetch(a,100,"data",2,2,&range)=="partial");
+    range.offset=2;
+    CHECK(transfer.fetch(a,100,"offset",2,2,&range).isEmpty());
+    range.offset=1;
+    object.etag="\"v2\"";
+    CHECK(transfer.fetch(a,100,"version",2,2,&range).isEmpty());
+    range.length=8;
+    CHECK(transfer.fetch(a,100,"ignored range",2,2,&range).isEmpty());
     net.responses = {404,200,503,200};
     CHECK(transfer.fetch(a,100,"404").isEmpty() && net.responses.size()==3);
     CHECK(transfer.fetch(a,3,"oversized").isEmpty() && net.responses.size()==2);

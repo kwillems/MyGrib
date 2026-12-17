@@ -1,5 +1,6 @@
 #include "MapTheme.h"
 #include "ForecastView.h"
+#include "OmCredit.h"
 #include "WindPalette.h"
 #include "ColorScale.h"
 #include "Astro.h"
@@ -657,6 +658,7 @@ bool ForecastView::writeFile(const QString &path, bool pdf) const
     const auto visible = orderedRows(true);
     if (!pdf) {
         QTextStream out(&file);
+        if (openMeteo) out << "# " << OmCredit::text << "\n";
         out << zoneName;
         for (int r : visible) out << ";" << labels[r];
         out << "\n";
@@ -683,6 +685,7 @@ bool ForecastView::writeFile(const QString &path, bool pdf) const
             p.setFont(QFont("Helvetica",14,QFont::Bold));
             p.drawText(10,38,"MyGrib   ·   "+location+"   ·   "+zoneName);
             p.setFont(QFont("Helvetica",10));
+            if (openMeteo) p.drawText(10,56,OmCredit::text);
             int y = 64;
             for (int i=-1; i<pageRows && first+i<visible.size(); ++i) {
                 int r = i<0 ? -1 : visible[first+i];

@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QNetworkReply>
 #include <QCheckBox>
 #include "DownloadDialog.h"
+#include "OmCredit.h"
 #include "DownloadCatalog.h"
 #include "GribTools.h"
 #include <QClipboard>
@@ -687,6 +688,10 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     setMenuBar   (menuBar);
     statusBar->setObjectName("mapStatus");
     setStatusBar (statusBar);
+    weatherSource = new QLabel(OmCredit::html);
+    weatherSource->setOpenExternalLinks(true);
+    statusBar->addPermanentWidget(weatherSource);
+    weatherSource->hide();
 	
     //---------------------------------------------------------
 	// Menu popup : bouton droit de la souris
@@ -1421,6 +1426,7 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 	QCursor oldcursor = cursor();
 	setCursor(Qt::WaitCursor);
 	FileDataType meteoFileType = DATATYPE_NONE;
+    weatherSource->hide();
     colorScaleWidget->setColorScale (nullptr, DataCode());
     dateChooser->reset ();
 	if (QFile::exists(fileName))
@@ -1445,6 +1451,7 @@ void MainWindow::openMeteoDataFile (const QString& fileName)
 			menuBar->updateListeDates (plotter->getListDates(),
 									   plotter->getCurrentDate() );
 			gribFileName = fileName;
+            weatherSource->setVisible(OmCredit::present(fileName));
             Util::setSetting("recentGribs", GribTools::remember(
                 Util::getSetting("recentGribs",QStringList()).toStringList(), QFileInfo(fileName).absoluteFilePath()));
 
@@ -1683,6 +1690,7 @@ void MainWindow::slotFile_Close()
     gribFileName = "";
 	Util::setSetting ("gribFileName",  gribFileName);
     colorScaleWidget->setColorScale (nullptr, DataCode());
+    weatherSource->hide();
     terre->closeMeteoDataFile ();
 	dateChooser->reset ();
 	menuBar->updateListeDates( {}, 0);

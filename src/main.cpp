@@ -595,7 +595,16 @@ int main (int argc, char *argv[])
                 }
             }
             if (ok && QCoreApplication::arguments().contains("--check-meteotable")) {
-                auto *dialog = win->openForecast(10,40,"Test");
+                auto *plotter=win->findChild<Terrain *>()->getGriddedPlotter();
+                auto *reader=plotter ? plotter->getReader() : nullptr;
+                // The original fixtures include 10 E, 40 N. A regional
+                // download needs an in-bounds point to avoid a modal warning.
+                double lon=10,lat=40;
+                if (reader && !reader->isPointInMap(lon,lat)) {
+                    lon=(reader->getXmin()+reader->getXmax())/2;
+                    lat=(reader->getYmin()+reader->getYmax())/2;
+                }
+                auto *dialog = reader ? win->openForecast(lon,lat,"Test") : nullptr;
                 auto *view = dialog ? dialog->findChild<ForecastView *>() : nullptr;
                 auto *grid = view ? view->findChild<QTableWidget *>() : nullptr;
                 QTemporaryDir tmp;

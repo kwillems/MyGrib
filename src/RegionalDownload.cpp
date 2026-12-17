@@ -2,6 +2,7 @@
 #include "DownloadCatalog.h"
 #include "GribTools.h"
 #include "DwdWind.h"
+#include "OpenMeteo.h"
 #include "DownloadTransfer.h"
 #include "Util.h"
 #include <QMessageBox>
@@ -14,7 +15,7 @@ namespace Downloads {
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
                  const QString &directory, bool nl)
 {
-    const QString title = package.dwd ? "ICON-D2 · DWD" : package.icon ? "ICON-D2 · OpenSkiron" : "HARMONIE · Euros Zeilen";
+    const QString title = package.openMeteo ? "ICON-D2 · Open-Meteo" : package.dwd ? "ICON-D2 · DWD" : package.icon ? "ICON-D2 · OpenSkiron" : "HARMONIE · Euros Zeilen";
     auto fail = [&](QString error) {
         QMessageBox::warning(parent,title,error);
         return QString();
@@ -24,15 +25,27 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
     QByteArray data;
     QString name;
     if (package.dwd) {
-        const auto forecast = DwdWind::download([&](const QUrl &file, int step, int count) {
+        const auto now=QDateTime::currentDateTimeUtc();
+        const auto forecast = package.openMeteo ? OpenMeteo::download(
+            [&](const QUrl &file,int step,int count,OpenMeteo::Range *range) {
+                const auto label=step>2 ? QString("Open-Meteo · %1/%2 · %3").arg(step).arg(count).arg(file.fileName()) :
+                    step ? (nl ? "DWD-raster ophalen…" : "Downloading DWD grid…") :
+                           (nl ? "Modelrun opzoeken…" : "Looking up model run…");
+                return progress.fetch(file,step ? 4*1024*1024 : 65536,label,step,count,range);
+            },now,package.options,package.area) :
+        DwdWind::download([&](const QUrl &file, int step, int count) {
             const QString label = step ? (nl ? QString("ICON-D2 · Bestand %1 van %2") :
                                               QString("ICON-D2 · File %1 of %2")).arg(step).arg(count) :
                 (nl ? "Volledige modelrun opzoeken…" : "Looking up complete forecast…");
             return progress.fetch(file,step ? 4*1024*1024 : 65536,label,step,count);
-        },QDateTime::currentDateTimeUtc(),package.options);
+        },now,package.options);
         progress.hide();
         if (progress.cancelled()) return {};
         if (forecast.grib.isEmpty()) {
+            if (package.openMeteo)
+                return fail((progress.error().isEmpty() ? QString() : progress.error()+"\n")+
+                    (nl ? "Geen volledige, actuele Open-Meteo-verwachting. Kies DWD als downloadbron om rechtstreeks te downloaden."
+                        : "No complete current Open-Meteo forecast. Choose DWD as source to download directly."));
             if (!progress.error().isEmpty()) return fail(progress.error());
             return fail(nl ? "Geen volledige, leesbare ICON-D2-verwachting van de afgelopen 12 uur gevonden bij DWD."
                            : "No complete, readable ICON-D2 forecast from the last 12 hours found at DWD.");
@@ -46,6 +59,11 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
         name = QString("DWD_ICON-D2_NL_%1Z_%2h_%3h_%4.grb2")
             .arg(forecast.run.toString("yyyyMMdd-HH")).arg(o.hours).arg(o.interval)
             .arg(profile);
+        if (package.openMeteo) {
+            const auto &a=package.area;
+            name.replace("DWD_ICON-D2_NL",QString("Open-Meteo_ICON-D2_%1_%2_%3_%4")
+                .arg(a.left(),0,'f',2).arg(a.top(),0,'f',2).arg(a.right(),0,'f',2).arg(a.bottom(),0,'f',2));
+        }
     } else if (package.icon) {
         const auto json = progress.fetch(iconIndex,65536,nl ? "Modelrun opzoeken…" : "Looking up model run…");
         if (progress.cancelled()) return {};

@@ -69,3 +69,15 @@ configuration looks for MinGW archives such as `libproj.a`. Configure with
 `cmake -S . -B build-qt6 -DCMAKE_PREFIX_PATH=<Qt-install-prefix>` and run
 `cmake --build build-qt6 --config Release`. Windows packaging has not been
 verified for this branch.
+
+## Optional ICON-D2 downloads via Open-Meteo
+
+Install libaec and a current Rust toolchain with Cargo before configuring
+a native Linux or Apple Silicon build. On macOS run `brew install libaec rust`.
+CMake enables this feature by default when both dependencies are detected.
+The first configure downloads a pinned, SHA-256 verified copy of the MIT
+OM decoder. Cargo builds it offline. End users do not need Rust.
+
+For an existing build directory, configure with `-DMYGRIB_OPEN_METEO=ON`
+to override a cached OFF setting. Use `-DMYGRIB_OPEN_METEO=OFF` to build
+without the decoder or avoid the source download.

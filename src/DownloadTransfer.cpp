@@ -1,4 +1,5 @@
 #include "DownloadTransfer.h"
+#include "OpenMeteo.h"
 #include <QEventLoop>
 #include <QCoreApplication>
 #include <QLocale>
@@ -67,7 +68,7 @@ DownloadTransfer::DownloadTransfer(QWidget *parent,QNetworkAccessManager *manage
     connect(this,&QDialog::rejected,this,[this]{ stopped = true; });
 }
 
-void DownloadTransfer::display(qint64 bytes,qint64 size,int step,int count)
+void DownloadTransfer::display(qint64 bytes,qint64 size,int step,int count,const OpenMeteo::Range *range)
 {
     const auto mb = [this](qint64 n) {
         return (nl ? QLocale(QLocale::Dutch) : QLocale::c()).toString(n/1e6,'f',2);
@@ -81,7 +82,8 @@ void DownloadTransfer::display(qint64 bytes,qint64 size,int step,int count)
     if (step || size>0) {
         const double part = size>0 ? qBound(0.,double(bytes)/size,1.) : 0.;
         bar->setRange(0,1000);
-        const double fraction = step ? (step-1+part)/count : part;
+        const double done = range ? range->begin+part*(range->end-range->begin) : part;
+        const double fraction = step ? (step-1+done)/count : done;
         bar->setValue(int(1000*fraction));
         line.prepend(QString::number(bar->value()/10)+"%   ·   ");
         if (elapsed>=3000 && fraction>=.05 && fraction<1) {
@@ -125,7 +127,7 @@ bool DownloadTransfer::waitForRetry(int seconds)
     return !stopped && !QCoreApplication::closingDown();
 }
 
-QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &label,int step,int count)
+QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &label,int step,int count,OpenMeteo::Range *range)
 {
     failure.clear();
     task->setText(label);
@@ -137,13 +139,24 @@ QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &labe
     show();
     int attempts = 0;
     while (!stopped) {
-        display(0,-1,step,count);
+        display(0,-1,step,count,range);
         QEventLoop loop;
         QNetworkRequest request(url);
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
         request.setAttribute(QNetworkRequest::AutoDeleteReplyOnFinishAttribute,false);
         request.setTransferTimeout(30000);
         request.setRawHeader("User-Agent","MyGrib (https://github.com/kwillems/MyGrib)");
+        if (range) {
+            limit=range->length;
+            request.setRawHeader("Accept-Encoding","identity");
+            if (range->offset<0) {
+                request.setRawHeader("Range","bytes=-"+QByteArray::number(limit));
+            } else {
+                request.setRawHeader("Range","bytes="+QByteArray::number(range->offset)+"-"+
+                                     QByteArray::number(range->offset+limit-1));
+                request.setRawHeader("If-Match",range->object.etag);
+            }
+        }
         auto *reply = network->get(request);
         reply->setReadBufferSize(512*1024);
         QByteArray data;
@@ -158,7 +171,7 @@ QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &labe
         };
         connect(reply,&QNetworkReply::readyRead,&loop,read);
         connect(reply,&QNetworkReply::downloadProgress,&loop,[&](qint64 done,qint64 total) {
-            if (reply->error()==QNetworkReply::NoError) display(done,total,step,count);
+            if (reply->error()==QNetworkReply::NoError) display(done,total,step,count,range);
         });
         connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
         connect(this,&QDialog::rejected,&loop,&QEventLoop::quit);
@@ -171,6 +184,8 @@ QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &labe
         const auto code = reply->error();
         const auto reason = reply->errorString();
         const auto after = reply->rawHeader("Retry-After");
+        const auto header=reply->rawHeader("Content-Range");
+        const auto etag=reply->rawHeader("ETag");
         reply->deleteLater();
         if (stopped) return {};
         if (oversized) {
@@ -182,7 +197,21 @@ QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &labe
             return {};
         }
         if (code==QNetworkReply::NoError && status<400) {
-            display(data.size(),data.size(),step,count);
+            if (range) {
+                const auto size=header.mid(header.lastIndexOf('/')+1).toLongLong();
+                const bool suffix=range->offset<0;
+                const auto first=suffix ? size-limit : range->offset;
+                if (status!=206 || data.size()!=limit || size<limit || size>128*1024*1024 ||
+                    first<0 || first>size-limit || etag.isEmpty() || etag.startsWith("W/") ||
+                    (!suffix && (size!=range->object.size || etag!=range->object.etag)) ||
+                    header!="bytes "+QByteArray::number(first)+"-"+QByteArray::number(first+limit-1)+
+                            "/"+QByteArray::number(size)) {
+                    failure=nl ? "Onjuist of gewijzigd deelbestand." : "Invalid or changed file range.";
+                    return {};
+                }
+                if (suffix) range->object={size,etag};
+            }
+            display(data.size(),data.size(),step,count,range);
             completed += data.size();
             failure.clear();
             return data;

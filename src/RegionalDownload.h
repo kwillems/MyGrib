@@ -1,5 +1,6 @@
 #pragma once
 #include "DwdWind.h"
+#include <QRectF>
 
 class QNetworkAccessManager;
 class QWidget;
@@ -10,6 +11,8 @@ struct Package {
     bool wind;
     bool dwd = false;
     DwdWind::Options options;
+    bool openMeteo = false;
+    QRectF area;
 };
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
                  const QString &directory, bool nl);

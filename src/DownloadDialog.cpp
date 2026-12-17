@@ -3,6 +3,7 @@
 #include "DownloadMap.h"
 #include "GribTools.h"
 #include "DwdWind.h"
+#include "OpenMeteo.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -260,6 +261,11 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     iconSource->setObjectName("iconSource");
     if (DwdWind::available())
         iconSource->addItem("DWD",true);
+    if (OpenMeteo::available()) {
+        iconSource->addItem("Open-Meteo",2);
+        if (Util::getSetting("downloads/openMeteo",false).toBool())
+            iconSource->setCurrentIndex(iconSource->count()-1);
+    }
     iconSource->addItem("OpenSkiron",false);
     params->addWidget(iconSource,1,0);
     setupDwdOptions(params);
@@ -449,15 +455,15 @@ void DownloadDialog::updateDetails()
     fullDomain->setVisible(!empty && !icon);
     region->setVisible(!empty && !icon);
     regionLabel->setText(icon ? text("Downloadbron","Download source") : text("Vaste regio","Fixed region"));
-    regionLabel->setVisible(!empty && (!icon || details));
-    iconSource->setVisible(showSource && icon);
+    regionLabel->setVisible(!empty && (!icon || details || pack.openMeteo));
+    iconSource->setVisible(!empty && icon && (details || pack.openMeteo));
     for (auto *control : dwdControls) control->setVisible(!empty && pack.dwd);
     options->setVisible(showSource && pack.dwd);
     for (QLabel *label : {fieldLabel,durationLabel,frequencyLabel,duration,frequency})
         label->setVisible(!empty && !icon);
     fields->setVisible(!empty && !icon);
     use->setVisible(!empty && (details || coverageType!=Coverage::Full));
-    source->setVisible(showSource);
+    source->setVisible(showSource || (!empty && pack.openMeteo));
     legend->setVisible(details || draw->isChecked());
     map->showArea(current,showSource ? file : QRectF());
     const QString blue = dark ? "#72c2ff" : "#005bd6";
@@ -475,7 +481,10 @@ void DownloadDialog::updateDetails()
     const auto link = [&blue](const QString &url, const QString &label) {
         return "<a style='color:"+blue+"' href='"+url+"'>"+label+"</a>";
     };
-    source->setText(pack.dwd ?
+    source->setText(pack.openMeteo ?
+        "Deutscher Wetterdienst · "+link("https://open-meteo.com/","Open-Meteo")+" · "+
+        link("https://creativecommons.org/licenses/by/4.0/","CC BY 4.0") :
+        pack.dwd ?
         link("https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/", "Deutscher Wetterdienst")+
         text(" · Nieuwste volledige modelrun · Nederland en omgeving"," · Latest complete run · Netherlands and surroundings") :
         icon ?
@@ -485,12 +494,15 @@ void DownloadDialog::updateDetails()
         text("2 km · 60 uur · per uur","2 km · 60 hours · hourly"));
     estimate->setText(!icon && pack.region==0 ? (pack.wind ? text("ca. 1,8 MB","≈ 1.8 MB") :
                                                   text("ca. 4,3 MB","≈ 4.3 MB")) : "");
-    if (pack.dwd && pack.options.valid())
+    const bool unsupported = pack.openMeteo && (pack.options.fields & ~DwdWind::Sailing);
+    if (pack.openMeteo && pack.options.valid() && !unsupported)
+        estimate->setText(text("Alleen je vaargebied","Selected area only"));
+    else if (pack.dwd && !pack.openMeteo && pack.options.valid())
         estimate->setText(text("Download ca. %1 MB","Download ≈ %1 MB").arg(pack.options.estimatedMB()));
     simple->setEnabled(!invalidBounds);
     more->setEnabled(!invalidBounds && !draw->isChecked());
     download->setEnabled(!invalidBounds && !empty && coverageType==Coverage::Full && !draw->isChecked() &&
-                         (!pack.dwd || pack.options.valid()));
+                         (!pack.dwd || (pack.options.valid() && !unsupported)));
     if (invalidBounds) {
         hint->setText(text("Controleer de grenzen. West moet kleiner zijn dan oost en zuid kleiner dan noord.",
                            "Check the bounds. West must be less than east and south less than north."));
@@ -508,6 +520,12 @@ void DownloadDialog::updateDetails()
     } else if (pack.dwd) {
         if (!pack.options.valid())
             hint->setText(text("Kies ten minste één gegeven.","Select at least one variable."));
+        else if (unsupported)
+            hint->setText(text("Kies DWD voor extra gegevens of kies Compact of Zeilen voor Open-Meteo.",
+                               "Choose DWD for additional fields or Compact or Sailing for Open-Meteo."));
+        else if (pack.openMeteo)
+            hint->setText(text("Experimenteel · MyGrib zet de selectie om naar GRIB2 op 0,02°. Windstoten gelden voor het voorgaande uur.",
+                               "Experimental · MyGrib converts the selection to 0.02° GRIB2. Gusts cover the preceding hour."));
         else if (!details) {
             QStringList summary;
             for (auto *variable : variables)
@@ -661,7 +679,8 @@ void DownloadDialog::search()
 
 Package DownloadDialog::package() const
 {
-    return {icon, region->currentIndex(), fields->currentIndex()==1, icon && iconSource->currentData().toBool(), dwdOptions()};
+    const int provider=icon ? iconSource->currentData().toInt() : 0;
+    return {icon,region->currentIndex(),fields->currentIndex()==1,provider!=0,dwdOptions(),provider==2,current};
 }
 
 bool DownloadDialog::openAfter() const { return open->isChecked(); }
@@ -669,6 +688,7 @@ bool DownloadDialog::openAfter() const { return open->isChecked(); }
 void DownloadDialog::submit()
 {
     if (!download->isEnabled()) return;
+    if (icon && OpenMeteo::available()) Util::setSetting("downloads/openMeteo",package().openMeteo);
     if (package().dwd) {
         const auto opt = dwdOptions();
         Util::setSetting("downloads/dwdFields",opt.fields);

@@ -1,4 +1,6 @@
 #include "DwdWind.h"
+#include "IconGrid.h"
+#include "OmCredit.h"
 #include "DownloadCatalog.h"
 #include <QRegularExpression>
 #include <QTimeZone>
@@ -76,8 +78,6 @@ Forecast download(const Fetch &, const QDateTime &, const Options &) { return {}
 bool available() { return true; }
 
 namespace {
-constexpr int points = 542040;
-constexpr int nx = 240, ny = 189, count = nx*ny;
 constexpr double spacing = .02;
 constexpr int missing = -1;
 constexpr Product longitude = {0,"CLON",191,2,1,0,0,-180,180};
@@ -182,9 +182,9 @@ struct Field {
 
 // For each output node find the closest triangle centre. Only nearby nodes
 // need examination. Use the same index for both components and every time.
-QVector<int> nearest(const Field &lon, const Field &lat)
+QVector<int> nearest(const Field &lon, const Field &lat, const QRectF &box, int nx, int ny)
 {
-    const auto &box = Downloads::iconNL;
+    const int count = nx*ny;
     QVector<int> index(count,missing);
     QVector<double> distance(count, .02*.02);
     for (int i=0; i<points; ++i) {
@@ -214,9 +214,11 @@ QVector<int> nearest(const Field &lon, const Field &lat)
 
 // Repack the original unsigned integers on GRIB2 template 3.0 with simple
 // packing (5.0). Preserve the source reference value and both scale factors.
-QByteArray regular(const Field &field, const QVector<int> &index, const Product &p)
+QByteArray regular(const Field &field, const Grid &target, const Product &p,
+                   bool converted=false)
 {
-    const auto &box = Downloads::iconNL;
+    const auto &box = target.box;
+    const int nx=target.nx, ny=target.ny, count=nx*ny;
     QByteArray grid(72,0);
     put(grid,0,72);
     grid[4]=3;
@@ -243,14 +245,24 @@ QByteArray regular(const Field &field, const QVector<int> &index, const Product 
     put(values,0,values.size());
     values[4]=7;
     for (int i=0;i<count;++i) {
-        const int sample=field.samples[index[i]];
-        const auto value=field.value(index[i]);
-        if (sample==missing || !(value>=p.minValue && value<=p.maxValue)) return {};
+        const int j = converted ? i : target.index[i];
+        const int sample=field.samples[j];
+        if (!converted) {
+            const auto value=field.value(j);
+            if (sample==missing || !(value>=p.minValue && value<=p.maxValue)) return {};
+        }
         qToBigEndian(quint16(sample),values.data()+5+i*2);
     }
     QByteArray out("GRIB\xff\xff\0\2",8);
     out.append(8,'\0');
     out += field.section[1].toByteArray();
+    if (converted) {
+        QByteArray local(5,0);
+        local[4]=2;
+        local += OmCredit::text;
+        put(local,0,local.size());
+        out += local;
+    }
     out += grid;
     out += field.section[4].toByteArray();
     out += pack;
@@ -265,6 +277,89 @@ QString stepName(int hour)
 {
     return QString("PT%1H00M.grib2").arg(hour,3,10,QChar('0'));
 }
+}
+
+Grid nativeGrid(const QByteArray &lon, const QByteArray &lat, const QDateTime &run, QRectF area)
+{
+    Field x,y;
+    const auto &box=Downloads::iconNL;
+    if (!Downloads::valid(area) || !box.contains(area) ||
+        !x.read(lon,run,0,longitude) || !y.read(lat,run,0,latitude)) return {};
+    // Round outwards on the existing Dutch grid, keeping a minimum 2x2 grid.
+    const int west=qBound(0,int(std::floor((area.left()-box.left())/spacing+1e-8)),238);
+    const int south=qBound(0,int(std::floor((area.top()-box.top())/spacing+1e-8)),187);
+    const int east=qBound(west+1,int(std::ceil((area.right()-box.left())/spacing-1e-8)),239);
+    const int north=qBound(south+1,int(std::ceil((area.bottom()-box.top())/spacing-1e-8)),188);
+    const auto bounds=Downloads::bounds(box.left()+west*spacing,box.top()+south*spacing,
+                                        box.left()+east*spacing,box.top()+north*spacing);
+    const int nx=east-west+1, ny=north-south+1;
+    return {bounds,nx,ny,nearest(x,y,bounds,nx,ny)};
+}
+
+// GRIB2 templates 4.0 and 4.8, in the same units and time convention as DWD.
+// Values here are already ordered on the cropped grid.
+QByteArray encode(const Grid &grid, const QDateTime &run, int hour, int product,
+                  const QVector<float> &values)
+{
+    if (product<0 || product>=7 || values.isEmpty() || values.size()!=grid.index.size()) return {};
+    const auto &p=products[product];
+    const bool gust=p.field==Gust, stat=gust || p.field==Rain;
+    auto stamp=[](QByteArray &a,int i,const QDateTime &t) {
+        qToBigEndian(quint16(t.date().year()),a.data()+i);
+        a[i+2]=t.date().month();
+        a[i+3]=t.date().day();
+        a[i+4]=t.time().hour();
+    };
+    QByteArray id=QByteArray::fromHex("0000001501004e00ff130101000000000000000001");
+    stamp(id,12,run);
+    QByteArray desc(stat ? 58 : 34,0);
+    put(desc,0,desc.size());
+    desc[4]=4;
+    desc[8]=stat ? 8 : 0;
+    desc[9]=p.category;
+    desc[10]=p.number;
+    desc[11]=2;
+    desc[13]=11;
+    put(desc,18,60*(gust ? hour-1 : stat ? 0 : hour));
+    desc[22]=p.surface;
+    put(desc,24,p.height);
+    std::memset(desc.data()+28,255,6);
+    if (stat) {
+        stamp(desc,34,run.addSecs(hour*3600));
+        desc[41]=1;
+        desc[46]=gust ? 2 : 1;
+        desc[47]=2;
+        put(desc,49,60*(gust ? 1 : hour));
+        desc[53]=char(255);
+    }
+
+    // Decimal packing preserves OM tenths (hundredths for temperature).
+    int decimals=p.field==Pressure ? 0 : p.field==Temperature ? 2 : 1;
+    const int factor=decimals==0 ? 1 : decimals==1 ? 10 : 100;
+    Field field;
+    field.samples.reserve(values.size());
+    int minimum=std::numeric_limits<int>::max();
+    for (double v : values) {
+        if (!(v>=p.minValue && v<=p.maxValue)) return {};
+        const int sample=qRound(v*factor);
+        minimum=qMin(minimum,sample);
+        field.samples.append(sample);
+    }
+    for (auto &v : field.samples) {
+        v-=minimum;
+        if (v>65535) return {};
+    }
+    QByteArray pack(21,0);
+    pack[4]=5;
+    float ref=minimum;
+    quint32 bits;
+    std::memcpy(&bits,&ref,sizeof(bits));
+    put(pack,11,bits);
+    pack[18]=decimals;
+    field.section[1]=id;
+    field.section[4]=desc;
+    field.section[5]=pack;
+    return regular(field,grid,p,true);
 }
 
 Forecast download(const Fetch &fetch, const QDateTime &now, const Options &options)
@@ -302,10 +397,8 @@ Forecast download(const Fetch &fetch, const QDateTime &now, const Options &optio
         const auto lon = load(longitude,path+stepName(0),1);
         if (lon.isEmpty()) return {};
         const auto lat = load(latitude,path+stepName(0),2);
-        Field x,y;
-        if (!x.read(lon,run,0,longitude) || !y.read(lat,run,0,latitude)) return {};
-        const auto index = nearest(x,y);
-        if (index.isEmpty()) return {};
+        const auto grid = nativeGrid(lon,lat,run,Downloads::iconNL);
+        if (grid.index.isEmpty()) return {};
         QByteArray data;
         int step = 2;
         for (int hour=0;hour<=options.hours;hour+=options.interval) {
@@ -314,7 +407,7 @@ Forecast download(const Fetch &fetch, const QDateTime &now, const Options &optio
                 const auto raw = load(p,path+stepName(hour),++step);
                 Field field;
                 if (!field.read(raw,run,hour,p)) return {};
-                const auto grib = regular(field,index,p);
+                const auto grib = regular(field,grid,p);
                 if (grib.isEmpty()) return {};
                 data += grib;
             }

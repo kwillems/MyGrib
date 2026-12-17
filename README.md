@@ -161,7 +161,7 @@ view or an existing map selection. Use **Find place…** to search for another
 location. Choose **Draw area** and drag from corner to corner on the preview
 map. You can also drag the blue corners.
 
-In **Simple**, choose the model and, for ICON-D2 via DWD, the profile,
+In **Simple**, choose the model and, for ICON-D2 via DWD or Open-Meteo, the profile,
 forecast length and interval. **Advanced** also shows coordinates, the
 download source or fixed region and detailed options. Switching views
 keeps your choices. Use **Save area…** to name the area for later use.
@@ -177,7 +177,7 @@ Choose **Retry** to continue with the failed part. HARMONIE and OpenSkiron
 each provide one file, which restarts from the beginning on retry.
 **Cancel** also stops the wait and discards temporary data.
 
-**ICON-D2** offers two sources for the Netherlands and surrounding area.
+Choose an **ICON-D2** download source for the Netherlands and surrounding area.
 
 - **DWD** retrieves the latest complete run for your selection, up to 12 hours
   old, from the [German weather service](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/).
@@ -200,6 +200,20 @@ each provide one file, which restarts from the beginning on retry.
   point. Allow for the difference in position, particularly near the coast.
   Install libaec before building to enable this option (`brew install libaec`
   on Mac).
+- **Open-Meteo (experimental)** is available under **Advanced → ICON-D2 → Download source**.
+  MyGrib remembers your choice in Simple too. DWD remains the default.
+  Choose **Compact** or **Sailing**, 12 to 48 hours in 12-hour increments,
+  at 1- or 3-hour intervals. Choose DWD for additional fields.
+  MyGrib retrieves only the blocks needed for your area from
+  [Open-Meteo](https://open-meteo.com/) and the grid coordinates from DWD.
+  Each block contains all hours. Reducing the area usually saves more data
+  than shortening the forecast. Speed also depends on network latency.
+  MyGrib accepts runs up to 12 hours old, rounds bounds outwards and writes
+  nearest-neighbour values on a 0.02° GRIB2 grid. Open-Meteo rounds values.
+  MyGrib accumulates hourly precipitation for the selected interval.
+  If unavailable, switch to DWD manually. DWD data via Open-Meteo is licensed
+  under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  See [installation](INSTALL.md) if this option is missing.
 - **OpenSkiron · with EWAM waves** uses the
   [catalog](https://github.com/chartcatalogs/gribcatalog) and
   [OpenSkiron](https://openskiron.org/). MyGrib rejects files whose names

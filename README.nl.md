@@ -168,7 +168,7 @@ MyGrib die selectie over. Met **Zoek plaats…** kun je ook een ander vaargebied
 opzoeken. Kies **Teken gebied** en sleep op het kaartje van hoek naar hoek.
 Je kunt ook de blauwe hoekpunten verslepen.
 
-In **Eenvoudig** kies je het model en, bij ICON-D2 via DWD, het profiel,
+In **Eenvoudig** kies je het model en, bij ICON-D2 via DWD of Open-Meteo, het profiel,
 de verwachting en het interval. **Geavanceerd** toont ook de coördinaten,
 de downloadbron of vaste regio en de beschikbare detailinstellingen.
 Je keuzes blijven behouden als je tussen de weergaven wisselt.
@@ -186,7 +186,7 @@ verder bij het mislukte deelbestand. HARMONIE en OpenSkiron leveren elk
 één bestand dat bij een nieuwe poging opnieuw wordt opgehaald.
 **Annuleren** stopt ook het wachten en verwijdert de tijdelijke gegevens.
 
-Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
+Bij **ICON-D2** kun je voor Nederland en omgeving de downloadbron kiezen.
 
 - **DWD** haalt bij de [Duitse weerdienst](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/)
   de nieuwste volledige modelrun voor je selectie op, maximaal 12 uur oud.
@@ -210,6 +210,21 @@ Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
   waarden van het dichtstbijzijnde DWD-punt. Houd vooral bij de kust rekening
   met dit verschil in positie. Installeer voor deze optie libaec vóór het
   bouwen (op de Mac eenmalig `brew install libaec`).
+- **Open-Meteo (experimenteel)** kies je via **Geavanceerd → ICON-D2 → Downloadbron**.
+  MyGrib onthoudt de keuze ook voor Eenvoudig. DWD blijft de standaard.
+  Kies **Compact** of **Zeilen**, 12 tot 48 uur in stappen van 12 uur,
+  met een interval van 1 of 3 uur. Voor extra gegevens kies je DWD.
+  MyGrib haalt bij [Open-Meteo](https://open-meteo.com/) alleen de benodigde
+  blokken voor je gebied op en bij DWD de roostercoördinaten. Elk blok bevat
+  alle uren. Een kleiner gebied bespaart doorgaans meer data dan een kortere
+  verwachting. De snelheid hangt ook af van de verbinding.
+  MyGrib accepteert modelruns van maximaal 12 uur oud en maakt een GRIB2
+  op een rooster van 0,02° met de dichtstbijzijnde punten. De grenzen worden
+  naar buiten afgerond. Open-Meteo rondt waarden af. MyGrib telt de
+  uurneerslag op voor de gekozen tijdstap. Bij een storing kun je zelf
+  overschakelen op DWD. Brongegevens van DWD via Open-Meteo vallen onder
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  Zie [installatie](INSTALL.md) als deze optie ontbreekt.
 - **OpenSkiron · met EWAM-golven** gebruikt de [catalogus](https://github.com/chartcatalogs/gribcatalog)
   en [OpenSkiron](https://openskiron.org/). MyGrib weigert bestanden waarvan
   de naam wijst op een modelrun ouder dan 36 uur. Als de dienst niet bereikbaar

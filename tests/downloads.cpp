@@ -1,5 +1,6 @@
 #include "DownloadCatalog.h"
 #include "DwdWind.h"
+#include "OpenMeteo.h"
 #include "DownloadDialog.h"
 #include "GisReader.h"
 #include "Settings.h"
@@ -125,6 +126,21 @@ int main(int argc, char **argv)
         const auto opt = dialog.package().options;
         CHECK(opt.fields==DwdWind::Sailing && opt.hours==24 && opt.interval==1);
         CHECK(estimate->text().contains(QString::number(opt.estimatedMB())));
+        CHECK((source->findText("Open-Meteo")>=0)==OpenMeteo::available());
+        if (OpenMeteo::available()) {
+            source->setCurrentText("Open-Meteo");
+            CHECK(dialog.package().openMeteo && dialog.package().area==lake);
+            CHECK(button("downloadNow")->isEnabled() && !estimate->text().contains("MB"));
+            profile->setCurrentIndex(profile->findData(DwdWind::Extended));
+            CHECK(!button("downloadNow")->isEnabled());
+            simple->click();
+            CHECK(source->isVisible() && !button("downloadNow")->isEnabled());
+            profile->setCurrentIndex(profile->findData(DwdWind::Sailing));
+            CHECK(button("downloadNow")->isEnabled());
+            advanced->click();
+            source->setCurrentText("DWD");
+            CHECK(!dialog.package().openMeteo);
+        }
         profile->setCurrentIndex(profile->findData(DwdWind::Extended));
         CHECK(dialog.package().options.fields==DwdWind::Extended);
         profile->setCurrentIndex(profile->findData(DwdWind::Compact));

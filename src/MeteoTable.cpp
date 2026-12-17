@@ -33,6 +33,7 @@ bool forecastAllowsTransparency();
 
 #include "MeteoTable.h"
 #include "ForecastView.h"
+#include "OmCredit.h"
 #include "GribPlot.h"
 #include "Util.h"
 #include "Settings.h"
@@ -215,6 +216,13 @@ MeteoTableDialog::MeteoTableDialog (
     mainLayout->addLayout(top);
     mainLayout->addWidget(lbdate);
     auto *view = new ForecastView(meteoTableWidget->getListPinfos(), locationName+" "+position, this);
+    if (OmCredit::present(reader->getFileName())) {
+        auto *credit = new QLabel(OmCredit::html);
+        credit->setOpenExternalLinks(true);
+        mainLayout->addWidget(credit);
+        view->setOpenMeteo(true);
+        setProperty("openMeteo",true);
+    }
     overview = view;
     classic->installEventFilter(view);
     appearance->installEventFilter(view);
@@ -373,6 +381,7 @@ void MeteoTableDialog::saveFileSYLK (SylkFile &slk)
 	slk.addCell (2, 1, Util::formatPosition (pinfo->x,pinfo->y));
 	slk.addCell (2, 2, locationName);
     slk.addCell (1, 1, "MyGrib");
+    if (property("openMeteo").toBool()) slk.addCell(1,2,OmCredit::text);
 	//-----------------------------------------------------------------------
 	// Dates
 	dl = 2;
