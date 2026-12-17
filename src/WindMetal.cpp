@@ -60,14 +60,20 @@ QImage reference(const Sample &u, const Sample &v, const Projection &proj,
 
 bool compare(const QImage &a, const QImage &b, int &changed, int &maxError)
 {
-    if (b.isNull() || a.size()!=b.size()) return false;
+    if (b.isNull() || a.size()!=b.size()) {
+        qWarning() << "Expected wind image" << a.size() << "but got" << b.size();
+        return false;
+    }
     changed = maxError = 0;
     int covered = 0;
     for (int j=0; j<a.height(); ++j) {
         auto *x = reinterpret_cast<const QRgb *>(a.constScanLine(j));
         auto *y = reinterpret_cast<const QRgb *>(b.constScanLine(j));
         for (int i=0; i<a.width(); ++i) {
-            if (qAlpha(x[i]) != qAlpha(y[i])) return false;
+            if (qAlpha(x[i]) != qAlpha(y[i])) {
+                qWarning() << "Wind opacity mismatch at pixel" << i << j;
+                return false;
+            }
             covered += qAlpha(x[i]) != 0;
             if (x[i] == y[i]) continue;
             ++changed;
@@ -75,7 +81,24 @@ bool compare(const QImage &a, const QImage &b, int &changed, int &maxError)
                 maxError = qMax(maxError, qAbs(int((x[i]>>shift)&255)-int((y[i]>>shift)&255)));
         }
     }
+    if (!covered) qWarning() << "Empty wind coverage";
     return covered > 0 && maxError <= 2 && changed * 100LL <= covered;
+}
+
+bool checkWindModes(const Sample &u, const Sample &v, const Projection &proj,
+                    const ColorScale &colors, const char *name)
+{
+    for (bool dark : {false,true}) for (bool interp : {false,true}) {
+        int changed = 0, error = 0;
+        if (!compare(reference(u,v,proj,colors,interp,dark),
+                     windMetalImage(u,v,proj,colors,interp,dark),changed,error)) {
+            qWarning() << "Metal wind" << name << "failed" << proj.getW() << "x" << proj.getH()
+                       << "dark" << dark << "interpolation" << interp
+                       << "changed pixels" << changed << "max RGB error" << error;
+            return false;
+        }
+    }
+    return true;
 }
 }
 
@@ -130,29 +153,52 @@ bool verifyMetalWind()
         ColorScale colors;
         if (!colors.readFile(windPalettePath(),1.852/3.6,0)) return false;
         Projection_ZYGRIB proj(357,255,5,52,25);
-        for (bool dark : {false,true}) for (bool interp : {false,true}) {
-            int changed, error;
-            if (!compare(reference(u,v,proj,colors,interp,dark),
-                         windMetalImage(u,v,proj,colors,interp,dark),changed,error)) return false;
-        }
-        return true;
+        return checkWindModes(u,v,proj,colors,"ZyGrib");
     }();
     return verified;
 }
 
 int checkMetalWind()
 {
-    if (!verifyMetalWind()) { qCritical() << "Wind self-test failed"; return 1; }
     Sample u(true), v(false);
     ColorScale colors;
-    if (!colors.readFile(windPalettePath(),1.852/3.6,0)) return 1;
-    Projection_ZYGRIB proj(3600,1900,5,52,300);
-    const auto ref=reference(u,v,proj,colors,true,false);
-    const auto result=windMetalImage(u,v,proj,colors,true,false);
-    int changed = 0, error = 0;
-    if (!compare(ref,result,changed,error)) {
-        qCritical() << "Wind comparison failed" << changed << error;
+    if (!colors.readFile(windPalettePath(),1.852/3.6,0)) {
+        qCritical() << "Cannot load wind palette" << windPalettePath();
         return 1;
     }
-    return 0;
+
+    // Keep the full projection matrix out of the application's cached self-test.
+    bool passed = true;
+    qInfo() << "Metal wind vs CPU: 357x255 light/dark with and without interpolation,"
+               " 3600x1900 light with interpolation";
+    auto checkProjection = [&](Projection &proj, const char *name) {
+        proj.setMapPointInScreen(5,52,proj.getW()/2,proj.getH()/2);
+        const bool modes = checkWindModes(u,v,proj,colors,name);
+
+        proj.setScreenSize(3600,1900);
+        proj.setScale(300);
+        proj.setMapPointInScreen(5,52,proj.getW()/2,proj.getH()/2);
+        const auto ref = reference(u,v,proj,colors,true,false);
+        const auto result = windMetalImage(u,v,proj,colors,true,false);
+        int changed = 0, error = 0;
+        const bool large = compare(ref,result,changed,error);
+        if (!large) qCritical() << "Metal wind" << name << "failed at 3600x1900";
+        qInfo() << "Metal wind" << name << (modes && large ? "PASS" : "FAIL")
+                << "3600x1900 changed pixels" << changed << "max RGB error" << error;
+        if (!modes || !large) passed = false;
+    };
+
+    Projection_ZYGRIB classic(357,255,5,52,25);
+    checkProjection(classic,"ZyGrib");
+    const struct { Projection::ProjectionType type; const char *name; } projections[] = {
+        {Projection::PROJ_MERCATOR, "Mercator"},
+        {Projection::PROJ_MILLER, "Miller"},
+        {Projection::PROJ_CENTRAL_CYL, "Central cylindrical"},
+        {Projection::PROJ_EQU_CYL, "Plate Carree"}
+    };
+    for (const auto &entry : projections) {
+        Projection_libproj proj(entry.type,357,255,0,0,25);
+        checkProjection(proj,entry.name);
+    }
+    return passed ? 0 : 1;
 }
