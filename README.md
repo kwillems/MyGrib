@@ -6,6 +6,14 @@ MyGrib is an open-source desktop viewer for GRIB weather forecasts. Open a
 forecast file, explore how conditions change across a region and compare
 wind, gusts and waves at a specific location.
 
+> **Use at your own risk.** MyGrib is a weather forecast viewer. It is not
+> intended for navigation. Forecast data and the way MyGrib displays wind,
+> waves and currents may be incomplete, outdated or incorrect. Never rely
+> solely on MyGrib. Consult up-to-date official nautical charts, notices to
+> mariners and weather warnings. Always keep a proper lookout. To the extent
+> permitted by law, the author accepts no liability for damage or accidents
+> resulting from the use of MyGrib.
+
 [Download MyGrib 1.0.0-beta.2 (DMG, 56 MB)](https://github.com/kwillems/MyGrib/releases/download/v1.0.0-beta.2/MyGrib-1.0.0-beta.2-arm64.dmg) · [Source and checksums](https://github.com/kwillems/MyGrib/releases/tag/v1.0.0-beta.2)
 
 | Light | Dark |
