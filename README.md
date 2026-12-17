@@ -168,8 +168,8 @@ keeps your choices. Use **Save area…** to name the area for later use.
 
 The blue outline shows your selection. In **Advanced**, **Fit area** shows
 the file boundary as a dashed line when the two areas overlap. For HARMONIE via Euros Zeilen, MyGrib suggests
-the smallest of eight regions covering your area. Choose **Use file area**
-to select the whole region.
+the smallest of eight regions covering your area. Select **HARMONIE** and choose
+**Entire model domain** under **Fixed region** in either view.
 
 **ICON-D2** offers two sources for the Netherlands and surrounding area.
 

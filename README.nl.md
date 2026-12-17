@@ -176,7 +176,8 @@ Met **Bewaar…** geef je het gebied een naam voor later.
 
 De blauwe lijn geeft je keuze aan. In **Geavanceerd** toont **Overzicht**
 ook de bestandsgrens als stippellijn bij overlappende gebieden. HARMONIE via Euros Zeilen stelt de kleinste van acht
-passende regio’s voor. Met **Gebruik bestandsgebied** kies je de hele regio.
+passende regio’s voor. Kies bij **HARMONIE** onder **Vaste regio** de optie
+**Hele modelgebied** voor het volledige bestand. Dit kan in beide weergaven.
 
 Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
 

@@ -228,6 +228,7 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     fieldLabel = new QLabel(text("Gegevens","Data"));
     region = new QComboBox;
     region->setObjectName("eurosRegion");
+    regionLabel->setBuddy(region);
     for (const auto &r : eurosRegions()) region->addItem(nl ? r.nl : r.en,r.suffix);
     region->setCurrentIndex(qMax(0,region->findData(Util::getSetting("eurosArea","_ijmg"))));
     fields = new QComboBox;
@@ -265,6 +266,11 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     connect(use,&QPushButton::clicked,this,[this]{
         if (icon) selectArea(text("Nederland","Netherlands"),iconNL);
         else selectArea(region->currentText(),eurosRegions()[region->currentIndex()].box);
+    });
+    // A user picking a package explicitly also selects its full footprint.
+    // Automatic suggestions for drawn areas must keep the original selection.
+    connect(region,&QComboBox::activated,this,[this](int index) {
+        selectArea(region->itemText(index),eurosRegions().at(index).box);
     });
     connect(region,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
     connect(fields,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
@@ -432,9 +438,9 @@ void DownloadDialog::updateDetails()
     const bool empty = model[0]->isHidden() && model[1]->isHidden();
     const bool details = advanced->isChecked();
     const bool showSource = !empty && details;
-    region->setVisible(showSource && !icon);
+    region->setVisible(!empty && !icon);
     regionLabel->setText(icon ? text("Downloadbron","Download source") : text("Vaste regio","Fixed region"));
-    regionLabel->setVisible(showSource);
+    regionLabel->setVisible(!empty && (!icon || details));
     iconSource->setVisible(showSource && icon);
     for (auto *control : dwdControls) control->setVisible(!empty && pack.dwd);
     options->setVisible(showSource && pack.dwd);
