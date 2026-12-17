@@ -166,17 +166,24 @@ Open **Bestand → GRIB-bestanden downloaden…** (⌘D op de Mac). Je kunt mete
 het huidige kaartbeeld gebruiken. Heb je al een gebied geselecteerd, dan neemt
 MyGrib die selectie over. Met **Zoek plaats…** kun je ook een ander vaargebied
 opzoeken. Kies **Teken gebied** en sleep op het kaartje van hoek naar hoek.
+Je kunt ook de blauwe hoekpunten verslepen.
+
+In **Eenvoudig** kies je het model en, bij ICON-D2 via DWD, het profiel,
+de verwachting en het interval. **Geavanceerd** toont ook de coördinaten,
+de downloadbron of vaste regio en de beschikbare detailinstellingen.
+Je keuzes blijven behouden als je tussen de weergaven wisselt.
 Met **Bewaar…** geef je het gebied een naam voor later.
 
-De blauwe lijn geeft je keuze aan. De stippellijn toont de grens van het
-bestand dat je krijgt. HARMONIE via Euros Zeilen stelt de kleinste van acht
+De blauwe lijn geeft je keuze aan. In **Geavanceerd** toont **Overzicht**
+ook de bestandsgrens als stippellijn bij overlappende gebieden. HARMONIE via Euros Zeilen stelt de kleinste van acht
 passende regio’s voor. Met **Gebruik bestandsgebied** kies je de hele regio.
 
 Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
 
 - **DWD** haalt bij de [Duitse weerdienst](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/)
   de nieuwste volledige modelrun voor je selectie op, maximaal 12 uur oud.
-  Standaard krijg je **Zeilen, 24 uur, ieder uur**. Kies 12, 24, 36 of 48 uur
+  Je begint met **Zeilen, 24 uur, ieder uur**. MyGrib onthoudt je instellingen
+  zodra je de download start. Kies 12, 24, 36 of 48 uur
   vanaf de modelstart, met stappen van 1 of 3 uur. Je kunt elk gegeven ook
   afzonderlijk aan- of uitvinken.
   - **Compact** bevat wind op 10 m en windstoten.
@@ -202,7 +209,7 @@ Bij **ICON-D2** kun je voor Nederland en omgeving kiezen uit twee bronnen.
 
 Controleer na het openen de referentietijd en de geldigheid van de verwachting.
 
-Onder **Andere bronnen** vind je OpenGribs en de GFS-aanvraag per e-mail
+Onder **Geavanceerd** vind je OpenGribs en de GFS-aanvraag per e-mail
 via Saildocs. Een eigen bestand open je zoals gewoonlijk met **Bestand → Openen**.
 
 ### GRIB-bestanden in 1.0.0-beta.2

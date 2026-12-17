@@ -7,6 +7,7 @@
 #include <QComboBox>
 #include <QCheckBox>
 #include <QLabel>
+#include <QDoubleSpinBox>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMouseEvent>
@@ -66,14 +67,28 @@ int main(int argc, char **argv)
     CHECK(map && fields && filter && button("downloadNow") && button("ICON-D2"));
     CHECK(dialog.area()==lake && dialog.package().region==0 && button("downloadNow")->isEnabled());
     if (argc>1) dialog.grab().save(argv[1]);
+    auto *simple = button("simpleMode");
+    auto *advanced = button("advancedMode");
+    auto *source = dialog.findChild<QComboBox *>("iconSource");
+    auto *west = dialog.findChild<QDoubleSpinBox *>("bound0");
+    CHECK(simple && simple->isChecked() && advanced && source && west);
+    CHECK(!filter->isVisible() && !source->isVisible() && !west->isVisible());
+    CHECK(dialog.package().dwd==DwdWind::available());
+    button("HARMONIE")->click();
+    CHECK(fields->isVisible());
     fields->setCurrentIndex(1);
     CHECK(dialog.package().wind);
     button("ICON-D2")->click();
     CHECK(dialog.package().icon && fields->isHidden());
+    advanced->click();
+    CHECK(west->isVisible() && filter->isVisible());
+    west->setValue(8);
+    CHECK(!button("downloadNow")->isEnabled());
+    west->setValue(lake.left());
+    CHECK(dialog.area()==lake && button("downloadNow")->isEnabled());
     button("downloadTheme")->click();
     app.processEvents();
     if (argc>2) dialog.grab().save(argv[2]);
-    auto *source = dialog.findChild<QComboBox *>("iconSource");
     CHECK(source && source->isVisible() && dialog.package().dwd==DwdWind::available());
     auto *profile = dialog.findChild<QComboBox *>("dwdProfile");
     CHECK(profile);
@@ -93,6 +108,11 @@ int main(int argc, char **argv)
         CHECK(dialog.package().options.fields==DwdWind::Compact);
         gust->click();
         CHECK(profile->currentIndex()==-1 && dialog.package().options.fields==DwdWind::Wind);
+        simple->click();
+        CHECK(profile->isVisible() && hours->isVisible() && interval->isVisible());
+        CHECK(!gust->isVisible() && !source->isVisible() && dialog.package().options.fields==DwdWind::Wind);
+        advanced->click();
+        CHECK(gust->isVisible() && !gust->isChecked());
         wind->click();
         CHECK(!button("downloadNow")->isEnabled() && estimate->text().isEmpty());
         gust->click();
@@ -134,7 +154,16 @@ int main(int argc, char **argv)
     button("starICON-D2")->click();
     filter->setCurrentIndex(2);
     CHECK(button("ICON-D2")->isHidden() && !dialog.package().icon);
+    simple->click();
+    button("ICON-D2")->click();
+    CHECK(button("downloadNow")->isEnabled());
+    button("downloadNow")->click();
+    CHECK(dialog.result()==QDialog::Accepted);
     DownloadDialog again(nullptr,cities,ny,lake,{});
+    if (DwdWind::available()) {
+        auto opt = again.package().options;
+        CHECK(opt.fields==DwdWind::Compact && opt.hours==48 && opt.interval==3);
+    }
     CHECK(again.area()==lake && !again.findChild<QPushButton *>("starICON-D2")->isChecked());
     return 0;
 }

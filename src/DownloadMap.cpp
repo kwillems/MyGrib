@@ -36,24 +36,28 @@ void DownloadMap::showArea(const QRectF &selection, const QRectF &package)
     if (area==selection && file==frame) return;
     area = selection;
     file = frame;
-    fit();
+    fitFrame(area);
 }
 
 void DownloadMap::resizeEvent(QResizeEvent *)
 {
     projection.setScreenSize(width(),height());
-    fit();
+    fitFrame(area);
 }
 
 void DownloadMap::fit()
 {
-    if (!area.isValid()) return;
-    auto frame = area.united(file);
+    fitFrame(area.united(file));
+}
+
+void DownloadMap::fitFrame(const QRectF &frame)
+{
+    if (!frame.isValid()) return;
     // Keep poles finite in the Mercator overview.
     const double s = qBound(-85.,frame.top(),84.99);
     const double n = qBound(-84.99,frame.bottom(),85.);
     projection.setVisibleArea(frame.left(),s,frame.right(),n);
-    zoom(.83);
+    zoom(qBound(.5,1.-96./height(),.8));
 }
 
 void DownloadMap::zoom(double factor)
@@ -98,6 +102,8 @@ void DownloadMap::drawBase(QPainter &p)
     p.setFont(label);
     const auto metrics = p.fontMetrics();
     QRegion used;
+    for (auto *control : findChildren<QWidget *>(QString(),Qt::FindDirectChildrenOnly))
+        if (control->isVisible()) used += control->geometry().adjusted(-3,-3,3,3);
     for (const auto &box : {area,file}) {
         if (!box.isValid()) continue;
         const auto r = pixels(box);
@@ -141,7 +147,14 @@ void DownloadMap::paintEvent(QPaintEvent *)
     const QColor blue(dark ? "#72c2ff" : "#005bd6");
     p.setPen(QPen(blue,2));
     p.setBrush(QColor(0,110,220,24));
-    p.drawRect(pixels(area));
+    const QRect box = pixels(area);
+    p.drawRect(box);
+    if (!drawing) {
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setBrush(Qt::white);
+        for (auto corner : {box.topLeft(),box.bottomLeft(),box.topRight(),box.bottomRight()})
+            p.drawEllipse(corner,4,4);
+    }
     p.setBrush(Qt::NoBrush);
     if (file.isValid()) {
         p.setPen(QPen(QColor(dark ? "#68e6cf" : "#007361"),2,Qt::DashLine));
@@ -155,8 +168,18 @@ void DownloadMap::paintEvent(QPaintEvent *)
 
 void DownloadMap::mousePressEvent(QMouseEvent *e)
 {
-    if (!drawing || e->button()!=Qt::LeftButton) return;
-    start = end = e->position().toPoint();
+    if (e->button()!=Qt::LeftButton) return;
+    press = start = end = e->position().toPoint();
+    if (!drawing) {
+        const auto box = pixels(area);
+        for (auto corner : {box.topLeft(),box.bottomLeft(),box.topRight(),box.bottomRight()}) {
+            if ((corner-end).manhattanLength()>10) continue;
+            start = box.topLeft()+box.bottomRight()-corner;
+            dragging = true;
+            return;
+        }
+        return;
+    }
     dragging = true;
 }
 
@@ -172,7 +195,9 @@ void DownloadMap::mouseReleaseEvent(QMouseEvent *e)
     if (!dragging || e->button()!=Qt::LeftButton) return;
     dragging = false;
     update();
-    auto r = QRect(start,e->position().toPoint()).normalized().intersected(rect());
+    if (!drawing && (e->position().toPoint()-press).manhattanLength()<4) return;
+    auto r = QRect(start,e->position().toPoint()).normalized();
+    if (drawing) r = r.intersected(rect());
     if (r.width()<5 || r.height()<5) return;
     const QRectF selection(degrees(r.bottomLeft()),degrees(r.topRight()));
     if (Downloads::valid(selection) && selected) selected(selection);

@@ -22,6 +22,7 @@ private:
     void wheelEvent(QWheelEvent *) override;
     QRect pixels(const QRectF &box) const;
     QPointF degrees(QPoint pos) const;
+    void fitFrame(const QRectF &frame);
     void drawBase(QPainter &p);
 
     const GisReader &cities;
@@ -30,5 +31,5 @@ private:
     QPixmap base;
     QRectF area, file;
     bool dark = false, drawing = false, dragging = false;
-    QPoint start, end;
+    QPoint press, start, end;
 };

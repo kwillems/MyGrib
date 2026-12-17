@@ -9,7 +9,7 @@ class QComboBox;
 class QLabel;
 class QCheckBox;
 class QPushButton;
-class QListWidget;
+class QDoubleSpinBox;
 
 class DownloadDialog : public QDialog {
 public:
@@ -28,7 +28,8 @@ private:
     void updateDetails();
     void updateTheme();
     void search();
-    void coordinates();
+    void setAdvanced(bool enabled);
+    void editBounds();
     void bookmark();
     void updateBookmarks(bool store=true);
     void submit();
@@ -41,11 +42,15 @@ private:
     QComboBox *filter, *areas, *region, *fields, *iconSource;
     QPushButton *theme, *draw, *download, *remove, *use;
     QPushButton *model[2], *star[2];
-    QLabel *heading, *status, *source, *hint, *estimate, *legend, *regionLabel, *fieldLabel;
+    QLabel *status, *source, *hint, *estimate, *legend, *regionLabel, *fieldLabel;
     QCheckBox *open;
     QComboBox *profile, *hours, *interval;
     QList<QWidget *> dwdControls;
     QMap<int,QCheckBox *> variables;
-    QListWidget *bookmarks;
+    QPushButton *simple, *advanced;
+    QWidget *more, *options, *limits;
+    QDoubleSpinBox *edges[4];
+    QLabel *duration, *frequency, *durationLabel, *frequencyLabel;
+    bool invalidBounds = false;
     bool icon = false;
 };

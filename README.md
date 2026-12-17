@@ -159,10 +159,15 @@ shadows (both off by default).
 Choose **File → Download GRIB files…** (⌘D on Mac). MyGrib uses your current
 view or an existing map selection. Use **Find place…** to search for another
 location. Choose **Draw area** and drag from corner to corner on the preview
-map. Use **Save area…** to name the area for later use.
+map. You can also drag the blue corners.
 
-The blue outline shows your selection. The dashed line marks the boundary
-of the file you will receive. For HARMONIE via Euros Zeilen, MyGrib suggests
+In **Simple**, choose the model and, for ICON-D2 via DWD, the profile,
+forecast length and interval. **Advanced** also shows coordinates, the
+download source or fixed region and detailed options. Switching views
+keeps your choices. Use **Save area…** to name the area for later use.
+
+The blue outline shows your selection. In **Advanced**, **Fit area** shows
+the file boundary as a dashed line when the two areas overlap. For HARMONIE via Euros Zeilen, MyGrib suggests
 the smallest of eight regions covering your area. Choose **Use file area**
 to select the whole region.
 
@@ -197,7 +202,7 @@ to select the whole region.
 
 Always check the reference time and forecast validity after opening the file.
 
-Under **Other sources** you can access OpenGribs or request GFS by email via
+Under **Advanced** you can access OpenGribs or request GFS by email via
 Saildocs. Use **File → Open** as usual for your own files.
 
 ### GRIB files in 1.0.0-beta.2

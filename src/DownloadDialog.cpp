@@ -7,7 +7,9 @@
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
-#include <QFormLayout>
+#include <QScrollArea>
+#include <QScreen>
+#include <QButtonGroup>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
@@ -34,34 +36,86 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0,0,0,0);
     outer->setSpacing(0);
-    auto *body = new QHBoxLayout;
-    body->setSpacing(0);
-    outer->addLayout(body,1);
-    auto *side = new QWidget;
-    side->setObjectName("catalog");
-    side->setFixedWidth(212);
-    body->addWidget(side);
-    auto *left = new QVBoxLayout(side);
-    left->setContentsMargins(12,14,12,14);
-    left->setSpacing(7);
-    auto *right = new QVBoxLayout;
-    right->setContentsMargins(16,14,16,14);
-    right->setSpacing(9);
-    body->addLayout(right,1);
+    auto *header = new QHBoxLayout;
+    header->setSpacing(4);
+    header->setContentsMargins(18,12,18,12);
+    outer->addLayout(header);
+    auto *heading = new QLabel(text("GRIB-bestand downloaden","Download GRIB file"));
+    heading->setObjectName("modelName");
+    header->addWidget(heading,1);
+    simple = new QPushButton(text("Eenvoudig","Simple"));
+    advanced = new QPushButton(text("Geavanceerd","Advanced"));
+    simple->setObjectName("simpleMode");
+    advanced->setObjectName("advancedMode");
+    auto *modes = new QButtonGroup(this);
+    for (auto *mode : {simple,advanced}) {
+        mode->setCheckable(true);
+        modes->addButton(mode);
+        header->addWidget(mode);
+    }
+    simple->setChecked(true);
 
+    auto *scroll = new QScrollArea;
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    outer->addWidget(scroll,1);
+    auto *content = new QWidget;
+    content->setObjectName("downloadContent");
+    scroll->setWidget(content);
+    auto *body = new QVBoxLayout(content);
+    body->setContentsMargins(18,0,18,12);
+
+    map = new DownloadMap(cities,this);
+    map->setMaximumHeight(300);
+    body->addWidget(map,1);
+    auto *overlay = new QVBoxLayout(map);
+    auto *bar = new QHBoxLayout;
+    overlay->addLayout(bar);
+    overlay->addStretch();
+    auto *tools = new QHBoxLayout;
+    overlay->addLayout(tools);
+
+    limits = new QWidget;
+    body->addWidget(limits);
+    auto *coord = new QGridLayout(limits);
+    coord->setContentsMargins(0,0,0,0);
+    const QStringList labels = {"West",text("Zuid","South"),text("Oost","East"),text("Noord","North")};
+    for (int i=0;i<4;++i) {
+        auto *spin = edges[i] = new QDoubleSpinBox;
+        spin->setObjectName("bound"+QString::number(i));
+        spin->setDecimals(4);
+        spin->setSuffix("°");
+        const int limit = i%2 ? 90 : 180;
+        spin->setRange(-limit,limit);
+        spin->setKeyboardTracking(false);
+        spin->setToolTip(text("West en zuid zijn negatief.","West and south are negative."));
+        spin->setAccessibleName(labels[i]);
+        coord->addWidget(new QLabel(labels[i]),0,i);
+        coord->addWidget(spin,1,i);
+        connect(spin,&QDoubleSpinBox::valueChanged,this,&DownloadDialog::editBounds);
+    }
+
+    auto *titles = new QHBoxLayout;
+    body->addLayout(titles);
+    titles->addWidget(new QLabel(text("Weermodel","Weather model")));
+    status = new QLabel;
+    status->setObjectName("coverage");
+    titles->addWidget(status,1);
+    auto *models = new QHBoxLayout;
+    body->addLayout(models);
+    more = new QWidget;
+    auto *extras = new QHBoxLayout(more);
+    extras->setContentsMargins(0,0,0,0);
     filter = new QComboBox;
     filter->setObjectName("modelFilter");
     filter->addItems({text("Alle modellen","All models"),text("Voor dit gebied","For this area"),text("Favorieten","Favorites")});
-    left->addWidget(filter);
-    auto *regional = new QLabel(text("Regionaal","Regional"));
-    regional->setObjectName("section");
-    left->addWidget(regional);
-    for (int i=0;i<2;++i) {
+    titles->addWidget(filter);
+    for (int i : {1,0}) {
         auto *row = new QHBoxLayout;
-        row->setSpacing(2);
-        left->addLayout(row);
+        row->setSpacing(4);
+        models->addLayout(row,1);
         const QString name = i ? "ICON-D2" : "HARMONIE";
-        model[i] = new QPushButton(name);
+        model[i] = new QPushButton(name + (i ? text("   ·   DWD   2,2 km","   ·   DWD   2.2 km") : "   ·   KNMI   2 km"));
         model[i]->setObjectName(name);
         model[i]->setCheckable(true);
         model[i]->setProperty("model",true);
@@ -83,16 +137,13 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
             updateModels();
         });
     }
-    auto *other = new QLabel(text("Andere bronnen","Other sources"));
-    other->setObjectName("section");
-    left->addWidget(other);
-    auto *advanced = new QPushButton("OpenGribs…");
+    auto *other = new QPushButton("OpenGribs…");
     auto *mail = new QPushButton("GFS · Saildocs…");
-    advanced->setToolTip(text("Weer- en golfmodellen voor je gebied","Weather and wave models for your area"));
+    other->setToolTip(text("Weer- en golfmodellen voor je gebied","Weather and wave models for your area"));
     mail->setToolTip(text("GFS per e-mail aanvragen","Request GFS by email"));
-    left->addWidget(advanced);
-    left->addWidget(mail);
-    connect(advanced,&QPushButton::clicked,this,[this]{ done(OpenGribs); });
+    extras->addWidget(other);
+    extras->addWidget(mail);
+    connect(other,&QPushButton::clicked,this,[this]{ done(OpenGribs); });
     connect(mail,&QPushButton::clicked,this,[this]{
         if (GribTools::saildocs(current.left(),current.top(),current.right(),current.bottom()).isEmpty()) {
             QMessageBox::information(this,"Saildocs",text("Kies een gebied van maximaal 180° breed, binnen de datumgrens.",
@@ -102,40 +153,33 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
         done(Saildocs);
     });
 
-    auto *savedHeading = new QLabel(text("Bewaarde gebieden","Saved areas"));
-    savedHeading->setObjectName("section");
-    left->addWidget(savedHeading);
-    bookmarks = new QListWidget;
-    bookmarks->setObjectName("savedAreas");
-    left->addWidget(bookmarks,1);
-    remove = new QPushButton(text("Uit lijst halen","Remove from list"));
-    left->addWidget(remove);
+    remove = new QPushButton(text("Verwijder gebied","Remove area"));
+    extras->insertWidget(0,remove);
     const auto stored = Util::getSetting("downloads/areas",QVariantMap{}).toMap();
     for (auto it=stored.cbegin();it!=stored.cend();++it)
         if (valid(it.value().toRectF())) saved.insert(it.key(),it.value().toRectF());
-    updateBookmarks(false);
-    connect(bookmarks,&QListWidget::currentTextChanged,this,[this](const QString &name){
-        remove->setEnabled(saved.contains(name));
-        if (saved.contains(name)) selectArea(name,saved.value(name));
-    });
     connect(remove,&QPushButton::clicked,this,[this]{
-        if (auto *item = bookmarks->currentItem()) saved.remove(item->text());
+        saved.remove(areas->currentData(Qt::UserRole+2).toString());
         updateBookmarks();
     });
 
-    auto *bar = new QHBoxLayout;
-    right->addLayout(bar);
-    bar->addWidget(new QLabel(text("Gebied","Area")));
     areas = new QComboBox;
     areas->setObjectName("downloadArea");
-    areas->setMinimumContentsLength(12);
+    areas->setMinimumContentsLength(17);
     areas->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     if (valid(viewport)) areas->addItem(text("Huidig kaartbeeld","Current view"),viewport);
     if (valid(selection)) areas->addItem(text("Kaartselectie","Map selection"),selection);
     if (valid(grib)) areas->addItem(text("Geopend GRIB-bestand","Open GRIB file"),grib);
     if (!areas->count()) areas->addItem(text("Wereld","World"),bounds(-180,-85,180,85));
-    areas->addItem(text("Coördinaten…","Coordinates…"));
-    bar->addWidget(areas,1);
+    areas->addItem(text("Waddenzee","Wadden Sea"),bounds(4.52,52.96,6.95,53.62));
+    areas->addItem("IJsselmeer",bounds(4.91,52.4,5.84,53.08));
+    areas->addItem("Markermeer",bounds(4.98,52.37,5.48,52.66));
+    areas->addItem("Zeeland",bounds(3.31,51.29,4.34,51.81));
+    areas->addItem(text("Noordzee","North Sea"),bounds(1.1,51.4,4.78,53.75));
+    areas->setAccessibleName(text("Vaargebied","Sailing area"));
+    updateBookmarks(false);
+    bar->addWidget(areas);
+    bar->addStretch();
     auto *find = new QPushButton(text("Zoek plaats…","Find place…"));
     find->setObjectName("findPlace");
     bar->addWidget(find);
@@ -144,29 +188,24 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     draw->setCheckable(true);
     bar->addWidget(draw);
     auto *keep = new QPushButton(text("Bewaar…","Save area…"));
-    bar->addWidget(keep);
+    extras->insertWidget(0,keep);
     theme = new QPushButton;
     theme->setObjectName("downloadTheme");
     theme->setFixedWidth(36);
-    bar->addWidget(theme);
+    header->addSpacing(8);
+    header->addWidget(theme);
     connect(theme,&QPushButton::clicked,this,[this]{ dark=!dark; updateTheme(); });
     connect(find,&QPushButton::clicked,this,&DownloadDialog::search);
     connect(keep,&QPushButton::clicked,this,&DownloadDialog::bookmark);
     connect(areas,&QComboBox::activated,this,[this](int i) {
-        if (!areas->itemData(i).isValid()) {
-            areas->setCurrentIndex(areas->findData(current));
-            coordinates();
-        } else selectArea(areas->itemText(i),areas->itemData(i).toRectF());
+        selectArea(areas->itemText(i),areas->itemData(i).toRectF());
     });
-    map = new DownloadMap(cities,this);
-    right->addWidget(map,1);
     map->selected = [this](QRectF r){ selectArea(text("Getekend gebied","Drawn area"),r); };
     connect(draw,&QPushButton::toggled,this,[this](bool on){
         map->setDrawing(on);
         updateDetails();
     });
-    auto *tools = new QHBoxLayout;
-    right->addLayout(tools);
+    tools->addStretch();
     for (int i : {1,-1}) {
         auto *button = new QPushButton(i==1 ? "+" : "−");
         button->setFixedWidth(33);
@@ -174,25 +213,17 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
         connect(button,&QPushButton::clicked,this,[this,i]{ map->zoom(i==1 ? 1.6 : .625); });
     }
     legend = new QLabel;
-    tools->addWidget(legend,1);
+    body->addWidget(legend);
     auto *fit = new QPushButton(text("Overzicht","Fit area"));
     tools->addWidget(fit);
     connect(fit,&QPushButton::clicked,map,&DownloadMap::fit);
 
-    auto *titles = new QHBoxLayout;
-    right->addLayout(titles);
-    heading = new QLabel;
-    heading->setObjectName("modelName");
-    titles->addWidget(heading,1);
-    status = new QLabel;
-    status->setObjectName("coverage");
-    titles->addWidget(status);
     source = new QLabel;
     source->setOpenExternalLinks(true);
     source->setWordWrap(true);
-    right->addWidget(source);
+    body->addWidget(source);
     auto *params = new QGridLayout;
-    right->addLayout(params);
+    body->addLayout(params);
     regionLabel = new QLabel(text("Vaste regio","Fixed region"));
     fieldLabel = new QLabel(text("Gegevens","Data"));
     region = new QComboBox;
@@ -204,9 +235,18 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     fields->addItems({text("Alle gegevens","All data"),text("Alleen wind","Wind only")});
     fields->setCurrentIndex(Util::getSetting("downloads/windOnly",false).toBool()?1:0);
     params->addWidget(regionLabel,0,0);
-    params->addWidget(fieldLabel,0,2,1,2);
-    params->addWidget(region,1,0,1,2);
-    params->addWidget(fields,1,2,1,2);
+    params->addWidget(region,1,0);
+    params->addWidget(fieldLabel,0,1);
+    params->addWidget(fields,1,1);
+    durationLabel = new QLabel(text("Verwachting","Forecast"));
+    frequencyLabel = new QLabel(text("Interval","Interval"));
+    duration = new QLabel(text("60 uur","60 hours"));
+    frequency = new QLabel(text("Ieder uur","Hourly"));
+    params->addWidget(durationLabel,0,2);
+    params->addWidget(duration,1,2);
+    params->addWidget(frequencyLabel,0,3);
+    params->addWidget(frequency,1,3);
+    for (int col=1;col<=3;++col) params->setColumnStretch(col,1);
     iconSource = new QComboBox;
     iconSource->setObjectName("iconSource");
     if (DwdWind::available())
@@ -217,8 +257,8 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     connect(iconSource,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
     hint = new QLabel;
     hint->setWordWrap(true);
-    hint->setMinimumHeight(40);
-    right->addWidget(hint);
+    hint->setObjectName("downloadHint");
+    body->addWidget(hint);
     use = new QPushButton(text("Gebruik bestandsgebied","Use file area"));
     use->setObjectName("useFileArea");
     titles->addWidget(use);
@@ -230,6 +270,7 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     connect(fields,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
     connect(filter,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateModels);
 
+    body->addWidget(more);
     auto *footer = new QWidget;
     footer->setObjectName("footer");
     outer->addWidget(footer);
@@ -237,11 +278,11 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     actions->setContentsMargins(15,12,15,12);
     open = new QCheckBox(text("Open na downloaden","Open after download"));
     open->setChecked(Util::getSetting("downloads/open",true).toBool());
-    actions->addWidget(open);
-    actions->addStretch();
     estimate = new QLabel;
-    estimate->setObjectName("downloadEstimate");
     actions->addWidget(estimate);
+    actions->addStretch();
+    estimate->setObjectName("downloadEstimate");
+    actions->addWidget(open);
     auto *cancel = new QPushButton(text("Annuleren","Cancel"));
     actions->addWidget(cancel);
     download = new QPushButton(text("Downloaden","Download"));
@@ -250,11 +291,13 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     connect(cancel,&QPushButton::clicked,this,&QDialog::reject);
     connect(download,&QPushButton::clicked,this,&DownloadDialog::submit);
     for (auto *button : findChildren<QPushButton *>()) button->setAutoDefault(false);
-    icon = Util::getSetting("downloads/icon",false).toBool();
+    icon = Util::getSetting("downloads/icon",DwdWind::available()).toBool();
+    connect(advanced,&QPushButton::toggled,this,&DownloadDialog::setAdvanced);
     const int first = valid(viewport) && valid(selection) ? 1 : 0;
     selectArea(areas->itemText(first),areas->itemData(first).toRectF());
     updateTheme();
-    resize(828,594);
+    setMinimumSize(640,420);
+    setAdvanced(false);
 }
 
 void DownloadDialog::setupDwdOptions(QGridLayout *params)
@@ -274,21 +317,25 @@ void DownloadDialog::setupDwdOptions(QGridLayout *params)
     profile->addItem("Compact",DwdWind::Compact);
     profile->addItem(text("Zeilen","Sailing"),DwdWind::Sailing);
     profile->addItem(text("Uitgebreid","Extended"),DwdWind::Extended);
-    hours = combo(2,text("Duur","Duration"),"dwdHours");
+    hours = combo(2,text("Verwachting","Forecast"),"dwdHours");
     for (int h : {12,24,36,48})
         hours->addItem(QString::number(h)+text(" uur"," hours"),h);
     interval = combo(3,text("Interval","Interval"),"dwdInterval");
     interval->addItem(text("Ieder uur","Hourly"),1);
     interval->addItem(text("Elke 3 uur","Every 3 hours"),3);
-    const DwdWind::Options defaults;
+    DwdWind::Options defaults{
+        Util::getSetting("downloads/dwdFields",DwdWind::Sailing).toInt(),
+        Util::getSetting("downloads/dwdHours",24).toInt(),
+        Util::getSetting("downloads/dwdInterval",1).toInt()};
+    if (!defaults.valid()) defaults = {};
     hours->setCurrentIndex(hours->findData(defaults.hours));
     interval->setCurrentIndex(interval->findData(defaults.interval));
     profile->setCurrentIndex(profile->findData(defaults.fields));
-    auto *options = new QWidget;
+    options = new QWidget;
     auto *grid = new QGridLayout(options);
     grid->setContentsMargins(0,4,0,0);
     params->addWidget(options,2,0,1,4);
-    dwdControls << options;
+
     auto add = [&](int field, QString label, int row, int column) {
         auto *box = new QCheckBox(label);
         box->setObjectName("dwdField"+QString::number(field));
@@ -334,17 +381,24 @@ DwdWind::Options DownloadDialog::dwdOptions() const
 void DownloadDialog::selectArea(const QString &name, const QRectF &box)
 {
     if (!valid(box)) return;
-    if (bookmarks->currentItem() && saved.value(bookmarks->currentItem()->text())!=box)
-        bookmarks->setCurrentRow(-1);
+    invalidBounds = false;
+    int edge = 0;
+    for (double value : {box.left(),box.top(),box.right(),box.bottom()}) {
+        auto *spin = edges[edge++];
+        const QSignalBlocker block(spin);
+        spin->setValue(value);
+    }
     current = box;
     if (areas->itemData(0,Qt::UserRole+1).toBool()) areas->removeItem(0);
-    int index = areas->findData(box);
+    int index = areas->findText(name);
+    if (index<0 || areas->itemData(index).toRectF()!=box) index = areas->findData(box);
     if (index<0) {
         areas->insertItem(0,name,box);
         areas->setItemData(0,true,Qt::UserRole+1);
         index = 0;
     }
     areas->setCurrentIndex(index);
+    remove->setEnabled(areas->currentData(Qt::UserRole+2).isValid());
     const int best = bestRegion(box);
     if (best>=0) {
         const QSignalBlocker block(region);
@@ -362,7 +416,7 @@ void DownloadDialog::updateModels()
         star[i]->setText(favorite ? "★" : "☆");
         bool visible = filter->currentIndex()==0 || (filter->currentIndex()==1 ? match[i] : favorite);
         model[i]->setVisible(visible);
-        star[i]->setVisible(visible);
+        star[i]->setVisible(visible && advanced->isChecked());
     }
     if (model[icon]->isHidden() && !model[!icon]->isHidden()) icon = !icon;
     model[0]->setChecked(!icon);
@@ -376,22 +430,28 @@ void DownloadDialog::updateDetails()
     const auto file = icon ? iconNL : eurosRegions()[pack.region].box;
     const auto coverageType = coverage(current,file);
     const bool empty = model[0]->isHidden() && model[1]->isHidden();
-    region->setVisible(!empty && !icon);
-    fields->setVisible(!empty && !icon);
-    regionLabel->setText(icon ? text("Bron","Source") : text("Vaste regio","Fixed region"));
-    regionLabel->setVisible(!empty);
-    iconSource->setVisible(!empty && icon);
+    const bool details = advanced->isChecked();
+    const bool showSource = !empty && details;
+    region->setVisible(showSource && !icon);
+    regionLabel->setText(icon ? text("Downloadbron","Download source") : text("Vaste regio","Fixed region"));
+    regionLabel->setVisible(showSource);
+    iconSource->setVisible(showSource && icon);
     for (auto *control : dwdControls) control->setVisible(!empty && pack.dwd);
-    fieldLabel->setVisible(!empty && !icon);
-    use->setVisible(!empty);
-    map->showArea(current,empty ? QRectF() : file);
+    options->setVisible(showSource && pack.dwd);
+    for (QLabel *label : {fieldLabel,durationLabel,frequencyLabel,duration,frequency})
+        label->setVisible(!empty && !icon);
+    fields->setVisible(!empty && !icon);
+    use->setVisible(!empty && (details || coverageType!=Coverage::Full));
+    source->setVisible(showSource);
+    legend->setVisible(details || draw->isChecked());
+    map->showArea(current,showSource ? file : QRectF());
     const QString blue = dark ? "#72c2ff" : "#005bd6";
     const QString green = dark ? "#68e6cf" : "#007361";
     QString key = "<b style='color:"+blue+"'>━━</b> "+text("Vaargebied","Sailing area");
     if (coverageType!=Coverage::None && !empty)
         key += " &nbsp; <b style='color:"+green+"'>╍╍</b> "+text("Bestandsgrens","File boundary");
     legend->setText(draw->isChecked() ? text("Sleep van hoek naar hoek.","Drag from corner to corner.") : key);
-    heading->setText(icon ? "ICON-D2" : "HARMONIE");
+
     status->setStyleSheet("font-weight:600;color:"+ (coverageType==Coverage::Full ? green :
                            QString(dark ? "#ffca77" : "#954800")));
     status->setText(coverageType==Coverage::Full ? text("✓ Volledige dekking","✓ Full coverage") :
@@ -412,10 +472,16 @@ void DownloadDialog::updateDetails()
                                                   text("ca. 4,3 MB","≈ 4.3 MB")) : "");
     if (pack.dwd && pack.options.valid())
         estimate->setText(text("Download ca. %1 MB","Download ≈ %1 MB").arg(pack.options.estimatedMB()));
-    download->setEnabled(!empty && coverageType==Coverage::Full && !draw->isChecked() &&
+    simple->setEnabled(!invalidBounds);
+    more->setEnabled(!invalidBounds && !draw->isChecked());
+    download->setEnabled(!invalidBounds && !empty && coverageType==Coverage::Full && !draw->isChecked() &&
                          (!pack.dwd || pack.options.valid()));
-    if (empty) {
-        heading->setText(text("Geen passende modellen","No matching models"));
+    if (invalidBounds) {
+        hint->setText(text("Controleer de grenzen. West moet kleiner zijn dan oost en zuid kleiner dan noord.",
+                           "Check the bounds. West must be less than east and south less than north."));
+        estimate->clear();
+    } else if (empty) {
+
         source->clear();
         status->clear();
         estimate->clear();
@@ -427,17 +493,22 @@ void DownloadDialog::updateDetails()
     } else if (pack.dwd) {
         if (!pack.options.valid())
             hint->setText(text("Kies ten minste één gegeven.","Select at least one variable."));
-        else if (pack.options.fields & DwdWind::Gust)
+        else if (!details) {
+            QStringList summary;
+            for (auto *variable : variables)
+                if (variable->isChecked()) summary << variable->text();
+            hint->setText(summary.join(" · "));
+        } else if (pack.options.fields & DwdWind::Gust)
             hint->setText(text("Windstoten tonen het maximum van het voorafgaande uur, ook bij stappen van 3 uur. Op de starttijd ontbreekt die waarde.",
                                "Gusts show the maximum for the preceding hour, even at 3-hour steps. No gust value is available at the start."));
         else
             hint->setText(text("De verwachting begint bij de modelstart. Je ontvangt het hele bestandsgebied op een rooster van 0,02°.",
                                "The forecast begins at the model start. You receive the entire file area on a 0.02° grid."));
     } else if (icon) {
-        hint->setText(text("Vaste regio Nederland met EWAM-golven. Experimenteel. MyGrib controleert de modelrun vóór de download.",
-                           "Fixed Netherlands region with EWAM waves. Experimental. MyGrib checks the run before downloading."));
+        hint->setText(text("OpenSkiron · Vaste regio Nederland met EWAM-golven. Experimenteel. MyGrib controleert de modelrun vóór de download.",
+                           "OpenSkiron · Fixed Netherlands region with EWAM waves. Experimental. MyGrib checks the run before downloading."));
     } else {
-        hint->setText((pack.wind ? text("Wind en windstoten.","Wind and gusts.") :
+        hint->setText(region->currentText()+" · "+(pack.wind ? text("Wind en windstoten.","Wind and gusts.") :
             text("Wind, windstoten, luchtdruk, temperatuur, luchtvochtigheid en neerslag.",
                  "Wind, gusts, pressure, temperature, humidity and precipitation."))+
             text(" Je ontvangt de hele regio."," You receive the entire region."));
@@ -451,19 +522,19 @@ void DownloadDialog::updateTheme()
     setStyleSheet(QStringLiteral(
         "QDialog#downloads,QDialog#downloads QWidget {color:%1;font-size:14px;}"
         "QDialog#downloads,QDialog#downloads QDialog,QLineEdit,QDoubleSpinBox {background:%2;}"
-        "QWidget#catalog,QWidget#footer {background:%3;}"
-        "QWidget#catalog {border-right:1px solid %4;} QWidget#footer {border-top:1px solid %4;}"
+        "QWidget#downloadContent,QScrollArea {background:%2;} QWidget#footer {background:%3;}"
+        "QWidget#footer {border-top:1px solid %4;}"
         "QLabel {background:transparent;padding:0;border:none;}"
-        "QDialog#downloads QLabel#section {font-size:13px;font-weight:600;padding-top:10px;}"
+        "QDialog#downloads QLabel#downloadHint {font-size:13px;} QCheckBox::indicator {width:15px;height:15px;}"
         "QDialog#downloads QLabel#modelName {font-size:19px;font-weight:600;}"
         "QListWidget {background:transparent;border:none;} QListWidget::item {padding:7px;}"
         "QListWidget::item:selected {background:%5;color:%1;}"
         "QPushButton,QComboBox {background:%2;padding:6px;border:1px solid %4;border-radius:6px;min-height:19px;}"
         "QComboBox QAbstractItemView {background:%2;color:%1;selection-background-color:%5;}"
         "QPushButton[model=true] {text-align:left;font-weight:600;padding:10px;}"
-        "QPushButton[model=true], QPushButton[objectName^=star] {background:transparent;border:none;}"
+        "QPushButton[objectName^=star] {background:transparent;border:none;}"
         "QPushButton:checked,QPushButton:hover {background:%5;}"
-        "QPushButton[model=true]:checked {background:%5;border-left:3px solid %6;}"
+        "QPushButton[model=true]:checked,QPushButton#advancedMode:checked,QPushButton#simpleMode:checked {background:%5;border:1px solid %6;color:%6;font-weight:600;}"
         "QDialog#downloads QPushButton[objectName^=star] {font-size:20px;padding:2px;}"
         "QDialog#downloads QPushButton[objectName^=star]:checked {color:%7;}"
         "QDialog#downloads QPushButton#downloadNow {background:#006ad5;color:white;padding:7px 18px;font-weight:600;}"
@@ -481,59 +552,56 @@ void DownloadDialog::bookmark()
 {
     bool ok;
     auto name = QInputDialog::getText(this,text("Bewaar gebied","Save area"),text("Naam","Name"),
-                                      QLineEdit::Normal,areas->currentText(),&ok).trimmed();
+                                      QLineEdit::Normal,areas->currentData(Qt::UserRole+2).toString().isEmpty() ?
+                                      areas->currentText() : areas->currentData(Qt::UserRole+2).toString(),&ok).trimmed();
     if (!ok || name.isEmpty()) return;
     if (saved.contains(name) && QMessageBox::question(this,name,text("Dit gebied vervangen?","Replace this area?"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes) return;
     saved[name] = current;
     updateBookmarks();
+    selectArea("★ "+name,current);
 }
 
 void DownloadDialog::updateBookmarks(bool store)
 {
-    const QSignalBlocker block(bookmarks);
-    bookmarks->clear();
+    for (int i=areas->count()-1;i>=0;--i)
+        if (areas->itemData(i,Qt::UserRole+2).isValid()) areas->removeItem(i);
     QVariantMap stored;
     for (auto it=saved.cbegin();it!=saved.cend();++it) {
-        bookmarks->addItem(it.key());
+        areas->addItem("★ "+it.key(),it.value());
+        areas->setItemData(areas->count()-1,it.key(),Qt::UserRole+2);
         stored.insert(it.key(),it.value());
     }
-    remove->setEnabled(false);
-    if (store) Util::setSetting("downloads/areas",stored);
+    if (store) {
+        Util::setSetting("downloads/areas",stored);
+        selectArea(text("Eigen gebied","Custom area"),current);
+    }
 }
 
-void DownloadDialog::coordinates()
+void DownloadDialog::editBounds()
 {
-    QDialog form(this);
-    form.setWindowTitle(text("Coördinaten in graden","Coordinates in degrees"));
-    auto *layout = new QFormLayout(&form);
-    auto field = [&](QString label, double limit, double value) {
-        auto *spin = new QDoubleSpinBox;
-        spin->setDecimals(4);
-        spin->setRange(-limit,limit);
-        spin->setValue(value);
-        layout->addRow(label,spin);
-        return spin;
-    };
-    auto *n = field(text("Noord","North"),90,current.bottom());
-    auto *s = field(text("Zuid","South"),90,current.top());
-    auto *w = field("West",180,current.left());
-    auto *e = field(text("Oost","East"),180,current.right());
-    layout->addRow(new QLabel(text("West en zuid zijn negatief.","West and south are negative.")));
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
-    layout->addRow(buttons);
-    connect(buttons,&QDialogButtonBox::accepted,&form,[&]{
-        const auto box = bounds(w->value(),s->value(),e->value(),n->value());
-        if (!valid(box)) {
-            QMessageBox::information(&form,form.windowTitle(),text("Controleer de volgorde. Splits een gebied dat de datumgrens kruist.",
-                "Check the order. Split areas that cross the date line."));
-            return;
-        }
-        selectArea(text("Coördinaten","Coordinates"),box);
-        form.accept();
-    });
-    connect(buttons,&QDialogButtonBox::rejected,&form,&QDialog::reject);
-    form.exec();
+    const auto box = bounds(edges[0]->value(),edges[1]->value(),edges[2]->value(),edges[3]->value());
+    if (valid(box)) selectArea(text("Eigen gebied","Custom area"),box);
+    else {
+        invalidBounds = true;
+        updateDetails();
+    }
+}
+
+void DownloadDialog::setAdvanced(bool enabled)
+{
+    // Leave room for the bottom actions on smaller laptop screens.
+    const QRect room = screen()->availableGeometry();
+    map->parentWidget()->layout()->setSpacing(enabled && room.height()<850 ? 5 : 9);
+    limits->setVisible(enabled);
+    more->setVisible(enabled);
+    filter->setVisible(enabled);
+    open->setVisible(enabled);
+    if (!enabled) filter->setCurrentIndex(0);
+    updateModels();
+    resize(qMax(width(),720),qMin(enabled ? 810 : 580,room.height()-65));
+    if (isVisible() && frameGeometry().bottom()>room.bottom())
+        move(x(),qMax(room.top(),room.bottom()-frameGeometry().height()));
 }
 
 void DownloadDialog::search()
@@ -585,6 +653,13 @@ bool DownloadDialog::openAfter() const { return open->isChecked(); }
 
 void DownloadDialog::submit()
 {
+    if (!download->isEnabled()) return;
+    if (package().dwd) {
+        const auto opt = dwdOptions();
+        Util::setSetting("downloads/dwdFields",opt.fields);
+        Util::setSetting("downloads/dwdHours",opt.hours);
+        Util::setSetting("downloads/dwdInterval",opt.interval);
+    }
     Util::setSetting("downloads/open",openAfter());
     Util::setSetting("downloads/icon",icon);
     Util::setSetting("downloads/windOnly",package().wind);
