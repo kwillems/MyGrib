@@ -1,0 +1,77 @@
+MYGRIB EN OPENCPN  |  RICHTINGSCONTROLE NOORDZEE
+17 december 2026  ·  06:00 en 12:00 UTC  ·  Alleen voor softwaretests
+
+Dit zijn modelgegevens. Ze bewijzen niet wat de zee op dat moment deed.
+Gebruik deze selectie niet voor navigatie of reisplanning.
+
+Zo vergelijk je beide programma’s
+
+1. Open Noordzee-20261217.grb in beide programma’s. Gebruik in OpenCPN de
+   GRIB-plug-in.
+2. Kies Mercator, noord boven, ware graden, knopen en UTC. Zet eventuele
+   tijdinterpolatie uit. Gebruik alleen de twee gegeven tijdstippen.
+3. Zoom in op 54°00′ N 003°00′ O (E). Lees de waarden bij de cursor af.
+   Kies in MyGrib onder Zee eerst Stromingspijlen en daarna afzonderlijk
+   Golfpijlen → Combined wave and swell. Kijk in OpenCPN bij de cursor,
+   met de laag voor stroming of die voor de gecombineerde golven.
+4. De stroming keert tussen beide tijden bijna om. De golven blijven uit het
+   zuidwesten komen. Kijk naar de pijlpunt. De golfpijl wijst naar het
+   noordoosten, terwijl het getal bij de cursor het zuidwesten aangeeft.
+
+Verwachte waarden op de roosterpunten, in ware graden vanaf noord, met de klok mee
+
+Positie       UTC    Stroom naar   kn    Golf uit   Golf naar   Hs in m
+54° N  3° O   06:00     295,5°    0,59     224,3°      44,3°      1,37
+              12:00     108,1°    0,54     229,7°      49,7°      1,33
+53° N  3° O   06:00     325,1°    0,84     218,6°      38,6°      1,16
+              12:00     131,5°    0,65     224,9°      44,9°      1,13
+52° N  2° O   06:00      30,1°    1,63     214,0°      34,0°      0,69
+              12:00     204,4°    0,93     206,9°      26,9°      0,81
+
+Hs is de significante golfhoogte. Vergelijk bij voorkeur de cijfers.
+De pijlen staan op verschillende plaatsen op het scherm. Iets naast een
+roosterpunt kunnen beide programma’s anders interpoleren. MyGrib rondt af,
+de onderzochte OpenCPN-cursorcode kapt graden af. Zo kan 295,545° als 296°
+of 295° verschijnen. Een omkering van 180° bij dezelfde grootheid op hetzelfde
+punt is een reden om de bron, laag en conventie te controleren.
+
+Onafhankelijke controle
+
+Stroming op 0 m. U is positief naar het oosten en V naar het noorden.
+Bij 54° N 3° O zijn U en V om 06:00 −0,272 en +0,130 m/s, om 12:00 +0,263
+en −0,086 m/s. Richting naar = atan2(U,V) in graden, teruggebracht tot
+0–360°. Snelheid in knopen = sqrt(U² + V²) × 3600 / 1852.
+Golven. De DWD-parameter MWD geeft de herkomst. Tel 180° op en trek
+zo nodig 360° af om de voortplantingsrichting te krijgen.
+
+De MyGrib-test op Linux controleerde zes combinaties van positie en tijd.
+Ook de pijlpunten zijn gecontroleerd voor beide lagen in vijf projecties.
+De OpenCPN-controle betreft de broncode. Er is geen Mac-sessie uitgevoerd.
+Deze bestanden toetsen geen stroming die als één hoek plus snelheid is
+opgeslagen. Controleer bij zulke bronnen afzonderlijk of de hoek de
+herkomst of de bestemming beschrijft.
+
+Herkomst en bewerking
+
+Stroming — Contains modified Copernicus Marine Service information (2026).
+E.U. Copernicus Marine Service Information (CMEMS), Met Office, NWS shelf.
+https://doi.org/10.48670/moi-00054
+https://marine.copernicus.eu/user-corner/service-commitments-and-licence
+NWSHELF_ANALYSISFORECAST_PHY_004_013
+cmems_mod_nws_phy-cur_anfc_1.5km-3D_PT1H-i_202511
+https://stac.marine.copernicus.eu/metadata/NWSHELF_ANALYSISFORECAST_PHY_004_013/cmems_mod_nws_phy-cur_anfc_1.5km-3D_PT1H-i_202511/dataset.stac.json
+Uo en vo uit het 3D-product op 0 m, 50–57° N en 0–8° O, oorspronkelijke
+roosterpunten. Van Zarr naar GRIB2 (10/1/2 en 10/1/3) met ecCodes, zonder
+ruimtelijke interpolatie. Land en ontbrekende waarden zijn gemaskeerd.
+De tijd in het stroombestand is de geldigheidstijd. De omzetting is voor
+deze test gemaakt en is geen officieel GRIB-product van Copernicus.
+
+Golven — Deutscher Wetterdienst (DWD), Open Data, EWAM, 17-12-2026 00 UTC.
+https://opendata.dwd.de/weather/maritime/wave_models/ewam/grib/00/
+Drie originele GRIB2-berichten per tijdstip, uitgepakt en samengevoegd.
+SWH (10/0/3), MWD (10/0/14), TM10 (10/0/15), stappen 006 en 012.
+De bronmap wisselt dagelijks. De richtingsconventie staat in voetnoot 2.
+https://www.dwd.de/DE/leistungen/opendata/help/modelle/legend_ICON_wave_EN_pdf.pdf?__blob=publicationFile&v=3
+
+OpenCPN, GRIB-plug-in, waarden bij de cursor
+https://github.com/OpenCPN/OpenCPN/blob/759a6c5e03b758c5024685817f09ea0424b24a0d/plugins/grib_pi/src/cursor_data.cpp#L457-L487
