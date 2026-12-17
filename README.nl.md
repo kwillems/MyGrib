@@ -11,8 +11,8 @@ plek in de meteotabel. MyGrib is opensource en werkt met lokale bestanden.
 > wind, golven en stroming kunnen onvolledig, verouderd of onjuist zijn.
 > Vertrouw nooit uitsluitend op MyGrib. Raadpleeg actuele officiële zeekaarten,
 > berichten aan zeevarenden en weerwaarschuwingen. Blijf zelf goed uitkijken.
-> Voor zover wettelijk toegestaan is de maker niet aansprakelijk voor schade
-> of ongevallen door het gebruik van MyGrib.
+> De maker is niet aansprakelijk voor schade of ongevallen door het gebruik
+> van MyGrib.
 
 [Download MyGrib 1.0.0-beta.2 (DMG, 56 MB)](https://github.com/kwillems/MyGrib/releases/download/v1.0.0-beta.2/MyGrib-1.0.0-beta.2-arm64.dmg) · [Broncode en controlesommen](https://github.com/kwillems/MyGrib/releases/tag/v1.0.0-beta.2)
 
