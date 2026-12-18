@@ -1,3 +1,4 @@
+#include "Ewam.h"
 #include "RegionalDownload.h"
 #include "DownloadCatalog.h"
 #include "GribTools.h"
@@ -15,7 +16,7 @@ namespace Downloads {
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
                  const QString &directory, bool nl, QString &summary)
 {
-    const QString title = package.openMeteo ? "ICON-D2 · Open-Meteo" : package.dwd ? "ICON-D2 · DWD" : package.icon ? "ICON-D2 · OpenSkiron" : "HARMONIE · Euros Zeilen";
+    const QString title = package.ewam && !package.icon ? "EWAM · DWD" : package.openMeteo ? "ICON-D2 · Open-Meteo" : package.dwd ? "ICON-D2 · DWD" : package.icon ? "ICON-D2 · OpenSkiron" : "HARMONIE · Euros Zeilen";
     auto fail = [&](QString error) {
         QMessageBox::warning(parent,title,error);
         return QString();
@@ -23,7 +24,8 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
     DownloadTransfer progress(parent,network,title,nl);
     auto url = eurosUrl(package.region,package.wind);
     QByteArray data;
-    QString name;
+    QString name, runs;
+    QDateTime weatherRun;
     if (package.dwd) {
         const auto now=QDateTime::currentDateTimeUtc();
         const auto forecast = package.openMeteo ? OpenMeteo::download(
@@ -54,6 +56,7 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
                            : "No complete, readable ICON-D2 forecast from the last 12 hours found at DWD.");
         }
         data = forecast.grib;
+        weatherRun = forecast.run;
         const auto &o = package.options;
         const QString profile = o.fields==DwdWind::Sailing ? (nl ? "Zeilen" : "Sailing") :
             o.fields==DwdWind::Compact ? "Compact" :
@@ -83,8 +86,8 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
                         "Geen actuele ICON-D2-run in de catalogus. De bestandslijst van OpenSkiron is onbereikbaar." :
                         "No current ICON-D2 run in the catalog. The OpenSkiron file listing is unavailable.";
                     if (DwdWind::available())
-                        message += nl ? "\n\nKies DWD als bron voor weergegevens zonder golven."
-                                      : "\n\nChoose DWD for weather data without waves.";
+                        message += nl ? "\n\nKies DWD als bron voor ICON-D2 met optionele EWAM-golven."
+                                      : "\n\nChoose DWD for ICON-D2 with optional EWAM waves.";
                     return fail(message);
                 }
                 return fail(progress.error());
@@ -98,20 +101,46 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
             }
         }
     }
-    if (!package.dwd) {
+    if (package.ewam) {
+        const auto area=package.dwd && !package.openMeteo ? iconNL : package.area;
+        const auto &opt=package.options;
+        const auto waves=Ewam::download([&](const QUrl &file,int step,int count) {
+            const QString label=step ? QString("EWAM · %1/%2 · %3").arg(step).arg(count).arg(file.fileName()) :
+                (nl ? "EWAM-modelrun opzoeken…" : "Looking up EWAM run…");
+            return progress.fetch(file,step ? 2*1024*1024 : 256*1024,label,step,count);
+        },QDateTime::currentDateTimeUtc(),area,opt.hours,opt.interval,weatherRun);
+        progress.hide();
+        if (progress.cancelled()) return {};
+        if (waves.grib.isEmpty()) {
+            if (!progress.error().isEmpty()) return fail(progress.error());
+            return fail(nl ? "Geen volledige EWAM-gegevens voor deze tijdstippen en dit gebied. Kies een gebied op zee of probeer het later opnieuw."
+                           : "No complete EWAM forecast for these times and area. Select an area at sea or try again later.");
+        }
+        data+=waves.grib;
+        const auto stamp=waves.run.toString("yyyyMMdd-HH");
+        if (package.icon) {
+            name.chop(5); // .grb2
+            name+="_EWAM_"+stamp+"Z.grb2";
+            runs=" · ICON-D2 "+weatherRun.toString("dd MMM HH:mm")+" UTC";
+        } else {
+            name=QString("DWD_EWAM_%1Z_%2h_%3h_%4_%5_%6_%7.grb2").arg(stamp).arg(opt.hours).arg(opt.interval)
+                .arg(area.left(),0,'f',2).arg(area.top(),0,'f',2).arg(area.right(),0,'f',2).arg(area.bottom(),0,'f',2);
+        }
+        runs+=" · EWAM "+waves.run.toString("dd MMM HH:mm")+" UTC";
+    } else if (!package.dwd) {
         data = progress.fetch(url,256*1024*1024,url.fileName());
         progress.hide();
         name = url.fileName();
     }
     if (progress.cancelled()) return {};
     if (data.isEmpty()) return fail(progress.error());
-    if (!(package.icon ? supportedGrib2(data) : GribTools::completeEurosFile(data)))
+    if (!((package.icon || package.ewam) ? supportedGrib2(data) : GribTools::completeEurosFile(data)))
         return fail(nl ? "Ongeldig, onvolledig of niet ondersteund GRIB-bestand."
                        : "Invalid, incomplete or unsupported GRIB file.");
 
-    if (!package.icon && QRegularExpression("^harmonie_xy_[0-9A-Za-z_-]+[.]grb$").match(progress.finalUrl().fileName()).hasMatch())
+    if (!package.icon && !package.ewam && QRegularExpression("^harmonie_xy_[0-9A-Za-z_-]+[.]grb$").match(progress.finalUrl().fileName()).hasMatch())
         name = progress.finalUrl().fileName();
-    summary=progress.summary();
+    summary=progress.summary()+runs;
     const auto dir = directory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : directory;
     const auto path = Util::getSaveFileName(parent,nl ? "GRIB-bestand opslaan" : "Save GRIB file",QDir(dir).filePath(name));
     if (path.isEmpty()) return {};

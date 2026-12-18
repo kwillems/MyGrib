@@ -154,8 +154,8 @@ endif()
 
 # Optional on platforms without a libaec package. OpenSkiron still works
 # independently of the DWD decoder.
-add_library(dwdwind STATIC DwdWind.cpp)
-target_link_libraries(dwdwind PUBLIC Qt6::Core)
+add_library(dwdwind STATIC DwdWind.cpp Ewam.cpp)
+target_link_libraries(dwdwind PUBLIC Qt6::Core PRIVATE ${BZIP2_LIBRARIES})
 find_path(AEC_INCLUDE_DIR libaec.h)
 find_library(AEC_LIBRARY NAMES aec)
 if(AEC_INCLUDE_DIR AND AEC_LIBRARY)

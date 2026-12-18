@@ -41,9 +41,10 @@ private:
     DownloadMap *map;
     QComboBox *filter, *areas, *region, *fields, *iconSource;
     QPushButton *theme, *draw, *download, *remove, *use, *fullDomain;
-    QPushButton *model[2], *star[2];
+    enum Model { Harmonie, Icon, Waves, ModelCount };
+    QPushButton *model[ModelCount], *star[ModelCount];
     QLabel *status, *source, *hint, *estimate, *legend, *regionLabel, *fieldLabel;
-    QCheckBox *open;
+    QCheckBox *open, *includeWaves;
     QComboBox *profile, *hours, *interval;
     QList<QWidget *> dwdControls;
     QMap<int,QCheckBox *> variables;
@@ -52,5 +53,5 @@ private:
     QDoubleSpinBox *edges[4];
     QLabel *duration, *frequency, *durationLabel, *frequencyLabel;
     bool invalidBounds = false;
-    bool icon = false;
+    Model selectedModel = Harmonie;
 };

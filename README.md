@@ -183,6 +183,21 @@ and retries until the data is ready to save. The byte count includes response
 bodies, model metadata and repeated data. File size and network usage may
 differ. MyGrib requests up to four Open-Meteo ranges at a time.
 
+Choose **EWAM · Waves** for significant wave height, mean period (TM10)
+and the direction waves come **from**. Arrows point where waves travel.
+In the forecast table, enable **Rows → Marine → Waves from** if needed.
+The [DWD EWAM grid](https://opendata.dwd.de/weather/maritime/wave_models/ewam/grib/)
+extends from 10.5° W to 42° E and 30° to 66° N. Only modelled sea points
+have values. Choose 12, 24, 36 or 48 hours from the model start at 1- or
+3-hour intervals. MyGrib downloads the full fields and crops them locally.
+Expect about 13 MB for 24 hours at hourly intervals.
+
+With **ICON-D2** via DWD or Open-Meteo, select **Include EWAM waves** to save
+both models in one GRIB2 file. They retain their own grids and share forecast
+times, even when the runs start at different times. MyGrib checks the 00 and
+12 UTC EWAM runs up to 18 hours old. If no single run covers all requested
+times, the download stops. You can try again without waves.
+
 Choose an **ICON-D2** download source for the Netherlands and surrounding area.
 
 - **DWD** retrieves the latest complete run for your selection, up to 12 hours

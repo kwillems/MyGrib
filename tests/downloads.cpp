@@ -102,6 +102,13 @@ int main(int argc, char **argv)
     areas->activated(areas->currentIndex());
     fields->setCurrentIndex(1);
     CHECK(dialog.package().wind);
+    CHECK(button("EWAM"));
+    button("EWAM")->click();
+    CHECK(dialog.package().ewam && !dialog.package().icon && !dialog.package().dwd);
+    CHECK(button("downloadNow")->isEnabled() && fields->isHidden() && region->isHidden());
+    CHECK(dialog.findChild<QComboBox *>("dwdProfile")->isHidden());
+    CHECK(dialog.findChild<QComboBox *>("dwdHours")->isVisible());
+    CHECK(dialog.findChild<QComboBox *>("dwdInterval")->isVisible());
     button("ICON-D2")->click();
     CHECK(dialog.package().icon && fields->isHidden() && !whole->isVisible());
     advanced->click();
@@ -117,6 +124,14 @@ int main(int argc, char **argv)
     auto *profile = dialog.findChild<QComboBox *>("dwdProfile");
     CHECK(profile);
     if (DwdWind::available()) {
+        auto *waves = dialog.findChild<QCheckBox *>("includeEwam");
+        CHECK(waves && waves->isVisible() && !dialog.package().ewam);
+        waves->click();
+        CHECK(dialog.package().ewam && dialog.package().icon && dialog.package().dwd);
+        button("HARMONIE")->click();
+        CHECK(!dialog.package().ewam && waves->isHidden());
+        button("ICON-D2")->click();
+        waves->click();
         auto *hours = dialog.findChild<QComboBox *>("dwdHours");
         auto *interval = dialog.findChild<QComboBox *>("dwdInterval");
         auto *estimate = dialog.findChild<QLabel *>("downloadEstimate");

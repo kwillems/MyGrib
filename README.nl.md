@@ -194,6 +194,22 @@ modelinformatie en opnieuw ontvangen gegevens. De bestandsgrootte en het
 dataverbruik van je verbinding kunnen hiervan afwijken.
 Bij Open-Meteo haalt MyGrib maximaal vier delen tegelijk op.
 
+Kies **EWAM · Golven** voor significante golfhoogte, gemiddelde golfperiode
+(TM10) en de richting **waaruit** de golven komen. De pijlen wijzen in de
+voortplantingsrichting. Zet in de meteotabel zo nodig **Rijen → Zee en stroming
+→ Golfrichting uit** aan. Het [EWAM-rooster van DWD](https://opendata.dwd.de/weather/maritime/wave_models/ewam/grib/)
+loopt van 10,5° W tot 42° O en van 30° tot 66° N. Alleen zeegebieden met
+modelwaarden leveren gegevens. Kies 12, 24, 36 of 48 uur vanaf de modelstart
+met stappen van 1 of 3 uur. MyGrib haalt de volledige velden op en snijdt ze
+lokaal uit. Reken voor 24 uur met uurstappen op circa 13 MB.
+
+Bij **ICON-D2** via DWD of Open-Meteo kun je **EWAM-golven toevoegen** aanvinken.
+MyGrib gebruikt dan dezelfde voorspellingstijdstippen en bewaart beide modellen
+in één GRIB2-bestand op hun eigen rooster. De modelstarts kunnen verschillen.
+MyGrib controleert de EWAM-runs van 00 en 12 UTC tot 18 uur terug. Als geen
+enkele run alle gevraagde tijdstippen bevat, stopt de download. Je kunt dan
+opnieuw proberen zonder golven.
+
 Bij **ICON-D2** kun je voor Nederland en omgeving de downloadbron kiezen.
 
 - **DWD** haalt bij de [Duitse weerdienst](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/)

@@ -13,6 +13,7 @@ struct Package {
     DwdWind::Options options;
     bool openMeteo = false;
     QRectF area;
+    bool ewam = false;
 };
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
                  const QString &directory, bool nl, QString &summary);

@@ -1,3 +1,4 @@
+#include "Ewam.h"
 #include "DownloadDialog.h"
 #include "DownloadCatalog.h"
 #include "DownloadMap.h"
@@ -98,7 +99,7 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
 
     auto *titles = new QHBoxLayout;
     body->addLayout(titles);
-    titles->addWidget(new QLabel(text("Weermodel","Weather model")));
+    titles->addWidget(new QLabel(text("Model","Model")));
     status = new QLabel;
     status->setObjectName("coverage");
     titles->addWidget(status,1);
@@ -111,12 +112,14 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     filter->setObjectName("modelFilter");
     filter->addItems({text("Alle modellen","All models"),text("Voor dit gebied","For this area"),text("Favorieten","Favorites")});
     titles->addWidget(filter);
-    for (int i : {1,0}) {
+    for (Model i : {Icon,Harmonie,Waves}) {
         auto *row = new QHBoxLayout;
         row->setSpacing(4);
         models->addLayout(row,1);
-        const QString name = i ? "ICON-D2" : "HARMONIE";
-        model[i] = new QPushButton(name + (i ? text("   ·   DWD   2,2 km","   ·   DWD   2.2 km") : "   ·   KNMI   2 km"));
+        const QString name = i==Waves ? "EWAM" : i==Icon ? "ICON-D2" : "HARMONIE";
+        const QString detail = i==Waves ? text("Golven","Waves") :
+                               i==Icon ? text("DWD   2,2 km","DWD   2.2 km") : "KNMI   2 km";
+        model[i] = new QPushButton(name+"   ·   "+detail);
         model[i]->setObjectName(name);
         model[i]->setCheckable(true);
         model[i]->setProperty("model",true);
@@ -134,7 +137,7 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
             updateModels();
         });
         connect(model[i],&QPushButton::clicked,this,[this,i] {
-            icon = i==1;
+            selectedModel = i;
             updateModels();
         });
     }
@@ -269,6 +272,10 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     iconSource->addItem("OpenSkiron",false);
     params->addWidget(iconSource,1,0);
     setupDwdOptions(params);
+    includeWaves = new QCheckBox(text("EWAM-golven toevoegen · DWD","Include EWAM waves · DWD"));
+    includeWaves->setObjectName("includeEwam");
+    body->addWidget(includeWaves);
+    connect(includeWaves,&QCheckBox::toggled,this,&DownloadDialog::updateDetails);
     connect(iconSource,&QComboBox::currentIndexChanged,this,&DownloadDialog::updateDetails);
     hint = new QLabel;
     hint->setWordWrap(true);
@@ -278,7 +285,8 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     use->setObjectName("useFileArea");
     titles->addWidget(use);
     connect(use,&QPushButton::clicked,this,[this]{
-        if (icon) selectArea(text("Nederland","Netherlands"),iconNL);
+        if (selectedModel==Waves) selectArea("EWAM",Ewam::domain);
+        else if (selectedModel==Icon) selectArea(text("Nederland","Netherlands"),iconNL);
         else selectArea(region->currentText(),eurosRegions()[region->currentIndex()].box);
     });
     // A user picking a package explicitly also selects its full footprint.
@@ -311,7 +319,8 @@ DownloadDialog::DownloadDialog(QWidget *parent, const GisReader &cities, QRectF 
     connect(cancel,&QPushButton::clicked,this,&QDialog::reject);
     connect(download,&QPushButton::clicked,this,&DownloadDialog::submit);
     for (auto *button : findChildren<QPushButton *>()) button->setAutoDefault(false);
-    icon = Util::getSetting("downloads/icon",DwdWind::available()).toBool();
+    selectedModel = Util::getSetting("downloads/ewamOnly",false).toBool() ? Waves :
+                    Util::getSetting("downloads/icon",DwdWind::available()).toBool() ? Icon : Harmonie;
     connect(advanced,&QPushButton::toggled,this,&DownloadDialog::setAdvanced);
     const int first = valid(viewport) && valid(selection) ? 1 : 0;
     selectArea(areas->itemText(first),areas->itemData(first).toRectF());
@@ -430,38 +439,45 @@ void DownloadDialog::selectArea(const QString &name, const QRectF &box)
 
 void DownloadDialog::updateModels()
 {
-    const bool match[] = {bestRegion(current)>=0, coverage(current,iconNL)==Coverage::Full};
-    for (int i=0;i<2;++i) {
+    const bool match[] = {bestRegion(current)>=0, coverage(current,iconNL)==Coverage::Full,
+                          coverage(current,Ewam::domain)==Coverage::Full};
+    for (int i=0;i<ModelCount;++i) {
         bool favorite = star[i]->isChecked();
         star[i]->setText(favorite ? "★" : "☆");
         bool visible = filter->currentIndex()==0 || (filter->currentIndex()==1 ? match[i] : favorite);
         model[i]->setVisible(visible);
         star[i]->setVisible(visible && advanced->isChecked());
     }
-    if (model[icon]->isHidden() && !model[!icon]->isHidden()) icon = !icon;
-    model[0]->setChecked(!icon);
-    model[1]->setChecked(icon);
+    for (Model i : {Harmonie,Icon,Waves})
+        if (model[selectedModel]->isHidden() && !model[i]->isHidden()) selectedModel=i;
+    for (int i=0;i<ModelCount;++i) model[i]->setChecked(i==selectedModel);
     updateDetails();
 }
 
 void DownloadDialog::updateDetails()
 {
     const auto pack = package();
-    const auto file = icon ? iconNL : eurosRegions()[pack.region].box;
+    const bool icon = pack.icon;
+    const bool waves = selectedModel==Waves;
+    const bool harmonie = selectedModel==Harmonie;
+    const auto file = waves ? Ewam::domain : icon ? iconNL : eurosRegions()[pack.region].box;
     const auto coverageType = coverage(current,file);
-    const bool empty = model[0]->isHidden() && model[1]->isHidden();
+    const bool empty = model[selectedModel]->isHidden();
     const bool details = advanced->isChecked();
     const bool showSource = !empty && details;
-    fullDomain->setVisible(!empty && !icon);
-    region->setVisible(!empty && !icon);
+    fullDomain->setVisible(!empty && harmonie);
+    region->setVisible(!empty && harmonie);
     regionLabel->setText(icon ? text("Downloadbron","Download source") : text("Vaste regio","Fixed region"));
-    regionLabel->setVisible(!empty && (!icon || details || pack.openMeteo));
+    regionLabel->setVisible(!empty && !waves && (harmonie || details || pack.openMeteo));
     iconSource->setVisible(!empty && icon && (details || pack.openMeteo));
-    for (auto *control : dwdControls) control->setVisible(!empty && pack.dwd);
+    // The first pair is the weather profile. Both models support duration and interval.
+    for (int i=0;i<dwdControls.size();++i)
+        dwdControls[i]->setVisible(!empty && (pack.dwd || (waves && i>=2)));
+    includeWaves->setVisible(!empty && pack.dwd);
     options->setVisible(showSource && pack.dwd);
     for (QLabel *label : {fieldLabel,durationLabel,frequencyLabel,duration,frequency})
-        label->setVisible(!empty && !icon);
-    fields->setVisible(!empty && !icon);
+        label->setVisible(!empty && harmonie);
+    fields->setVisible(!empty && harmonie);
     use->setVisible(!empty && (details || coverageType!=Coverage::Full));
     source->setVisible(showSource || (!empty && pack.openMeteo));
     legend->setVisible(details || draw->isChecked());
@@ -475,13 +491,14 @@ void DownloadDialog::updateDetails()
 
     status->setStyleSheet("font-weight:600;color:"+ (coverageType==Coverage::Full ? green :
                            QString(dark ? "#ffca77" : "#954800")));
-    status->setText(coverageType==Coverage::Full ? text("✓ Volledige dekking","✓ Full coverage") :
+    status->setText(coverageType==Coverage::Full && pack.ewam ? text("Binnen bereik · golven op zee","Within bounds · sea waves only") :
+                    coverageType==Coverage::Full ? text("✓ Volledige dekking","✓ Full coverage") :
                     coverageType==Coverage::Partial ? text("Deels gedekt","Partial coverage") :
                     text("Buiten gebied","No coverage"));
     const auto link = [&blue](const QString &url, const QString &label) {
         return "<a style='color:"+blue+"' href='"+url+"'>"+label+"</a>";
     };
-    source->setText(pack.openMeteo ?
+    source->setText(waves ? link(Ewam::root,"Deutscher Wetterdienst · EWAM") : pack.openMeteo ?
         "Deutscher Wetterdienst · "+link("https://open-meteo.com/","Open-Meteo")+" · "+
         link("https://creativecommons.org/licenses/by/4.0/","CC BY 4.0") :
         pack.dwd ?
@@ -492,13 +509,18 @@ void DownloadDialog::updateDetails()
         link("https://github.com/chartcatalogs/gribcatalog","chartcatalogs/gribcatalog")+" (CC BY)" :
         "KNMI (CC BY 4.0) · "+link("https://www.euroszeilen.utwente.nl/weer/grib/","Euros Zeilen")+" · "+
         text("2 km · 60 uur · per uur","2 km · 60 hours · hourly"));
-    estimate->setText(!icon && pack.region==0 ? (pack.wind ? text("ca. 1,8 MB","≈ 1.8 MB") :
+    estimate->setText(harmonie && pack.region==0 ? (pack.wind ? text("ca. 1,8 MB","≈ 1.8 MB") :
                                                   text("ca. 4,3 MB","≈ 4.3 MB")) : "");
     const bool unsupported = pack.openMeteo && (pack.options.fields & ~DwdWind::Sailing);
     if (pack.openMeteo && pack.options.valid() && !unsupported)
         estimate->setText(text("Alleen je vaargebied","Selected area only"));
     else if (pack.dwd && !pack.openMeteo && pack.options.valid())
         estimate->setText(text("Download ca. %1 MB","Download ≈ %1 MB").arg(pack.options.estimatedMB()));
+    if (pack.ewam) {
+        const int mb=(pack.options.hours/pack.options.interval+2)/2;
+        estimate->setText((waves ? QString() : estimate->text()+" + ")+
+                          text("EWAM ca. %1 MB","EWAM ≈ %1 MB").arg(mb));
+    }
     simple->setEnabled(!invalidBounds);
     more->setEnabled(!invalidBounds && !draw->isChecked());
     download->setEnabled(!invalidBounds && !empty && coverageType==Coverage::Full && !draw->isChecked() &&
@@ -514,9 +536,12 @@ void DownloadDialog::updateDetails()
         estimate->clear();
         hint->setText(text("Kies Alle modellen of gebruik een andere bron.","Choose All models or use another source."));
     } else if (coverageType!=Coverage::Full) {
-        QString name = icon ? text("Nederland","Netherlands") : region->currentText();
+        QString name = waves ? "EWAM" : icon ? text("Nederland","Netherlands") : region->currentText();
         hint->setText(name + text(" dekt je vaargebied niet volledig. Pas het gebied aan, kies het bestandsgebied of gebruik een andere bron.",
                                     " does not cover the whole area. Adjust the selection, use the file area or choose another source."));
+    } else if (waves) {
+        hint->setText(text("DWD · Significante golfhoogte, gemiddelde periode en richting uit. Alleen op zee. MyGrib snijdt het gebied na de download uit.",
+                           "DWD · Significant wave height, mean period and direction from. Sea only. MyGrib crops the area after download."));
     } else if (pack.dwd) {
         if (!pack.options.valid())
             hint->setText(text("Kies ten minste één gegeven.","Select at least one variable."));
@@ -537,6 +562,9 @@ void DownloadDialog::updateDetails()
         else
             hint->setText(text("De verwachting begint bij de modelstart. Je ontvangt het hele bestandsgebied op een rooster van 0,02°.",
                                "The forecast begins at the model start. You receive the entire file area on a 0.02° grid."));
+        if (pack.ewam && !unsupported && pack.options.valid())
+            hint->setText(hint->text()+text(" EWAM · Alleen op zee, dezelfde tijdstippen. De modelstart kan verschillen.",
+                                            " EWAM · Sea only, matching forecast times. Run times may differ."));
     } else if (icon) {
         hint->setText(text("OpenSkiron · Vaste regio Nederland met EWAM-golven. Experimenteel. MyGrib controleert de modelrun vóór de download.",
                            "OpenSkiron · Fixed Netherlands region with EWAM waves. Experimental. MyGrib checks the run before downloading."));
@@ -679,8 +707,10 @@ void DownloadDialog::search()
 
 Package DownloadDialog::package() const
 {
+    const bool icon=selectedModel==Icon;
     const int provider=icon ? iconSource->currentData().toInt() : 0;
-    return {icon,region->currentIndex(),fields->currentIndex()==1,provider!=0,dwdOptions(),provider==2,current};
+    return {icon,region->currentIndex(),fields->currentIndex()==1,provider!=0,dwdOptions(),provider==2,current,
+            selectedModel==Waves || (provider!=0 && includeWaves->isChecked())};
 }
 
 bool DownloadDialog::openAfter() const { return open->isChecked(); }
@@ -688,16 +718,18 @@ bool DownloadDialog::openAfter() const { return open->isChecked(); }
 void DownloadDialog::submit()
 {
     if (!download->isEnabled()) return;
+    const bool icon=selectedModel==Icon;
     if (icon && OpenMeteo::available()) Util::setSetting("downloads/openMeteo",package().openMeteo);
-    if (package().dwd) {
+    if (package().dwd || selectedModel==Waves) {
         const auto opt = dwdOptions();
-        Util::setSetting("downloads/dwdFields",opt.fields);
+        if (icon) Util::setSetting("downloads/dwdFields",opt.fields);
         Util::setSetting("downloads/dwdHours",opt.hours);
         Util::setSetting("downloads/dwdInterval",opt.interval);
     }
     Util::setSetting("downloads/open",openAfter());
+    Util::setSetting("downloads/ewamOnly",selectedModel==Waves);
     Util::setSetting("downloads/icon",icon);
     Util::setSetting("downloads/windOnly",package().wind);
-    if (!icon) Util::setSetting("eurosArea",region->currentData());
+    if (selectedModel==Harmonie) Util::setSetting("eurosArea",region->currentData());
     accept();
 }

@@ -111,3 +111,18 @@ if(MYGRIB_OPEN_METEO)
     target_link_libraries(open_meteo_test PRIVATE dwdwind)
     add_test(NAME open_meteo COMMAND open_meteo_test)
 endif()
+
+add_executable(ewam_test ewam.cpp ../src/DownloadCatalog.cpp)
+target_include_directories(ewam_test PRIVATE ../src)
+target_link_libraries(ewam_test PRIVATE dwdwind ${BZIP2_LIBRARIES})
+set(ewam_file "${CMAKE_CURRENT_BINARY_DIR}/ewam.grib2")
+add_test(NAME ewam COMMAND ewam_test "${ewam_file}")
+set_tests_properties(ewam PROPERTIES FIXTURES_SETUP wave_file)
+set(home "${CMAKE_CURRENT_BINARY_DIR}/startup_ewam")
+file(MAKE_DIRECTORY "${home}")
+add_test(NAME startup_ewam COMMAND MyGrib --check-startup --check-ewam
+    -Ini:marineOffline=true -Ini:appLanguage=nl "${ewam_file}")
+set_tests_properties(startup_ewam PROPERTIES FIXTURES_REQUIRED wave_file
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "HOME=${home};XDG_CONFIG_HOME=${home}/config;XDG_DATA_HOME=${home}/data;QT_QPA_PLATFORM=offscreen"
+    TIMEOUT 30)

@@ -596,6 +596,20 @@ int main (int argc, char *argv[])
                     }
                 }
             }
+            if (ok && QCoreApplication::arguments().contains("--check-ewam")) {
+                // tests/ewam.cpp encodes (parameter + forecast hour) / 100 at the centre.
+                auto *plotter=win->findChild<Terrain *>()->getGriddedPlotter();
+                auto *reader=plotter ? plotter->getReader() : nullptr;
+                ok = reader && reader->getNumberOfDates()==5;
+                const auto run=QDateTime::fromString("2026-12-18T00:00:00Z",Qt::ISODate).toSecsSinceEpoch();
+                for (int h=6;ok && h<=18;h+=3) {
+                    auto matches = [&](int type,int parameter) {
+                        auto *record=reader->getRecord(DataCode(type,LV_GND_SURF,0),run+h*3600);
+                        return record && std::abs(record->getValueOnRegularGrid(1,1)-(parameter+h)/100.)<1e-5;
+                    };
+                    ok = matches(GRB_WAV_SIG_HT,3) && matches(GRB_WAV_DIR,14) && matches(GRB_WAV_PER,15);
+                }
+            }
             if (ok && QCoreApplication::arguments().contains("--check-meteotable")) {
                 auto *plotter=win->findChild<Terrain *>()->getGriddedPlotter();
                 auto *reader=plotter ? plotter->getReader() : nullptr;
