@@ -16,6 +16,7 @@
 #include <array>
 #include <atomic>
 #include <map>
+#include <vector>
 
 namespace OfflineNL {
 namespace {
@@ -116,6 +117,30 @@ struct View {
     }
     QPointF project(QPointF p) const { return {x.pixel(p.x()), y.pixel(-p.y())}; }
 };
+// Block timings overlap across threads. Only the enclosing load interval
+// belongs in the elapsed-time breakdown.
+struct BlockTime {
+    qint64 read = 0, verify = 0, unpack = 0, decode = 0;
+};
+struct ZoomTime {
+    BlockTime workers;
+    qint64 select = 0, load = 0, prepare = 0, project = 0, draw = 0, copy = 0;
+    size_t blocks = 0, points = 0;
+    void report(double total) const {
+        auto ms = [](qint64 ns) { return QString::number(ns / 1e6, 'f', 2); };
+        auto rest = total - (select + load + prepare + project + draw + copy) / 1e6;
+        qInfo().noquote() << "  ms | selectie" << ms(select) << "| laden parallel" << ms(load)
+                          << "| opbouw en filteren" << ms(prepare) << "| projectie" << ms(project)
+                          << "| tekenen" << ms(draw) << "| kopie" << ms(copy) << "| overige"
+                          << QString::number(rest, 'f', 2);
+        if (blocks)
+            qInfo().noquote() << "  Nieuwe blokken" << blocks
+                              << "| werktijd opgeteld over threads (ms) | lezen" << ms(workers.read)
+                              << "| controle" << ms(workers.verify) << "| uitpakken" << ms(workers.unpack)
+                              << "| decoderen incl. Mercator" << ms(workers.decode);
+        qInfo() << "  Geprojecteerde contourpunten" << points;
+    }
+};
 struct Frame {
     View old;
     QImage image;
@@ -167,7 +192,10 @@ struct Cache : Frame {
         };
         return match(old.x, v.x, v.width(), offset.rx()) && match(old.y, v.y, v.height(), offset.ry());
     }
-    bool build(const View &v) {
+    bool build(const View &v, ZoomTime *stats) {
+        QElapsedTimer clock;
+        if (stats)
+            clock.start();
         // Workers only write their own slots. Merge on this thread in dataset order.
         std::vector<int> missing;
         const int level = v.level();
@@ -179,11 +207,17 @@ struct Cache : Frame {
             } else if (!loaded.count(i))
                 missing.push_back(i);
         }
+        if (stats) {
+            stats->select = clock.nsecsElapsed();
+            stats->blocks = missing.size();
+        }
         if (!missing.empty()) {
+            std::vector<BlockTime> times(stats ? missing.size() : 0);
             std::vector<QVector<Feature>> decoded(missing.size());
             std::atomic_size_t cursor{0};
             std::atomic_bool failed{false};
             auto readBlocks = [&] {
+                QElapsedTimer timer;
                 QFile file(filename);
                 if (!file.open(QIODevice::ReadOnly)) {
                     failed = true;
@@ -195,22 +229,34 @@ struct Cache : Frame {
                         break;
                     const int i = missing[slot];
                     const auto &b = index.at(i);
+                    if (stats)
+                        timer.start();
                     if (!file.seek(b.pos)) {
                         failed = true;
                         break;
                     }
                     const auto compressed = file.read(b.size);
+                    if (stats)
+                        times[slot].read = timer.nsecsElapsed();
                     if (QCryptographicHash::hash(compressed, QCryptographicHash::Sha256) !=
                         checksums.mid(i * 32, 32)) {
                         failed = true;
                         break;
                     }
+                    if (stats)
+                        times[slot].verify = timer.nsecsElapsed() - times[slot].read;
                     const auto bytes = qUncompress(compressed);
+                    if (stats)
+                        times[slot].unpack = timer.nsecsElapsed() - times[slot].read - times[slot].verify;
                     if (bytes.isEmpty()) {
                         failed = true;
                         break;
                     }
                     decoded[slot] = decode(bytes);
+                    if (stats) {
+                        auto &t = times[slot];
+                        t.decode = timer.nsecsElapsed() - t.read - t.verify - t.unpack;
+                    }
                 }
             };
             if (missing.size() >= 16)
@@ -218,6 +264,15 @@ struct Cache : Frame {
                     pool.start(readBlocks);
             readBlocks();
             pool.waitForDone();
+            if (stats) {
+                stats->load = clock.nsecsElapsed() - stats->select;
+                for (const auto &t : times) {
+                    stats->workers.read += t.read;
+                    stats->workers.verify += t.verify;
+                    stats->workers.unpack += t.unpack;
+                    stats->workers.decode += t.decode;
+                }
+            }
             if (failed)
                 return false;
             for (size_t i = 0; i < missing.size(); ++i)
@@ -265,12 +320,18 @@ struct Cache : Frame {
                 if (std::max(std::abs(extent.x()), std::abs(extent.y())) * v.ratio <
                     (v.level() == 2 ? 1.5 : 6))
                     continue;
+                auto beginShape = stats ? clock.nsecsElapsed() - stats->project : 0;
                 QPainterPath shape;
                 for (const auto &ring : a->rings) {
+                    const auto start = stats ? clock.nsecsElapsed() : 0;
                     QPolygonF r;
                     r.reserve(ring.size());
                     for (auto pt : ring)
                         r << v.project(pt);
+                    if (stats) {
+                        stats->points += ring.size();
+                        stats->project += clock.nsecsElapsed() - start;
+                    }
                     if (t == 10)
                         p.drawPolyline(r);
                     else if (a->rings.size() == 1)
@@ -280,14 +341,20 @@ struct Cache : Frame {
                 }
                 if (!shape.isEmpty())
                     p.drawPath(shape);
+                if (stats)
+                    stats->draw += clock.nsecsElapsed() - stats->project - beginShape;
             }
         }
         p.end();
         image = std::move(next);
         old = v;
+        if (stats)
+            stats->prepare =
+                clock.nsecsElapsed() - stats->select - stats->load - stats->project - stats->draw;
         return true;
     }
-    bool paint(const View &v, const QString &name, QPainter &p, MarineMap &m, bool &hit) {
+    bool paint(const View &v, const QString &name, QPainter &p, MarineMap &m, bool &hit,
+               ZoomTime *stats = nullptr) {
         QMutexLocker guard(&lock);
         if (!open(name))
             return false;
@@ -311,11 +378,16 @@ struct Cache : Frame {
                 history[0] = std::move(current);
                 current = {};
             }
-            if (!build(v))
+            if (!build(v, stats))
                 return false;
             offset = {v.pad, v.pad};
         }
+        QElapsedTimer copy;
+        if (stats)
+            copy.start();
         p.drawImage(-offset, image);
+        if (stats)
+            stats->copy = copy.nsecsElapsed();
         for (auto it = labels.cbegin(); it != labels.cend(); ++it)
             for (const auto &label : it.value()) {
                 auto pt = label.first - offset;
@@ -407,16 +479,18 @@ int benchmark() {
                 return false;
             MarineMap map;
             bool hit = false;
+            ZoomTime stats;
             clock.restart();
             QPainter painter(&image);
-            if (!cache.paint(v, name, painter, map, hit))
+            if (!cache.paint(v, name, painter, map, hit, zoom ? &stats : nullptr))
                 return false;
             painter.end();
             double ms = clock.nsecsElapsed() / 1e6;
             if (zoom) {
                 qInfo() << "IJsselmeer zoom" << steps[i + 1] << "ms" << ms << "reuse" << hit
                         << "decoded blocks in memory" << cache.loaded.size();
-                if (hit != (i >= 2))
+                stats.report(ms);
+                if (hit != (i >= 2) || (hit && (stats.blocks || stats.points)) || (!hit && !stats.points))
                     return false;
             }
             if (i < 0)
