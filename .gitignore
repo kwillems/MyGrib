@@ -13,3 +13,5 @@ data/config
 .DS_Store
 *.autosave
 /dmg-build.log
+
+/lokaal/

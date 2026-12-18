@@ -33,8 +33,8 @@ struct Feature {
     QVector<QPolygonF> rings;
 };
 double north(double lat) { return qRadiansToDegrees(std::asinh(std::tan(qDegreesToRadians(lat)))); }
-QString path() {
-    const QString suffix = "data/maps/Nederland.idx";
+QString path(bool world = false) {
+    const QString suffix = world ? "data/maps/World.idx" : "data/maps/Nederland.idx";
     for (const auto &file :
          QStringList{QCoreApplication::applicationDirPath() + "/../Resources/" + suffix,
                      Util::pathData() + suffix, suffix})
@@ -109,10 +109,14 @@ struct View {
     qreal ratio = 1;
     QColor land, sea, urban, edge;
     bool buildings = false;
+    bool world = false;
+    bool simplify = false;
     int width() const { return x.values.size() - 2 * pad; }
     int height() const { return y.values.size() - 2 * pad; }
     int level() const {
         double span = (x.values[pad + width() - 1] - x.values[pad]) * 4312 / (width() * ratio);
+        if (world)
+            return span > 100 ? 0 : span > 18 ? 1 : 2;
         return span > 9 ? 0 : span > 2.5 ? 1 : 2;
     }
     QPointF project(QPointF p) const { return {x.pixel(p.x()), y.pixel(-p.y())}; }
@@ -125,7 +129,7 @@ struct BlockTime {
 struct ZoomTime {
     BlockTime workers;
     qint64 select = 0, load = 0, prepare = 0, project = 0, draw = 0, copy = 0;
-    size_t blocks = 0, points = 0;
+    size_t blocks = 0, points = 0, original = 0;
     void report(double total) const {
         auto ms = [](qint64 ns) { return QString::number(ns / 1e6, 'f', 2); };
         auto rest = total - (select + load + prepare + project + draw + copy) / 1e6;
@@ -138,9 +142,38 @@ struct ZoomTime {
                               << "| werktijd opgeteld over threads (ms) | lezen" << ms(workers.read)
                               << "| controle" << ms(workers.verify) << "| uitpakken" << ms(workers.unpack)
                               << "| decoderen incl. Mercator" << ms(workers.decode);
-        qInfo() << "  Geprojecteerde contourpunten" << points;
+        qInfo() << "  Contourpunten voor/na" << original << "/" << points;
     }
 };
+// Reduce only subpixel detail. The source rings and the closing point stay intact.
+// Radial thinning followed by disjoint short chord tests bounds accumulated error.
+void thin(QPolygonF &r, double tolerance) {
+    if (r.size() < 6 || tolerance <= 0)
+        return;
+    const auto n = r.size();
+    auto *pts = r.data();
+    const double limit = tolerance * tolerance;
+    int kept = 1;
+    for (int i = 1; i < n - 1; ++i) {
+        auto delta = pts[i] - pts[kept - 1];
+        if (QPointF::dotProduct(delta, delta) >= limit || kept < 3)
+            pts[kept++] = pts[i];
+    }
+    pts[kept++] = pts[n - 1];
+    int out = 1;
+    for (int i = 1; i < kept - 1; ++i) {
+        if (i + 1 < kept - 1 && out >= 3) {
+            auto a = pts[i] - pts[out - 1], b = pts[i + 1] - pts[out - 1];
+            double d = QPointF::dotProduct(a, b), len = QPointF::dotProduct(b, b);
+            double cross = a.x() * b.y() - a.y() * b.x();
+            if (d > 0 && d < len && cross * cross <= limit * len)
+                ++i;
+        }
+        pts[out++] = pts[i];
+    }
+    pts[out++] = pts[kept - 1];
+    r.resize(out);
+}
 struct Frame {
     View old;
     QImage image;
@@ -155,12 +188,16 @@ struct Cache : Frame {
     std::array<Frame, 2> history;
     QThreadPool pool;
     Cache() { pool.setMaxThreadCount(qBound(1, QThread::idealThreadCount() - 1, 5)); }
-    bool open(const QString &name) {
-        if (!index.isEmpty())
+    bool open(const QString &name, bool world = false) {
+        if (!index.isEmpty() && filename == name)
             return true;
+        index.clear();
+        loaded.clear();
+        static_cast<Frame &>(*this) = {};
+        history = {};
         QFile f(name);
-        constexpr int count = 8309, header = 8 + count * sizeof(Block);
-        constexpr qint64 end = 87160912;
+        const int count = world ? 1387 : 8309, header = 8 + count * sizeof(Block);
+        const qint64 end = world ? 10991724 : 87160912;
         if (!f.open(QIODevice::ReadOnly) || f.size() != end + count * 32)
             return false;
         const auto data = f.read(header);
@@ -168,7 +205,8 @@ struct Cache : Frame {
             return false;
         checksums = f.read(count * 32);
         if (QCryptographicHash::hash(data + checksums, QCryptographicHash::Sha256).toHex() !=
-            "6bd6b0e69049b09644691a7d81e261bb6c9afdfb6d17455b8926a0113887d4b0")
+            (world ? "f35bf4e9a36ea5282b7412c906a8b990c5dd6283b2659bc53f213a4be88fe513"
+                   : "6bd6b0e69049b09644691a7d81e261bb6c9afdfb6d17455b8926a0113887d4b0"))
             return false;
         filename = name;
         index.resize(count);
@@ -177,7 +215,8 @@ struct Cache : Frame {
     }
     bool reuse(const View &v, QPoint &offset) const {
         if (image.isNull() || old.ratio != v.ratio || old.land != v.land || old.sea != v.sea ||
-            old.urban != v.urban || old.buildings != v.buildings || old.level() != v.level())
+            old.simplify != v.simplify || old.urban != v.urban || old.buildings != v.buildings ||
+            old.level() != v.level())
             return false;
         // Accept translations only. Check both axes to prevent drift on projection changes.
         auto match = [&](const Axis &a, const Axis &b, int length, int &shift) {
@@ -201,7 +240,10 @@ struct Cache : Frame {
         const int level = v.level();
         for (int i = 0; i < index.size(); ++i) {
             const auto &b = index.at(i);
-            if (b.level != level || b.right < v.x.values.first() || b.left > v.x.values.last() ||
+            auto visible = [&](int shift) {
+                return b.right + shift >= v.x.values.first() && b.left + shift <= v.x.values.last();
+            };
+            if (b.level != level || !(visible(0) || (v.world && (visible(-360) || visible(360)))) ||
                 -b.bottom < v.y.values.first() || -b.top > v.y.values.last()) {
                 loaded.erase(i);
             } else if (!loaded.count(i))
@@ -289,60 +331,78 @@ struct Cache : Frame {
         if (next.isNull())
             return false;
         next.setDevicePixelRatio(v.ratio);
-        next.fill(v.land);
+        next.fill(v.world ? v.sea : v.land);
         QPainter p(&next);
         labels.clear();
-        for (int t = 20; t <= 23; t++)
-            for (auto a : layers[t]) {
-                auto pt = v.project(a->rings.first().first());
-                if (p.viewport().contains(pt.toPoint()))
-                    labels[t - 18].append({pt.toPoint(), a->name});
-            }
-        for (int t : {1, 2, 3, 4, 5, 0, 6, 7, 8, 10}) {
-            if (t >= 2 && t <= 5 && !v.buildings)
-                continue;
-            bool water = t == 1 || t == 0 || t == 6;
-            p.setBrush(water ? v.sea : v.urban);
-            p.setPen(Qt::NoPen);
-            if (t >= 7 || (water && v.level() == 2)) {
-                QPen pen(v.edge, t == 10 ? 2 : 1);
-                pen.setCosmetic(true);
-                p.setPen(pen);
-            }
-            if (t == 10)
-                p.setBrush(Qt::NoBrush);
-            for (auto a : layers[t]) {
-                const auto box = a->rings.first().boundingRect();
-                if (box.right() < v.x.values.first() || box.left() > v.x.values.last() ||
-                    -box.top() < v.y.values.first() || -box.bottom() > v.y.values.last())
-                    continue;
-                auto extent = v.project(box.bottomRight()) - v.project(box.topLeft());
-                if (std::max(std::abs(extent.x()), std::abs(extent.y())) * v.ratio <
-                    (v.level() == 2 ? 1.5 : 6))
-                    continue;
-                auto beginShape = stats ? clock.nsecsElapsed() - stats->project : 0;
-                QPainterPath shape;
-                for (const auto &ring : a->rings) {
-                    const auto start = stats ? clock.nsecsElapsed() : 0;
-                    QPolygonF r;
-                    r.reserve(ring.size());
-                    for (auto pt : ring)
-                        r << v.project(pt);
-                    if (stats) {
-                        stats->points += ring.size();
-                        stats->project += clock.nsecsElapsed() - start;
-                    }
-                    if (t == 10)
-                        p.drawPolyline(r);
-                    else if (a->rings.size() == 1)
-                        p.drawPolygon(r);
-                    else
-                        shape.addPolygon(r);
+        const int west = v.world ? int(std::floor((v.x.values.first() + 180) / 360)) : 0;
+        const int east = v.world ? int(std::floor((v.x.values.last() + 180) / 360)) : 0;
+        for (int copy = west; copy <= east; ++copy) {
+            const double shift = 360. * copy;
+            auto project = [&](QPointF pt) {
+                pt.rx() += shift;
+                return v.project(pt);
+            };
+            for (int t = 20; t <= 23; t++)
+                for (auto a : layers[t]) {
+                    auto pt = project(a->rings.first().first());
+                    if (p.viewport().contains(pt.toPoint()))
+                        labels[t - 18].append({pt.toPoint(), a->name});
                 }
-                if (!shape.isEmpty())
-                    p.drawPath(shape);
-                if (stats)
-                    stats->draw += clock.nsecsElapsed() - stats->project - beginShape;
+            const double degrees =
+                (v.x.values.last() - v.x.values.first()) * 4312 / (v.x.values.size() * v.ratio);
+            const double tolerance = std::clamp((degrees - .4) * .24, 0., .24) / v.ratio;
+            for (int t : {1, 2, 3, 4, 5, 0, 6, 7, 8, 10}) {
+                if (t >= 2 && t <= 5 && !v.buildings)
+                    continue;
+                if (v.world && t >= 7)
+                    continue;
+                bool water = (!v.world && t == 1) || t == 0 || t == 6;
+                p.setBrush(water ? v.sea : t == 1 ? v.land : v.urban);
+                p.setPen(Qt::NoPen);
+                if (t >= 7 || (!v.world && water && v.level() == 2)) {
+                    QPen pen(v.edge, t == 10 ? 2 : 1);
+                    pen.setCosmetic(true);
+                    p.setPen(pen);
+                }
+                if (t == 10)
+                    p.setBrush(Qt::NoBrush);
+                for (auto a : layers[t]) {
+                    const auto box = a->rings.first().boundingRect();
+                    if (box.right() + shift < v.x.values.first() ||
+                        box.left() + shift > v.x.values.last() || -box.top() < v.y.values.first() ||
+                        -box.bottom() > v.y.values.last())
+                        continue;
+                    auto extent = project(box.bottomRight()) - project(box.topLeft());
+                    if (std::max(std::abs(extent.x()), std::abs(extent.y())) * v.ratio <
+                        (v.level() == 2 ? 1.5 : 6))
+                        continue;
+                    auto beginShape = stats ? clock.nsecsElapsed() - stats->project : 0;
+                    QPainterPath shape;
+                    for (const auto &ring : a->rings) {
+                        const auto start = stats ? clock.nsecsElapsed() : 0;
+                        QPolygonF r;
+                        r.reserve(ring.size());
+                        for (auto pt : ring)
+                            r << project(pt);
+                        if (v.simplify && t < 7)
+                            thin(r, tolerance);
+                        if (stats) {
+                            stats->original += ring.size();
+                            stats->points += r.size();
+                            stats->project += clock.nsecsElapsed() - start;
+                        }
+                        if (t == 10)
+                            p.drawPolyline(r);
+                        else if (a->rings.size() == 1)
+                            p.drawPolygon(r);
+                        else
+                            shape.addPolygon(r);
+                    }
+                    if (!shape.isEmpty())
+                        p.drawPath(shape);
+                    if (stats)
+                        stats->draw += clock.nsecsElapsed() - stats->project - beginShape;
+                }
             }
         }
         p.end();
@@ -356,7 +416,7 @@ struct Cache : Frame {
     bool paint(const View &v, const QString &name, QPainter &p, MarineMap &m, bool &hit,
                ZoomTime *stats = nullptr) {
         QMutexLocker guard(&lock);
-        if (!open(name))
+        if (!open(name, v.world))
             return false;
         QPoint offset;
         auto &current = static_cast<Frame &>(*this);
@@ -397,6 +457,10 @@ struct Cache : Frame {
         m.active = true;
         m.layerCredit = " · Offline NL · 2026-12-18";
         m.credit = "© OpenStreetMap contributors · openstreetmap.org/copyright" + m.layerCredit;
+        if (v.world) {
+            m.layerCredit = " · Offline World";
+            m.credit = "Natural Earth" + m.layerCredit;
+        }
         return true;
     }
 };
@@ -406,6 +470,8 @@ MarineMap::Paint prepare(Projection *proj, qreal ratio, QColor land, QColor sea)
     if (w < 2 || h < 2 || ratio <= 0)
         return {};
     View v;
+    v.world = Util::getSetting("baseMap", "classic").toString() == "offlineWorld";
+    v.simplify = !v.world && Util::getSetting("offlineSimplify", true).toBool();
     v.pad = std::min(w, h) / 8;
     v.ratio = ratio;
     v.land = land;
@@ -415,19 +481,28 @@ MarineMap::Paint prepare(Projection *proj, qreal ratio, QColor land, QColor sea)
     v.buildings = Util::getSetting("marineBuildings", true).toBool();
     double x, y;
     proj->screen2map(w / 2, h / 2, &x, &y);
-    if (x < 3 || x > 7.25 || y < 50.7 || y > 53.65)
+    if (!v.world && (x < 3 || x > 7.25 || y < 50.7 || y > 53.65))
         return {};
     for (int i = -v.pad; i < w + v.pad; i++) {
         proj->screen2map(i, h / 2, &x, &y);
+        if (v.world && !v.x.values.isEmpty())
+            x += 360 * std::round((v.x.values.last() - x) / 360);
         v.x.values << x;
     }
     for (int j = -v.pad; j < h + v.pad; j++) {
         proj->screen2map(w / 2, j, &x, &y);
         v.y.values << -north(y);
     }
-    if (!v.x.valid() || !v.y.valid() || v.x.values.last() - v.x.values.first() > 16)
+    // Anchor the unwrapped longitude interval near the prime meridian so
+    // adjacent world copies also cover views centred on the date line.
+    if (v.world) {
+        const auto turn = 360 * std::round(v.x.values[v.pad + w / 2] / 360);
+        for (auto &value : v.x.values)
+            value -= turn;
+    }
+    if (!v.x.valid() || !v.y.valid() || v.x.values.last() - v.x.values.first() > (v.world ? 540 : 16))
         return {};
-    const auto name = path();
+    const auto name = path(v.world);
     if (name.isEmpty())
         return {};
     // Terrain schedules this closure in its background pool after a pan or zoom.
@@ -435,20 +510,22 @@ MarineMap::Paint prepare(Projection *proj, qreal ratio, QColor land, QColor sea)
         static Cache cache;
         bool hit = false;
         if (!cache.paint(v, name, p, m, hit))
-            m.credit = "Offline NL · Klassiek / Classic";
+            m.credit = "Offline · Klassiek / Classic";
     };
 }
 
-int benchmark() {
+int benchmark(bool world) {
     Cache cache;
-    const auto name = path();
+    const auto name = path(world);
     QElapsedTimer clock;
     clock.start();
-    if (!cache.open(name)) {
-        qWarning() << "Nederland.idx missing or invalid" << name;
+    if (!cache.open(name, world)) {
+        qWarning() << "Offline map missing or invalid" << name;
         return 1;
     }
-    qInfo() << "Offline NL 4312 x 2140 | verify + index (ms)" << clock.nsecsElapsed() / 1e6;
+    if (!world)
+        qInfo() << "Vereenvoudiging" << !QCoreApplication::arguments().contains("--original-contours");
+    qInfo() << "Offline 4312 x 2140 | verify + index (ms)" << clock.nsecsElapsed() / 1e6;
     const int w = 4312, h = 2140;
     QImage image(w, h, QImage::Format_RGB32);
     auto run = [&](QString area, double lon, double lat, double span, bool zoom = false) {
@@ -464,6 +541,8 @@ int benchmark() {
             const int steps[] = {0, 1, 2, 1, 0};
             const double degrees = zoom ? span / std::pow(1.24, steps[i + 1]) : span;
             View v;
+            v.world = world;
+            v.simplify = !world && !QCoreApplication::arguments().contains("--original-contours");
             v.pad = h / 8;
             v.ratio = 1;
             v.land = QColor("#efead5");
@@ -486,11 +565,32 @@ int benchmark() {
                 return false;
             painter.end();
             double ms = clock.nsecsElapsed() / 1e6;
+            if ((zoom || i == 4) && QCoreApplication::arguments().contains("--save-map-samples")) {
+                QImage sample = image;
+                QPainter footer(&sample);
+                QFont font = footer.font();
+                font.setPixelSize(28);
+                footer.setFont(font);
+                const auto caption = area + " · " + map.credit;
+                footer.fillRect(0, h - 50, footer.fontMetrics().horizontalAdvance(caption) + 40, 50,
+                                Qt::white);
+                footer.setPen(Qt::black);
+                footer.drawText(16, h - 15, caption);
+                footer.end();
+                const QString prefix = world ? "world" : v.simplify ? "simplified" : "original";
+                QString target = QString("%1-%2-%3.png").arg(prefix, area).arg(i);
+                if (QFile::exists(target) || !sample.save(target)) {
+                    qWarning() << "Cannot create sample" << target;
+                    return false;
+                }
+            }
             if (zoom) {
                 qInfo() << "IJsselmeer zoom" << steps[i + 1] << "ms" << ms << "reuse" << hit
                         << "decoded blocks in memory" << cache.loaded.size();
                 stats.report(ms);
-                if (hit != (i >= 2) || (hit && (stats.blocks || stats.points)) || (!hit && !stats.points))
+                if (stats.points > stats.original ||
+                    (i == 0 && v.simplify && stats.points >= stats.original) || hit != (i >= 2) ||
+                    (hit && (stats.blocks || stats.points)) || (!hit && !stats.points))
                     return false;
             }
             if (i < 0)
@@ -502,12 +602,44 @@ int benchmark() {
             if (!map.active || map.places.isEmpty())
                 return false;
         }
+        if (world) {
+            // The final pan moves the centre 16 pixels east. Check both sides
+            // of the date line (Viti Levu and Savai'i), not just colour counts.
+            auto water = [&](double x, double y) {
+                const int px = qRound(w / 2 - 16 + (x - lon) * w / span);
+                const int py = qRound(h / 2 + (north(lat) - north(y)) * w / span);
+                return image.pixel(px, py) == qRgb(157, 205, 225);
+            };
+            if (area == "Fiji" && (water(178, -17.8) || water(187.55, -13.6) || !water(180, -19)))
+                return false;
+            if (area == "NewYork" && (water(-74.2, 40.9) || !water(-73.6, 40.35)))
+                return false;
+            if (area == "World" &&
+                (water(-60, -8) || water(20, 21) || water(100, 40) || water(134, -23) || !water(-34, 3)))
+                return false;
+            // A blank background must not pass.
+            int waterPixels = 0, landPixels = 0;
+            for (int y = 0; y < h; y += 8)
+                for (int x = 0; x < w; x += 8) {
+                    auto color = image.pixel(x, y);
+                    waterPixels += color == qRgb(157, 205, 225);
+                    landPixels += color == qRgb(239, 234, 213);
+                }
+            if (!waterPixels || !landPixels)
+                return false;
+        }
         if (zoom)
             return hits == 2;
         qInfo().noquote() << area << "| first (ms)" << first << "| pan avg (ms)" << sum / 5 << "| reuse"
                           << hits << "/ 5";
         return hits == 5;
     };
+    if (world)
+        return run("World", 0, 0, 350) && run("NewYork", -74, 40.7, 5) && run("Sydney", 151, -34, 8) &&
+                       run("CapeTown", 18, -34, 12) && run("Fiji", 180, -17, 30) &&
+                       run("Tokyo", 139.7, 35.6, 6) && run("Brazil", -43, -23, 10)
+                   ? 0
+                   : 1;
     return run("Nederland", 5.33, 52.17, 10.2) && run("IJsselmeer", 5.4, 52.75, 2.8) &&
                    run("Lelystad", 5.36, 52.51, .32) && run("Rotterdam", 4.25, 51.93, .6) &&
                    run("Zoom", 5.4, 52.75, 2.8, true)

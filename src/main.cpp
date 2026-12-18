@@ -72,6 +72,7 @@ int main (int argc, char *argv[])
     QCoreApplication::setApplicationName("MyGrib");
     QCoreApplication::setApplicationVersion(Version::getVersion());
     if (app.arguments().contains("--benchmark-nl")) return OfflineNL::benchmark();
+    if (app.arguments().contains("--benchmark-world")) return OfflineNL::benchmark(true);
     if (app.arguments().contains("--version")) {
         qInfo().noquote() << Version::getShortName() << Version::getDate() << Version::runtimeInfo();
         return 0;
@@ -482,21 +483,24 @@ int main (int argc, char *argv[])
                     auto *buildings = bar->menuMap->findChild<QAction *>("marineBuildings");
                     auto *layers = bar->menuMap->findChild<QMenu *>("marineLayers");
                     ok = ok && buildings && layers;
-                    if (buildings && layers) {
+                    auto *simplify = bar->menuMap->findChild<QAction *>("offlineSimplify");
+                    ok = ok && simplify && styleSelect->findData("offlineWorld") >= 0;
+                    if (buildings && layers && simplify) {
                         const int original = styleSelect->currentIndex();
                         const bool rivers = bar->acMap_Rivers->isChecked();
                         const bool built = buildings->isChecked();
                         auto *quality = bar->acMap_GroupQuality->checkedAction();
                         const bool highRes = bar->acMap_Quality5->isEnabled();
                         // Check the initial menu before any user interaction.
-                        for (int step = 0; step < 3; ++step) {
-                            styleSelect->setCurrentIndex((original + step) % 3);
+                        for (int step = 0; step < styleSelect->count(); ++step) {
+                            styleSelect->setCurrentIndex((original + step) % styleSelect->count());
                             const bool marine = styleSelect->currentData() != "classic";
                             const bool online = styleSelect->currentData() == "marine";
                             ok = ok && bar->menuQuality->isEnabled() == !marine
                                 && layers->isEnabled() == online;
                             ok = ok && bar->menuQuality->menuAction()->isEnabled() == !marine
                                 && bar->acMap_Rivers->isEnabled() == !marine
+                                && simplify->isEnabled() == (styleSelect->currentData() == "offlineNL")
                                 && buildings->isEnabled() == marine
                                 && layers->menuAction()->isEnabled() == online
                                 && shadow->isEnabled() && bar->acMap_CountriesBorders->isEnabled()
@@ -558,7 +562,7 @@ int main (int argc, char *argv[])
                     const int originalStyle = styleSelect->currentIndex();
                     // Exercise the half-pixel offset when the canvas and window have opposite parity.
                     terrain->setFixedSize(901 - (win->width() % 2), 501 - (win->height() % 2));
-                    for (int style : {0, 1, 2}) {
+                    for (int style : {0, 1, 2, 3}) {
                         styleSelect->setCurrentIndex(style);
                         styleSelect->activated(style);
                         auto *initial = terrain->getProjection();
@@ -578,12 +582,12 @@ int main (int argc, char *argv[])
                             p->screen2map(cx, cy, &lon, &lat);
                             int i, j;
                             p->map2screen(5.54, 52.64, &i, &j);
-                            if (style == 2) {
+                            if (style >= 2) {
                                 MarineMap offline;
                                 QImage testMap(p->getW(), p->getH(), QImage::Format_RGB32);
                                 QPainter painter(&testMap);
                                 if (!offline.render(p, painter, Qt::white, Qt::blue) || offline.places.isEmpty()) {
-                                    qCritical() << "Offline NL failed" << entry.first->text();
+                                    qCritical() << "Offline map failed" << entry.first->text();
                                     ok = false;
                                 }
                             }

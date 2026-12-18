@@ -874,9 +874,10 @@ void MainWindow::createToolBar ()
     mapStyleSelect->addItem(nl ? "Klassiek" : "Classic","classic");
     mapStyleSelect->addItem(nl ? "Maritiem" : "Maritime","marine");
     mapStyleSelect->addItem("Offline NL","offlineNL");
+    mapStyleSelect->addItem(nl ? "Offline wereld" : "Offline world","offlineWorld");
     mapStyleSelect->setCurrentIndex(qMax(0,mapStyleSelect->findData(Util::getSetting("baseMap","classic"))));
-    mapStyleSelect->setToolTip(nl ? "Maritiem laadt kaartdelen via OpenFreeMap. Extra lagen staan in het kaartmenu."
-                                 : "Maritime loads tiles from OpenFreeMap. See the map menu for additional layers.");
+    mapStyleSelect->setToolTip(nl ? "Offline NL biedt lokaal detail. Offline wereld is een overzichtskaart. Maritiem gebruikt OpenFreeMap."
+                                 : "Offline NL offers local detail. Offline world is an overview. Maritime uses OpenFreeMap.");
     auto *styles = menuBar->menuMap->addMenu(nl ? "Windstijl" : "Wind style");
     auto *styleGroup = new QActionGroup(styles);
     for (int i=0;i<3;++i) {
@@ -914,6 +915,14 @@ void MainWindow::createToolBar ()
         Util::setSetting("marineBuildings", on);
         terre->updateGraphicsParameters();
     });
+    auto *simplify = menuBar->menuMap->addAction(nl ? "Contouren vereenvoudigen" : "Simplify outlines");
+    simplify->setObjectName("offlineSimplify");
+    simplify->setCheckable(true);
+    simplify->setChecked(Util::getSetting("offlineSimplify", true).toBool());
+    connect(simplify, &QAction::toggled, this, [this](bool on) {
+        Util::setSetting("offlineSimplify", on);
+        terre->updateGraphicsParameters();
+    });
     auto *layers = menuBar->menuMap->addMenu(nl ? "Maritieme lagen" : "Maritime layers");
     layers->setObjectName("marineLayers");
     auto addLayer = [this,layers](QString title,QString key) {
@@ -934,7 +943,7 @@ void MainWindow::createToolBar ()
     });
     // Disable the submenu as a unit so missing resolution files stay disabled.
     const auto riverHint = menuBar->acMap_Rivers->statusTip();
-    const auto updateMapOptions = [this,layers,buildings,nl,riverHint] {
+    const auto updateMapOptions = [this,layers,buildings,simplify,nl,riverHint] {
         const bool marine = mapStyleSelect->currentData() != "classic";
         const bool online = mapStyleSelect->currentData() == "marine";
         const auto available = [](QAction *action, bool enabled, const QString &hint, const QString &normal = {}) {
@@ -947,6 +956,8 @@ void MainWindow::createToolBar ()
         menuBar->menuQuality->menuAction()->setStatusTip(marine ? classicOnly : QString());
         available(menuBar->acMap_Rivers, !marine, classicOnly, riverHint);
         available(buildings, marine, marineOnly);
+        available(simplify, mapStyleSelect->currentData() == "offlineNL",
+                  nl ? "Alleen beschikbaar bij Offline NL" : "Available only on Offline NL");
         layers->setEnabled(online);
         layers->menuAction()->setStatusTip(online ? QString() : marineOnly);
     };

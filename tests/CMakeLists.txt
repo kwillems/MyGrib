@@ -136,3 +136,9 @@ set_tests_properties(map_credits PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscre
 add_test(NAME offline_nl COMMAND MyGrib --benchmark-nl)
 set_tests_properties(offline_nl PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+add_test(NAME offline_world COMMAND MyGrib --benchmark-world)
+set_tests_properties(offline_world PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+add_test(NAME offline_nl_original COMMAND MyGrib --benchmark-nl --original-contours)
+set_tests_properties(offline_nl_original PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)

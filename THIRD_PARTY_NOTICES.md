@@ -141,3 +141,11 @@ downloaded on 18 December 2026. The database includes selected water, coast,
 land use, harbour features and place labels, with simplified overview levels.
 The sea polygon is closed artificially at the edges of the extract.
 Coverage outside the European Netherlands is incomplete. Do not use for navigation.
+
+## Offline world
+
+`data/maps/World.idx` is made with [Natural Earth](https://www.naturalearthdata.com/),
+public domain data at 1:10 million scale. It contains land, lakes, urban areas
+and populated places. The three levels are clipped to 10-degree cells. This is
+a generalised overview, unsuitable for navigation or harbour approaches.
+The map does not show all channels, islands or waterways.

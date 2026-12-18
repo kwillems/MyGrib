@@ -174,8 +174,9 @@ bool MarineMap::render(Projection *proj, QPainter &p, QColor land, QColor sea) {
 // Collect tiles and settings on the GUI thread. Painting only uses snapshots.
 MarineMap::Paint MarineMap::prepare(Projection *proj, qreal ratio, QColor land, QColor sea) {
     *this = MarineMap{};
-    if (QThread::currentThread() == qApp->thread() && Util::getSetting("baseMap","classic").toString() == "offlineNL") {
-        credit = "Offline NL · Klassiek / Classic";
+    const auto style = Util::getSetting("baseMap","classic").toString();
+    if (QThread::currentThread() == qApp->thread() && (style == "offlineNL" || style == "offlineWorld")) {
+        credit = "Offline · Klassiek / Classic";
         return OfflineNL::prepare(proj, ratio, land, sea);
     }
     if (Util::getSetting("baseMap", "classic").toString() != "marine")

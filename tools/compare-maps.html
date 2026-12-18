@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyGrib · Kaarten vergelijken</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:2vw;max-width:1800px;font:16px system-ui;color:#183748;background:#f2f6f7}
+header,footer,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:23px;margin:0 auto 0 0}select,button{padding:9px 14px;border:1px solid #9bbabe;border-radius:8px;font:inherit;color:inherit;background:white}
+#canvas{overflow:auto;max-height:73vh;margin:16px 0;border-radius:8px}
+#map{position:relative;width:100%;aspect-ratio:4312/2140}
+img{position:absolute;width:100%;height:100%;inset:0}
+#after{clip-path:inset(0 0 0 var(--x))}
+#divider{position:absolute;left:var(--x);height:100%;border-left:2px solid #103849;box-shadow:1px 0 white}
+input{flex:1;accent-color:#007d84}footer{margin-top:22px;font-size:14px}a{color:#006774} [hidden]{display:none}
+</style>
+<header><h1>MyGrib · Offline kaarten</h1>
+<select id="area" aria-label="Kaartgebied">
+<optgroup label="Nederland">
+<option value="Zoom-0">IJsselmeer · eerste zoomstap</option>
+<option value="Zoom-1">IJsselmeer · tweede zoomstap</option>
+<option value="IJsselmeer-4">IJsselmeer · overzicht</option>
+<option value="Lelystad-4">Lelystad</option><option value="Rotterdam-4">Rotterdam</option><option value="Nederland-4">Nederland</option>
+</optgroup><optgroup label="Wereld">
+<option value="world-World-4">Wereld</option><option value="world-NewYork-4">New York</option><option value="world-CapeTown-4">Kaapstad</option><option value="world-Sydney-4">Sydney</option><option value="world-Fiji-4">Fiji · datumgrens</option><option value="world-Tokyo-4">Tokio</option><option value="world-Brazil-4">Rio de Janeiro</option>
+</optgroup></select><button id="scale">Ware grootte</button></header>
+<div id="canvas"><div id="map"><img id="before" alt="Oorspronkelijke kaart"><img id="after" alt="Vereenvoudigde kaart"><div id="divider"></div></div></div>
+<div class="row" id="controls"><span>Origineel</span><input id="slide" aria-label="Positie scheidslijn" type="range" min="0" max="100" value="50"><span>Vereenvoudigd</span></div>
+<p id="source"></p>
+<footer>Alleen de achtergrondkaart · 4312 × 2140 · Niet voor navigatie
+<a href="origineel.txt">Meting origineel</a><a href="vereenvoudigd.txt">Meting vereenvoudigd</a><a href="wereld.txt">Meting wereld</a></footer>
+<script>
+const el=id=>document.getElementById(id);
+function choose(){
+ const key=el('area').value, world=key.startsWith('world-');
+ el('before').src=(world?'':'original-')+key+'.png';
+ for(const id of ['after','divider','controls'])el(id).hidden=world;
+ if(!world)el('after').src='simplified-'+key+'.png';
+ el('source').textContent=world?'Natural Earth · wereldkaart 1 op 10 miljoen, zonder havendetail':'© OpenStreetMap contributors · Schuif de scheidslijn om de contouren te vergelijken.';
+}
+function split(){el('map').style.setProperty('--x',el('slide').value+'%')}
+el('area').onchange=choose;el('slide').oninput=split;
+el('scale').onclick=()=>{
+ const full=el('map').style.width!=='4312px';
+ el('map').style.width=full?'4312px':'100%';
+ el('scale').textContent=full?'Passend maken':'Ware grootte';
+ for(const axis of ['Width','Height'])el('canvas')[axis==='Width'?'scrollLeft':'scrollTop']=(el('canvas')['scroll'+axis]-el('canvas')['client'+axis])/2;
+};
+choose();split();
+</script></html>

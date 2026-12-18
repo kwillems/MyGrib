@@ -4,5 +4,5 @@
 
 namespace OfflineNL {
 MarineMap::Paint prepare(Projection *, qreal, QColor, QColor);
-int benchmark();
+int benchmark(bool world=false);
 } // namespace OfflineNL

@@ -78,6 +78,8 @@ void MapCredits::arrange()
         text="OpenFreeMap · "+text+" · "+link("https://www.openstreetmap.org/copyright","© OpenStreetMap contributors",dark);
     if (layers.startsWith(" · Offline NL"))
         text=link("https://www.openstreetmap.org/copyright","© OpenStreetMap contributors",dark);
+    if (layers.startsWith(" · Offline World"))
+        text=link("https://www.naturalearthdata.com/","Natural Earth",dark);
     label->setText(text+layers.toHtmlEscaped());
     label->setWordWrap(false);
     const int preferred=label->sizeHint().width()+44;
@@ -137,6 +139,8 @@ void MapCredits::showSources()
                 " · IJsselmeer area, 2022<br>Bed elevation relative to NAP</p><b>Not for navigation</b>");
     if (layers.startsWith(" · Offline NL"))
         text="<h3>Offline NL</h3>"+ref("https://www.openstreetmap.org/copyright","© OpenStreetMap contributors")+" · "+ref("https://opendatacommons.org/licenses/odbl/1-0/","ODbL")+"<p>Geofabrik · 2026-12-18</p>"+(nl ? "Alleen Nederland. Niet voor navigatie." : "Netherlands only. Not for navigation.");
+    if (layers.startsWith(" · Offline World"))
+        text=ref("https://www.naturalearthdata.com/","Natural Earth") + (nl ? "<p>Wereldkaart 1 op 10 miljoen. Geen havendetails. Niet voor navigatie.</p>" : "<p>World overview 1 to 10 million. No harbour detail. Not for navigation.</p>");
     body->setText(text);
     layout->addWidget(body);
     auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close);
