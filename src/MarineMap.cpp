@@ -286,19 +286,20 @@ MarineMap::Paint MarineMap::prepare(Projection *proj, qreal ratio, QColor land, 
     }
     hasDepth = hasDepth && !missingDepth;
     active = true;
-    credit = "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · openstreetmap.org/copyright";
+    credit = "OpenFreeMap · © OpenMapTiles.org · © OpenStreetMap contributors · openstreetmap.org/copyright";
     if (z != desired)
-        credit += nl ? " · Overzicht" : " · Overview";
+        layerCredit += nl ? " · Overzicht" : " · Overview";
     if (hasMarks)
-        credit += " · OpenSeaMap";
+        layerCredit += " · OpenSeaMap";
     if (hasDepth)
-        credit += nl ? " · RWS 2022 bodem t.o.v. NAP" : " · RWS 2022 bed vs NAP";
+        layerCredit += nl ? " · RWS 2022 bodem t.o.v. NAP" : " · RWS 2022 bed vs NAP";
     if (marks && !hasMarks)
-        credit += nl ? " · Geen zeetekens" : " · No seamarks";
+        layerCredit += nl ? " · Geen zeetekens" : " · No seamarks";
     if (depth && !hasDepth)
-        credit += nl ? " · Geen bodemlaag" : " · No bed layer";
+        layerCredit += nl ? " · Geen bodemlaag" : " · No bed layer";
     if (marks || depth)
-        credit += nl ? " · Niet voor navigatie" : " · Not for navigation";
+        layerCredit += nl ? " · Niet voor navigatie" : " · Not for navigation";
+    credit += layerCredit;
     const bool dark = MapTheme::dark();
     const bool buildings = Util::getSetting("marineBuildings", true).toBool();
     return [=, cells = std::move(cells), xs = std::move(xs), ys = std::move(ys)]
@@ -349,7 +350,7 @@ MarineMap::Paint MarineMap::prepare(Projection *proj, qreal ratio, QColor land, 
     };
 }
 
-QRegion MarineMap::overlay(QPainter &p, QRegion avoid) const {
+QRegion MarineMap::overlay(QPainter &p, QRegion avoid, bool interactive) const {
     if (credit.isEmpty())
         return avoid;
     p.save();
@@ -361,18 +362,21 @@ QRegion MarineMap::overlay(QPainter &p, QRegion avoid) const {
     p.setFont(font);
     const qreal ratio = p.device()->devicePixelRatioF();
     const int w = qRound(p.device()->width()/ratio), h = qRound(p.device()->height()/ratio);
-    QRect box = p.fontMetrics()
-                    .boundingRect(QRect(0, 0, qMax(80, w - 36), h), Qt::TextWordWrap, credit)
-                    .adjusted(-6, -3, 6, 3);
-    box.moveTopLeft(QPoint(12, h - box.height() - 10));
-    while (box.top() > 6 && avoid.intersects(box))
-        box.translate(0, -6);
-    if (box.top() < 6)
-        box.moveTop(qMax(0, h - box.height() - 108));
-    p.fillRect(box, QColor(11, 35, 52, 215));
-    p.setPen(Qt::white);
-    p.drawText(box.adjusted(6, 3, -6, -3), Qt::TextWordWrap, credit);
-    avoid += box;
+    // Exports have no interactive widget. Keep the complete attribution in the image.
+    if (!interactive || !active) {
+        QRect box = p.fontMetrics()
+                        .boundingRect(QRect(0, 0, qMax(80, w - 36), h), Qt::TextWordWrap, credit)
+                        .adjusted(-6, -3, 6, 3);
+        box.moveTopLeft(QPoint(12, h - box.height() - 10));
+        while (box.top() > 6 && avoid.intersects(box))
+            box.translate(0, -6);
+        if (box.top() < 6)
+            box.moveTop(qMax(0, h - box.height() - 108));
+        p.fillRect(box, QColor(11, 35, 52, 215));
+        p.setPen(Qt::white);
+        p.drawText(box.adjusted(6, 3, -6, -3), Qt::TextWordWrap, credit);
+        avoid += box;
+    }
     if (active) {
         font.setItalic(true);
         font.setWeight(QFont::DemiBold);

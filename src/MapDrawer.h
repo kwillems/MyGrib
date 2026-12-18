@@ -104,6 +104,7 @@ friend class Terrain;	// TODO (or not) getters setters
 		
 		int   showCitiesNamesLevel;
         QRegion mapControls;
+        bool interactive = false;
 		bool  showCountriesNames;
 		bool  showCountriesBorders;
 		bool  showRivers;

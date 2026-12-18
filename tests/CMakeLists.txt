@@ -126,3 +126,9 @@ set_tests_properties(startup_ewam PROPERTIES FIXTURES_REQUIRED wave_file
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     ENVIRONMENT "HOME=${home};XDG_CONFIG_HOME=${home}/config;XDG_DATA_HOME=${home}/data;QT_QPA_PLATFORM=offscreen"
     TIMEOUT 30)
+
+add_executable(map_credits_test map_credits.cpp ../src/MapCredits.cpp)
+target_include_directories(map_credits_test PRIVATE ../src)
+target_link_libraries(map_credits_test PRIVATE Qt6::Widgets)
+add_test(NAME map_credits COMMAND map_credits_test)
+set_tests_properties(map_credits PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)

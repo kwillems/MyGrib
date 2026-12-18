@@ -186,6 +186,7 @@ private:
     QTimer      *timerZoomWheel;
     QTimer settleMap;
     QTimer windFrame;
+    class MapCredits *credits;
     QElapsedTimer frameClock;
     qint64 nextFrame = 0, lastPaint = 0;
     QThreadPool backgroundPool;

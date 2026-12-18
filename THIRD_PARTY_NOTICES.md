@@ -61,8 +61,11 @@ the selected providers. A local cache is for viewing recently visited areas.
 
 * [OpenFreeMap](https://openfreemap.org/), © [OpenMapTiles](https://openmaptiles.org/),
   data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
-  under the Open Database License (ODbL).
-* [OpenSeaMap](https://www.openseamap.org/) seamark tiles, based on OpenStreetMap.
+  under the Open Database License (ODbL). MyGrib adapts the
+  [OpenMapTiles design](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md)
+  under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+* [OpenSeaMap](https://www.openseamap.org/) seamark tiles under
+  [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/), based on OpenStreetMap.
 * [Rijkswaterstaat](https://geo.rijkswaterstaat.nl/services/ogc/gdr/bodemhoogte_ijsselmeergebied/ows?service=WMS&request=GetCapabilities),
   Algemeen Dieptebestand IJsselmeergebied 2022, bed elevation relative to NAP.
 

@@ -35,6 +35,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QMessageBox>
 
 #include "Terrain.h"
+#include "MapCredits.h"
+#include "MapTheme.h"
 #include <cmath>
 #include "Orthodromie.h"
 #include "Font.h"
@@ -83,6 +85,8 @@ Terrain::Terrain (QWidget *parent, Projection *proj, std::shared_ptr<GshhsReader
     
 	//---------------------------------------------------
 	drawer = new MapDrawer(gshhsReader);
+    drawer->interactive = true;
+    credits = new MapCredits(this);
     connect(MarineMap::updates(), &QTimer::timeout, this, [this] {
         if (Util::getSetting("baseMap","classic").toString() != "marine") return;
         if (buildingMap) {
@@ -1487,6 +1491,9 @@ void Terrain::paintEvent(QPaintEvent *)
         }
 	}
     
+    if (drawer->marine.active || !credits->isHidden())
+        credits->sync(drawer->marine,MapTheme::dark(),credits->isHidden() ? controls :
+                      controls.subtracted(credits->geometry()));
     if (mustShowSpecialZone) {
 		if (specialZoneX0!=specialZoneX1 && specialZoneY0!=specialZoneY1) {
 			pnt.setPen(QColor(Qt::white));

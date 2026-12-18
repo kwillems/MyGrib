@@ -533,7 +533,7 @@ void MapDrawer::draw_Map_Foreground(QPainter &pnt, Projection *proj, const Gridd
 			gshhsReader.get()->drawRivers(pnt, proj);
 		}
 	}
-	const auto occupied = marine.overlay(pnt,mapControls);
+	const auto occupied = marine.overlay(pnt,mapControls,interactive);
 	if (showLonLatGrid) {
 		LonLatGrid gr;
 		gr.drawLonLatGrid(pnt, proj);

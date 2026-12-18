@@ -82,6 +82,10 @@ De waarden en de rasterresolutie van het GRIB-bestand blijven gelijk.
 ### Maritieme kaart (proefversie)
 
 De maritieme vectorkaart gebruikt gegevens van [OpenFreeMap](https://openfreemap.org/).
+Linksonder opent **ⓘ** de kaartbronnen en licenties. Na vijf seconden
+klapt de bronvermelding in. OpenMapTiles.org en eventuele laagmeldingen
+blijven zichtbaar. Bij afbeeldingsexport blijft de volledige vermelding staan.
+
 Zoom met het muiswiel in op de plek onder de aanwijzer. Via **Kaart** kun
 je **Bebouwing** en **Kustschaduw** afzonderlijk aan- en uitzetten.
 

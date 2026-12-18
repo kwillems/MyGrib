@@ -79,6 +79,10 @@ grid resolution in the GRIB file stay the same.
 ### Maritime map preview
 
 The Maritime vector map uses data from [OpenFreeMap](https://openfreemap.org/).
+Select **ⓘ** at the bottom left for map sources and licences. After five seconds
+the credit shrinks to OpenMapTiles.org and any layer notices. Exported images
+retain the full attribution.
+
 Use the scroll wheel to zoom around the pointer. In **Earth**, toggle
 **Built-up areas** and **Coastal shadow** independently.
 
