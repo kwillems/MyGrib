@@ -10,6 +10,10 @@
 
 namespace {
 bool dutch() { return QLocale().language()==QLocale::Dutch; }
+bool regional(const QString &layers)
+{
+    return layers.startsWith(" · Offline ") && !layers.startsWith(" · Offline World");
+}
 QString link(const QString &url, const QString &name, bool dark)
 {
     return QString("<a style='color:%1' href='%2'>%3</a>")
@@ -76,7 +80,7 @@ void MapCredits::arrange()
     QString text=link("https://openmaptiles.org/","© OpenMapTiles.org",dark);
     if (intro.isActive())
         text="OpenFreeMap · "+text+" · "+link("https://www.openstreetmap.org/copyright","© OpenStreetMap contributors",dark);
-    if (layers.startsWith(" · Offline NL"))
+    if (regional(layers))
         text=link("https://www.openstreetmap.org/copyright","© OpenStreetMap contributors",dark);
     if (layers.startsWith(" · Offline World"))
         text=link("https://www.naturalearthdata.com/","Natural Earth",dark);
@@ -137,8 +141,20 @@ void MapCredits::showSources()
           ref("https://geo.rijkswaterstaat.nl/services/ogc/gdr/bodemhoogte_ijsselmeergebied/ows?service=WMS&request=GetCapabilities","Rijkswaterstaat")+
           (nl ? " · IJsselmeergebied, 2022<br>Bodemhoogte ten opzichte van NAP</p><b>Niet voor navigatie</b>" :
                 " · IJsselmeer area, 2022<br>Bed elevation relative to NAP</p><b>Not for navigation</b>");
-    if (layers.startsWith(" · Offline NL"))
-        text="<h3>Offline NL</h3>"+ref("https://www.openstreetmap.org/copyright","© OpenStreetMap contributors")+" · "+ref("https://opendatacommons.org/licenses/odbl/1-0/","ODbL")+"<p>Geofabrik · 2026-12-18</p>"+(nl ? "Alleen Nederland. Niet voor navigatie." : "Netherlands only. Not for navigation.");
+    if (regional(layers)) {
+        const auto maps=layers.section(" · Auto",0,0).mid(QStringLiteral(" · Offline ").size());
+        text=nl ? "<h3>Offline detailkaarten</h3>" : "<h3>Offline detail maps</h3>";
+        text+=ref("https://www.openstreetmap.org/copyright","© OpenStreetMap contributors")
+             +" · "+ref("https://opendatacommons.org/licenses/odbl/1-0/","ODbL")
+             +"<p>Geofabrik · "+maps.toHtmlEscaped()+"</p>";
+        if (layers.contains(" · Auto"))
+            text+=nl ? "<p>Bij inzoomen verschijnt automatisch de beschikbare detailkaart.</p>"
+                     : "<p>Available regional detail appears automatically when zooming in.</p>";
+        if (layers.contains(" · Natural Earth"))
+            text+=ref("https://www.naturalearthdata.com/","Natural Earth")
+                 +(nl ? " · overzicht buiten het detailgebied" : " · overview outside the detail area");
+        text+=nl ? "<p>Niet voor navigatie.</p>" : "<p>Not for navigation.</p>";
+    }
     if (layers.startsWith(" · Offline World"))
         text=ref("https://www.naturalearthdata.com/","Natural Earth") + (nl ? "<p>Wereldkaart 1 op 10 miljoen. Geen havendetails. Niet voor navigatie.</p>" : "<p>World overview 1 to 10 million. No harbour detail. Not for navigation.</p>");
     body->setText(text);

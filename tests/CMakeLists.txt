@@ -142,3 +142,6 @@ set_tests_properties(offline_world PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURC
 add_test(NAME offline_nl_original COMMAND MyGrib --benchmark-nl --original-contours)
 set_tests_properties(offline_nl_original PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)
+add_test(NAME offline_auto COMMAND MyGrib --check-offline-auto)
+set_tests_properties(offline_auto PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)

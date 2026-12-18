@@ -50,6 +50,25 @@ int main(int argc,char **argv)
     });
     button->click();
     CHECK(opened);
+    state.layerCredit=" · Offline NL · 2026-12-18 · Auto · Natural Earth";
+    credits.sync(state,true,timeline);
+    CHECK(label->text().contains("OpenStreetMap") && label->text().contains("Natural Earth")
+          && !label->text().contains("OpenMapTiles"));
+    opened=false;
+    QTimer::singleShot(0,[&] {
+        auto *dialog=qobject_cast<QDialog *>(app.activeModalWidget());
+        if (!dialog) return;
+        auto *body=dialog->findChild<QLabel *>();
+        opened=body && body->text().contains("openstreetmap.org/copyright")
+               && body->text().contains("Geofabrik · NL · 2026-12-18")
+               && body->text().contains("naturalearthdata.com") && !body->text().contains("OpenFreeMap");
+        dialog->accept();
+    });
+    button->click();
+    CHECK(opened);
+    state.layerCredit=" · Offline World";
+    credits.sync(state,true,timeline);
+    CHECK(label->text().contains("Natural Earth") && !label->text().contains("OpenStreetMap"));
     state.active=false;
     credits.sync(state,false,timeline);
     CHECK(credits.isHidden());

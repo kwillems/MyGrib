@@ -140,6 +140,9 @@ Source material comes from the [Geofabrik Netherlands extract](https://download.
 downloaded on 18 December 2026. The database includes selected water, coast,
 land use, harbour features and place labels, with simplified overview levels.
 The sea polygon is closed artificially at the edges of the extract.
+The simplified coverage outline in `src/NetherlandsCoverage.h` is derived from
+[Geofabrik’s Netherlands polygon](https://download.geofabrik.de/europe/netherlands.poly)
+and is included under the same ODbL terms. See [offline map notes](tools/README.md).
 Coverage outside the European Netherlands is incomplete. Do not use for navigation.
 
 ## Offline world

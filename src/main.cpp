@@ -71,6 +71,7 @@ int main (int argc, char *argv[])
     QCoreApplication::setOrganizationDomain("opengribs.org");
     QCoreApplication::setApplicationName("MyGrib");
     QCoreApplication::setApplicationVersion(Version::getVersion());
+    if (app.arguments().contains("--check-offline-auto")) return OfflineNL::checkTransitions() ? 0 : 1;
     if (app.arguments().contains("--benchmark-nl")) return OfflineNL::benchmark();
     if (app.arguments().contains("--benchmark-world")) return OfflineNL::benchmark(true);
     if (app.arguments().contains("--version")) {
@@ -500,7 +501,7 @@ int main (int argc, char *argv[])
                                 && layers->isEnabled() == online;
                             ok = ok && bar->menuQuality->menuAction()->isEnabled() == !marine
                                 && bar->acMap_Rivers->isEnabled() == !marine
-                                && simplify->isEnabled() == (styleSelect->currentData() == "offlineNL")
+                                && simplify->isEnabled() == (marine && !online)
                                 && buildings->isEnabled() == marine
                                 && layers->menuAction()->isEnabled() == online
                                 && shadow->isEnabled() && bar->acMap_CountriesBorders->isEnabled()
@@ -586,7 +587,9 @@ int main (int argc, char *argv[])
                                 MarineMap offline;
                                 QImage testMap(p->getW(), p->getH(), QImage::Format_RGB32);
                                 QPainter painter(&testMap);
-                                if (!offline.render(p, painter, Qt::white, Qt::blue) || offline.places.isEmpty()) {
+                                if (!offline.render(p, painter, Qt::white, Qt::blue) || offline.places.isEmpty()
+                                    || !offline.layerCredit.startsWith(" · Offline NL")
+                                    || offline.layerCredit.contains(" · Auto") != (style == 3)) {
                                     qCritical() << "Offline map failed" << entry.first->text();
                                     ok = false;
                                 }

@@ -876,8 +876,8 @@ void MainWindow::createToolBar ()
     mapStyleSelect->addItem("Offline NL","offlineNL");
     mapStyleSelect->addItem(nl ? "Offline wereld" : "Offline world","offlineWorld");
     mapStyleSelect->setCurrentIndex(qMax(0,mapStyleSelect->findData(Util::getSetting("baseMap","classic"))));
-    mapStyleSelect->setToolTip(nl ? "Offline NL biedt lokaal detail. Offline wereld is een overzichtskaart. Maritiem gebruikt OpenFreeMap."
-                                 : "Offline NL offers local detail. Offline world is an overview. Maritime uses OpenFreeMap.");
+    mapStyleSelect->setToolTip(nl ? "Offline wereld toont bij inzoomen automatisch de beschikbare detailkaarten. Offline NL toont alleen Nederland. Maritiem gebruikt OpenFreeMap."
+                                 : "Offline world automatically shows available detail maps as you zoom in. Offline NL shows the Netherlands only. Maritime uses OpenFreeMap.");
     auto *styles = menuBar->menuMap->addMenu(nl ? "Windstijl" : "Wind style");
     auto *styleGroup = new QActionGroup(styles);
     for (int i=0;i<3;++i) {
@@ -956,8 +956,9 @@ void MainWindow::createToolBar ()
         menuBar->menuQuality->menuAction()->setStatusTip(marine ? classicOnly : QString());
         available(menuBar->acMap_Rivers, !marine, classicOnly, riverHint);
         available(buildings, marine, marineOnly);
-        available(simplify, mapStyleSelect->currentData() == "offlineNL",
-                  nl ? "Alleen beschikbaar bij Offline NL" : "Available only on Offline NL");
+        available(simplify, marine && !online,
+                  nl ? "Alleen voor offline kaarten" : "Offline maps only",
+                  nl ? "Geldt voor regionale detailkaarten" : "Applies to regional detail maps");
         layers->setEnabled(online);
         layers->menuAction()->setStatusTip(online ? QString() : marineOnly);
     };

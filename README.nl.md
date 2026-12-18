@@ -57,9 +57,9 @@ oorspronkelijke makers en andere bijdragers.
 
 ### Kaartstijl en projectie
 
-*De nieuwe standaardprojectie en de grijze menuopties zitten nog niet in de download van 1.0.0-beta.2.*
+*De offline kaarten, de nieuwe standaardprojectie en de grijze menuopties zitten nog niet in de download van 1.0.0-beta.2.*
 
-Kies rechtsboven onder de themakeuze **Klassiek** of **Maritiem**.
+Kies rechtsboven onder de themakeuze een kaartstijl.
 In het menu **Kaart** zijn opties die niet bij de gekozen kaart passen
 grijs. Als je terugschakelt, blijven je keuzes behouden.
 
@@ -67,9 +67,18 @@ grijs. Als je terugschakelt, blijven je keuzes behouden.
 | --- | --- |
 | Klassiek | **Kaartkwaliteit** en **Rivieren**. Resolutie 4 (200 m) en 5 (100 m) vereisen de [extra kustlijnbestanden](INSTALL.md#apple-silicon). |
 | Maritiem | **Bebouwing** en **Maritieme lagen**. Het detailniveau verandert met het zoomniveau. |
+| Offline wereld | Wereldkaart met automatisch Nederlands detail bij inzoomen. |
+| Offline NL | Rechtstreeks naar de Nederlandse detailkaart. |
+
+Kies **Offline wereld** en zoom bijvoorbeeld in op het IJsselmeer. Zodra je
+**Offline NL** en **Auto** linksonder ziet, gebruikt MyGrib de lokale detailkaart.
+Buiten de dekking en bij uitzoomen zie je weer het overzicht van Natural Earth.
+Beide bestanden staan in de app. Je hebt hiervoor geen internetverbinding nodig.
+**Kaart → Contouren vereenvoudigen** geldt ook voor automatisch getoond detail.
+De offline kaarten zijn experimenteel en ongeschikt voor navigatie.
 
 Via **Kaart → Projectie** kies je hoe MyGrib de aarde op het scherm
-afbeeldt. Beide kaartstijlen gebruiken standaard **Mercator**, tenzij je
+afbeeldt. Alle kaartstijlen gebruiken standaard **Mercator**, tenzij je
 al een andere projectie hebt gekozen. De andere opties zijn **Miller**,
 **Centrale cilinderprojectie**, **Equidistante cilinderprojectie**
 (Plate Carrée) en **Klassiek (ZyGrib)**. Ook op de maritieme kaart kun

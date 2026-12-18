@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "OfflineNL.h"
 #include "MapTheme.h"
+#include "NetherlandsCoverage.h"
 #include "Projection.h"
 #include <QApplication>
 #include <QCryptographicHash>
@@ -33,8 +34,22 @@ struct Feature {
     QVector<QPolygonF> rings;
 };
 double north(double lat) { return qRadiansToDegrees(std::asinh(std::tan(qDegreesToRadians(lat)))); }
-QString path(bool world = false) {
-    const QString suffix = world ? "data/maps/World.idx" : "data/maps/Nederland.idx";
+// Keep the trusted index and its footprint together. The world overview
+// has different geometry conventions from the regional OSM packages.
+struct Package {
+    const char *file;
+    int count;
+    qint64 end;
+    const char *digest;
+    const char *label;
+};
+constexpr Package overview{"World.idx", 1387, 10991724,
+                           "f35bf4e9a36ea5282b7412c906a8b990c5dd6283b2659bc53f213a4be88fe513", "World"};
+constexpr Package nederland{"Nederland.idx", 8309, 87160912,
+                            "6bd6b0e69049b09644691a7d81e261bb6c9afdfb6d17455b8926a0113887d4b0",
+                            "NL · 2026-12-18"};
+QString path(const Package &package) {
+    const QString suffix = QStringLiteral("data/maps/") + package.file;
     for (const auto &file :
          QStringList{QCoreApplication::applicationDirPath() + "/../Resources/" + suffix,
                      Util::pathData() + suffix, suffix})
@@ -188,7 +203,7 @@ struct Cache : Frame {
     std::array<Frame, 2> history;
     QThreadPool pool;
     Cache() { pool.setMaxThreadCount(qBound(1, QThread::idealThreadCount() - 1, 5)); }
-    bool open(const QString &name, bool world = false) {
+    bool open(const QString &name, const Package &package) {
         if (!index.isEmpty() && filename == name)
             return true;
         index.clear();
@@ -196,8 +211,8 @@ struct Cache : Frame {
         static_cast<Frame &>(*this) = {};
         history = {};
         QFile f(name);
-        const int count = world ? 1387 : 8309, header = 8 + count * sizeof(Block);
-        const qint64 end = world ? 10991724 : 87160912;
+        const int count = package.count, header = 8 + count * sizeof(Block);
+        const qint64 end = package.end;
         if (!f.open(QIODevice::ReadOnly) || f.size() != end + count * 32)
             return false;
         const auto data = f.read(header);
@@ -205,8 +220,7 @@ struct Cache : Frame {
             return false;
         checksums = f.read(count * 32);
         if (QCryptographicHash::hash(data + checksums, QCryptographicHash::Sha256).toHex() !=
-            (world ? "f35bf4e9a36ea5282b7412c906a8b990c5dd6283b2659bc53f213a4be88fe513"
-                   : "6bd6b0e69049b09644691a7d81e261bb6c9afdfb6d17455b8926a0113887d4b0"))
+            package.digest)
             return false;
         filename = name;
         index.resize(count);
@@ -413,10 +427,10 @@ struct Cache : Frame {
                 clock.nsecsElapsed() - stats->select - stats->load - stats->project - stats->draw;
         return true;
     }
-    bool paint(const View &v, const QString &name, QPainter &p, MarineMap &m, bool &hit,
-               ZoomTime *stats = nullptr) {
+    bool paint(const View &v, const Package &package, const QString &name, QPainter &p, MarineMap &m,
+               bool &hit, ZoomTime *stats = nullptr) {
         QMutexLocker guard(&lock);
-        if (!open(name, v.world))
+        if (!open(name, package))
             return false;
         QPoint offset;
         auto &current = static_cast<Frame &>(*this);
@@ -455,12 +469,114 @@ struct Cache : Frame {
                     m.places[it.key()].append({pt, label.second});
             }
         m.active = true;
-        m.layerCredit = " · Offline NL · 2026-12-18";
-        m.credit = "© OpenStreetMap contributors · openstreetmap.org/copyright" + m.layerCredit;
-        if (v.world) {
-            m.layerCredit = " · Offline World";
-            m.credit = "Natural Earth" + m.layerCredit;
+        m.layerCredit = QStringLiteral(" · Offline ") + package.label;
+        m.credit =
+            (v.world ? "Natural Earth" : "© OpenStreetMap contributors · openstreetmap.org/copyright") +
+            m.layerCredit;
+        return true;
+    }
+};
+struct Region {
+    const Package *package;
+    double maxWidth, maxHeight;
+    QPolygonF boundary; // Longitude, latitude. Excludes artificial sea closures.
+};
+struct Detail {
+    const Package *package;
+    QString filename;
+    QPainterPath clip;
+    bool full;
+};
+QList<Detail> detailsFor(const View &v) {
+    static const Region regions[] = {{&nederland, 6., 5., netherlandsCoverage()}};
+    // Use the visible geographic extent only, independent of pixel density
+    // and the spare margin rendered for panning.
+    const auto latitude = [](double y) {
+        return qRadiansToDegrees(std::atan(std::sinh(qDegreesToRadians(-y))));
+    };
+    // Include the far edges of the last pixel, also on very small canvases without a margin.
+    const auto farEdge = [&](const Axis &a) {
+        return v.pad ? a.values[a.values.size() - v.pad]
+                     : 2 * a.values.last() - a.values[a.values.size() - 2];
+    };
+    const QRectF extent(QPointF(v.x.values[v.pad], latitude(farEdge(v.y))),
+                        QPointF(farEdge(v.x), latitude(v.y.values[v.pad])));
+    QList<Detail> details;
+    for (const auto &region : regions) {
+        if (extent.width() > region.maxWidth || extent.height() > region.maxHeight ||
+            !region.boundary.boundingRect().intersects(extent))
+            continue;
+        QPainterPath coverage;
+        coverage.addPolygon(region.boundary);
+        if (!coverage.intersects(extent))
+            continue;
+        const auto name = path(*region.package);
+        if (name.isEmpty())
+            continue;
+        Detail d{region.package, name, {}, coverage.contains(extent)};
+        if (!d.full) {
+            // Clip in geographic space first. At harbour zoom the full
+            // footprint can exceed Qt's raster coordinate range.
+            QPainterPath window;
+            window.addRect(extent);
+            for (auto ring : coverage.intersected(window).toSubpathPolygons()) {
+                for (auto &point : ring)
+                    point = v.project({point.x(), north(point.y())}) - QPointF(v.pad, v.pad);
+                d.clip.addPolygon(ring);
+            }
+            if (d.clip.isEmpty())
+                continue;
         }
+        details.append(d);
+    }
+    return details;
+}
+
+struct Atlas {
+    Cache world, regional;
+    bool paint(const View &v, const QString &name, const QList<Detail> &details, bool simplify,
+               QPainter &p, MarineMap &m) {
+        bool hit = false;
+        if (!v.world)
+            return regional.paint(v, nederland, name, p, m, hit);
+        const auto drawWorld = [&] { return world.paint(v, overview, name, p, m, hit); };
+        // Most views need just one image. If a detail block fails verification
+        // the overview remains available, including for a fully covered view.
+        if (details.isEmpty())
+            return drawWorld();
+        const bool full = details.size() == 1 && details.first().full;
+        if (!full && !drawWorld())
+            return false;
+        View local = v;
+        local.world = false;
+        local.simplify = simplify;
+        QStringList labels;
+        for (const auto &detail : details) {
+            MarineMap layer;
+            p.save();
+            if (!detail.full)
+                p.setClipPath(detail.clip, Qt::IntersectClip);
+            const bool drawn = regional.paint(local, *detail.package, detail.filename, p, layer, hit);
+            p.restore();
+            if (!drawn)
+                continue;
+            // Keep each place name from the same source as its anchor pixel.
+            for (auto &group : m.places)
+                group.removeIf(
+                    [&](const auto &entry) { return detail.full || detail.clip.contains(entry.first); });
+            for (auto it = layer.places.cbegin(); it != layer.places.cend(); ++it)
+                for (const auto &entry : it.value())
+                    if (detail.full || detail.clip.contains(entry.first))
+                        m.places[it.key()].append(entry);
+            labels.append(detail.package->label);
+        }
+        if (labels.isEmpty())
+            return m.active || drawWorld();
+        m.active = true;
+        m.layerCredit = " · Offline " + labels.join(" · ") + " · Auto";
+        if (!full)
+            m.layerCredit += " · Natural Earth";
+        m.credit = "© OpenStreetMap contributors · openstreetmap.org/copyright" + m.layerCredit;
         return true;
     }
 };
@@ -471,7 +587,8 @@ MarineMap::Paint prepare(Projection *proj, qreal ratio, QColor land, QColor sea)
         return {};
     View v;
     v.world = Util::getSetting("baseMap", "classic").toString() == "offlineWorld";
-    v.simplify = !v.world && Util::getSetting("offlineSimplify", true).toBool();
+    const bool simplify = Util::getSetting("offlineSimplify", true).toBool();
+    v.simplify = !v.world && simplify;
     v.pad = std::min(w, h) / 8;
     v.ratio = ratio;
     v.land = land;
@@ -502,24 +619,107 @@ MarineMap::Paint prepare(Projection *proj, qreal ratio, QColor land, QColor sea)
     }
     if (!v.x.valid() || !v.y.valid() || v.x.values.last() - v.x.values.first() > (v.world ? 540 : 16))
         return {};
-    const auto name = path(v.world);
-    if (name.isEmpty())
+    const auto name = path(v.world ? overview : nederland);
+    const auto details = v.world ? detailsFor(v) : QList<Detail>{};
+    if (name.isEmpty() && !(details.size() == 1 && details.first().full))
         return {};
     // Terrain schedules this closure in its background pool after a pan or zoom.
-    return [v, name](QPainter &p, MarineMap &m) {
-        static Cache cache;
-        bool hit = false;
-        if (!cache.paint(v, name, p, m, hit))
+    return [v, name, details, simplify](QPainter &p, MarineMap &m) {
+        static Atlas atlas;
+        if (!atlas.paint(v, name, details, simplify, p, m))
             m.credit = "Offline · Klassiek / Classic";
     };
 }
 
+// Exercise the real composer with both pixel densities, including a return
+// to the same location after changing scale and leaving the covered area.
+bool checkTransitions() {
+    Atlas atlas;
+    const auto worldFile = path(overview);
+    enum Source { World, Mixed, Local };
+    const auto check = [&](double lon, double lat, double span, int density, Source expected) {
+        const int w = 960, h = 480;
+        View v;
+        v.pad = h / 8;
+        v.world = true;
+        v.ratio = density;
+        v.land = QColor("#efead5");
+        v.sea = QColor("#9dcde1");
+        v.urban = QColor("#d5d2c1");
+        v.edge = QColor(24, 58, 64, 145);
+        v.buildings = true;
+        for (int j = -v.pad; j < w + v.pad; ++j)
+            v.x.values << lon + (j - w / 2) * span / w;
+        for (int j = -v.pad; j < h + v.pad; ++j)
+            v.y.values << -north(lat) + (j - h / 2) * span / w;
+        if (!v.x.valid() || !v.y.valid())
+            return false;
+        auto layers = detailsFor(v);
+        QImage image(w * density, h * density, QImage::Format_RGB32);
+        image.setDevicePixelRatio(density);
+        auto draw = [&](const QList<Detail> &sources, MarineMap &map) {
+            QPainter p(&image);
+            return atlas.paint(v, worldFile, sources, true, p, map) && map.active;
+        };
+        MarineMap map;
+        if (!draw(layers, map))
+            return false;
+        qInfo() << "Offline auto" << lon << lat << span << density << map.credit;
+        if (map.credit.contains("Natural Earth") != (expected != Local) ||
+            map.credit.contains("OpenStreetMap") != (expected != World) ||
+            map.layerCredit.contains(" · Auto") != (expected != World))
+            return false;
+        if (expected == World)
+            return layers.isEmpty();
+        if (layers.size() != 1 || layers.first().full != (expected == Local))
+            return false;
+        // Compare both sides with the independently rendered source images.
+        const QImage combined = image;
+        MarineMap base;
+        if (!draw({}, base) || !base.credit.contains("Natural Earth") ||
+            base.credit.contains("OpenStreetMap"))
+            return false;
+        const QImage background = image;
+        layers.first().filename = worldFile; // A mismatched index must be rejected.
+        MarineMap fallback;
+        if (!draw(layers, fallback) || image != background || fallback.credit != base.credit ||
+            fallback.places != base.places)
+            return false;
+        View local = v;
+        local.world = false;
+        local.simplify = true;
+        MarineMap detail;
+        QPainter p(&image);
+        bool hit = false;
+        if (!atlas.regional.paint(local, nederland, path(nederland), p, detail, hit))
+            return false;
+        p.end();
+        if (expected == Local)
+            return combined == image && combined != background && map.places == detail.places;
+        // Mixed case centred on the Dutch–German border. Check samples
+        // well away from the seam, including the last row and column.
+        const int width = image.width();
+        const QRect west(0, 0, width / 4, image.height());
+        const QRect east(width * 3 / 4, 0, width / 4, image.height());
+        return combined.copy(west) == image.copy(west) && combined.copy(west) != background.copy(west) &&
+               combined.copy(east) == background.copy(east) && combined.copy(east) != image.copy(east);
+    };
+    for (int density : {1, 2}) {
+        if (!check(5.4, 52.75, 6.1, density, World) || !check(5.4, 52.75, .8, density, Local) ||
+            !check(7.12, 52.96, .83, density, Mixed) || !check(4.4, 51.21, .2, density, World) ||
+            !check(-74, 40.7, .8, density, World) || !check(5.4, 52.75, 6.1, density, World))
+            return false;
+    }
+    return true;
+}
+
 int benchmark(bool world) {
     Cache cache;
-    const auto name = path(world);
+    const Package &package = world ? overview : nederland;
+    const auto name = path(package);
     QElapsedTimer clock;
     clock.start();
-    if (!cache.open(name, world)) {
+    if (!cache.open(name, package)) {
         qWarning() << "Offline map missing or invalid" << name;
         return 1;
     }
@@ -561,7 +761,7 @@ int benchmark(bool world) {
             ZoomTime stats;
             clock.restart();
             QPainter painter(&image);
-            if (!cache.paint(v, name, painter, map, hit, zoom ? &stats : nullptr))
+            if (!cache.paint(v, package, name, painter, map, hit, zoom ? &stats : nullptr))
                 return false;
             painter.end();
             double ms = clock.nsecsElapsed() / 1e6;

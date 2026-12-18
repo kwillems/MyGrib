@@ -55,19 +55,28 @@ zyGrib 8.0.1. The original contributors are credited in [AUTHORS.md](AUTHORS.md)
 
 ### Map style and projection
 
-*The new default projection and greyed-out menu options are not yet in the 1.0.0-beta.2 download.*
+*Offline maps, the new default projection and greyed-out menu options are not yet in the 1.0.0-beta.2 download.*
 
-Choose **Classic** or **Maritime** below the theme selector in the upper
-right. The **Earth** menu greys out options that do not apply to the
-selected map. MyGrib remembers your choices when you switch back.
+Choose a map style below the theme selector in the upper right.
+The **Earth** menu greys out options that do not apply to the selected map.
+MyGrib remembers your choices when you switch back.
 
 | Map style | Available options |
 | --- | --- |
 | Classic | **Map quality** and **Rivers**. Resolutions 4 (200 m) and 5 (100 m) require the [optional coastline files](INSTALL.md#apple-silicon). |
 | Maritime | **Built-up areas** and **Maritime layers**. The level of detail changes as you zoom. |
+| Offline world | World overview with automatic Dutch detail as you zoom in. |
+| Offline NL | Select the Dutch detail map directly. |
+
+Choose **Offline world** and zoom in on the IJsselmeer. Look for **Offline NL**
+and **Auto** in the bottom left when the local detail map is in use. Outside
+its coverage and when zooming out, MyGrib shows the Natural Earth overview.
+Both maps are bundled and work without an internet connection.
+**Earth → Simplify outlines** also applies to automatic regional detail.
+The offline maps are experimental and unsuitable for navigation.
 
 Use **Earth → Projection** to choose how MyGrib displays the Earth on
-screen. **Mercator** is the default for both map styles. MyGrib keeps any
+screen. **Mercator** is the default for all map styles. MyGrib keeps any
 previously saved choice. Other options are **Miller**, **Central Cylindric**,
 **Equal cylindric** (Plate Carrée) and **Classic (ZyGrib)**. The last of
 these also works on the Maritime map.
