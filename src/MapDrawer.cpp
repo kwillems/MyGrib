@@ -376,7 +376,7 @@ static QImage renderCoastalShadow(const QImage &earth, QRgb land, QRgb sea, int 
 // painters retain their own resolution. Limit memory on very large canvases.
 static qreal mapDensity(qreal ratio, const Projection *proj)
 {
-    if (ratio <= 1 || Util::getSetting("baseMap", "classic").toString() != "marine")
+    if (ratio <= 1 || Util::getSetting("baseMap", "classic").toString() == "classic")
         return 1;
     return ratio * ratio * proj->getW() * proj->getH() <= 16000000 ? ratio : 1;
 }

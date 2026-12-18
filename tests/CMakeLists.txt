@@ -132,3 +132,7 @@ target_include_directories(map_credits_test PRIVATE ../src)
 target_link_libraries(map_credits_test PRIVATE Qt6::Widgets)
 add_test(NAME map_credits COMMAND map_credits_test)
 set_tests_properties(map_credits PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 15)
+
+add_test(NAME offline_nl COMMAND MyGrib --benchmark-nl)
+set_tests_properties(offline_nl PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 60)

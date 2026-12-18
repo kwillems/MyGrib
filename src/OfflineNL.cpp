@@ -1,0 +1,367 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "OfflineNL.h"
+#include "MapTheme.h"
+#include "Projection.h"
+#include <QApplication>
+#include <QCryptographicHash>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QMutex>
+#include <QPainter>
+#include <QPainterPath>
+#include <QtMath>
+#include <algorithm>
+#include <map>
+
+namespace OfflineNL {
+namespace {
+// NLM1 is a fixed, little-endian snapshot. Only decode this exact dataset.
+struct Block {
+    double left, bottom, right, top;
+    qint64 pos;
+    int size, level;
+};
+static_assert(sizeof(Block) == 48);
+struct Feature {
+    int type, id;
+    QString name;
+    QVector<QPolygonF> rings;
+};
+double north(double lat) { return qRadiansToDegrees(std::asinh(std::tan(qDegreesToRadians(lat)))); }
+QString path() {
+    const QString suffix = "data/maps/Nederland.idx";
+    for (const auto &file :
+         QStringList{QCoreApplication::applicationDirPath() + "/../Resources/" + suffix,
+                     Util::pathData() + suffix, suffix})
+        if (QFile::exists(file))
+            return file;
+    return {};
+}
+QVector<Feature> decode(const QByteArray &bytes) {
+    QVector<Feature> result;
+    const auto *p = reinterpret_cast<const uchar *>(bytes.constData());
+    const auto *end = p + bytes.size();
+    auto read = [&]() {
+        unsigned u = 0, s = 0, c;
+        do {
+            c = *p++;
+            u |= (c & 127) << s;
+            s += 7;
+        } while (c & 128);
+        return int(u >> 1) ^ -int(u & 1);
+    };
+    while (p < end) {
+        Feature a;
+        a.type = read();
+        a.id = read();
+        int sz = read();
+        a.name = QString::fromUtf8(reinterpret_cast<const char *>(p), sz);
+        p += sz + 4 * sizeof(double);
+        int k = read();
+        while (k--) {
+            int x = 0, y = 0, m = read();
+            QPolygonF r;
+            r.reserve(m);
+            while (m--) {
+                x += read();
+                y += read();
+                r << QPointF(x * 1e-7, north(y * 1e-7));
+            }
+            a.rings << r;
+        }
+        result.push_back(std::move(a));
+    }
+    return result;
+}
+// Sample the application's cylindrical projection on the GUI thread.
+// Both axes are increasing. Y uses negative Mercator northing.
+struct Axis {
+    QVector<double> values;
+    double scale = 0;
+    double pixel(double v) const {
+        if (scale)
+            return (v - values.first()) * scale;
+        auto it = std::lower_bound(values.begin(), values.end(), v);
+        int i = std::clamp(int(it - values.begin()), 1, int(values.size() - 1));
+        return i - 1 + (v - values[i - 1]) / (values[i] - values[i - 1]);
+    }
+    bool valid() {
+        for (int i = 0; i < values.size(); ++i)
+            if (!std::isfinite(values[i]) || (i && values[i] <= values[i - 1]))
+                return false;
+        scale = (values.size() - 1) / (values.last() - values.first());
+        for (int i = 1; i < values.size(); ++i)
+            if (std::abs((values[i] - values.first()) * scale - i) > .001) {
+                scale = 0;
+                break;
+            }
+        return true;
+    }
+};
+struct View {
+    Axis x, y;
+    int pad = 0;
+    qreal ratio = 1;
+    QColor land, sea, urban, edge;
+    bool buildings = false;
+    int width() const { return x.values.size() - 2 * pad; }
+    int height() const { return y.values.size() - 2 * pad; }
+    int level() const {
+        double span = (x.values[pad + width() - 1] - x.values[pad]) * 4312 / (width() * ratio);
+        return span > 9 ? 0 : span > 2.5 ? 1 : 2;
+    }
+    QPointF project(QPointF p) const { return {x.pixel(p.x()), y.pixel(-p.y())}; }
+};
+struct Cache {
+    QMutex lock;
+    QString filename;
+    QByteArray checksums;
+    QVector<Block> index;
+    std::map<int, QVector<Feature>> loaded;
+    View old;
+    QImage image;
+    QMap<int, QList<QPair<QPoint, QString>>> labels;
+    bool open(const QString &name) {
+        if (!index.isEmpty())
+            return true;
+        QFile f(name);
+        constexpr int count = 8309, header = 8 + count * sizeof(Block);
+        constexpr qint64 end = 87160912;
+        if (!f.open(QIODevice::ReadOnly) || f.size() != end + count * 32)
+            return false;
+        const auto data = f.read(header);
+        if (!f.seek(end))
+            return false;
+        checksums = f.read(count * 32);
+        if (QCryptographicHash::hash(data + checksums, QCryptographicHash::Sha256).toHex() !=
+            "6bd6b0e69049b09644691a7d81e261bb6c9afdfb6d17455b8926a0113887d4b0")
+            return false;
+        filename = name;
+        index.resize(count);
+        memcpy(index.data(), data.constData() + 8, count * sizeof(Block));
+        return true;
+    }
+    bool reuse(const View &v, QPoint &offset) const {
+        if (image.isNull() || old.ratio != v.ratio || old.land != v.land || old.sea != v.sea ||
+            old.urban != v.urban || old.buildings != v.buildings || old.level() != v.level())
+            return false;
+        // Accept translations only. Check both axes to prevent drift on projection changes.
+        auto match = [&](const Axis &a, const Axis &b, int length, int &shift) {
+            double delta = a.pixel(b.values[v.pad]);
+            if (delta < 0 || delta + length > a.values.size())
+                return false;
+            shift = qRound(delta);
+            for (int i = 0; i < length; ++i)
+                if (std::abs(a.pixel(b.values[v.pad + i]) - shift - i) * v.ratio > .51)
+                    return false;
+            return true;
+        };
+        return match(old.x, v.x, v.width(), offset.rx()) && match(old.y, v.y, v.height(), offset.ry());
+    }
+    bool build(const View &v) {
+        QFile file(filename);
+        if (!file.open(QIODevice::ReadOnly))
+            return false;
+        QVector<const Feature *> layers[24];
+        for (int i = 0; i < index.size(); ++i) {
+            auto &b = index[i];
+            if (b.level != v.level() || b.right < v.x.values.first() || b.left > v.x.values.last() ||
+                -b.bottom < v.y.values.first() || -b.top > v.y.values.last()) {
+                loaded.erase(i);
+                continue;
+            }
+            if (!loaded.count(i)) {
+                if (!file.seek(b.pos))
+                    return false;
+                const auto compressed = file.read(b.size);
+                if (QCryptographicHash::hash(compressed, QCryptographicHash::Sha256) !=
+                    checksums.mid(i * 32, 32))
+                    return false;
+                auto bytes = qUncompress(compressed);
+                if (bytes.isEmpty())
+                    return false;
+                loaded.emplace(i, decode(bytes));
+            }
+            for (auto &a : loaded.at(i))
+                layers[a.type].append(&a);
+        }
+        for (auto &l : layers)
+            std::sort(l.begin(), l.end(), [](auto a, auto b) { return a->id < b->id; });
+        QImage next(qCeil(v.x.values.size() * v.ratio), qCeil(v.y.values.size() * v.ratio),
+                    QImage::Format_RGB32);
+        if (next.isNull())
+            return false;
+        next.setDevicePixelRatio(v.ratio);
+        next.fill(v.land);
+        QPainter p(&next);
+        labels.clear();
+        for (int t = 20; t <= 23; t++)
+            for (auto a : layers[t]) {
+                auto pt = v.project(a->rings.first().first());
+                if (p.viewport().contains(pt.toPoint()))
+                    labels[t - 18].append({pt.toPoint(), a->name});
+            }
+        for (int t : {1, 2, 3, 4, 5, 0, 6, 7, 8, 10}) {
+            if (t >= 2 && t <= 5 && !v.buildings)
+                continue;
+            bool water = t == 1 || t == 0 || t == 6;
+            p.setBrush(water ? v.sea : v.urban);
+            p.setPen(Qt::NoPen);
+            if (t >= 7 || (water && v.level() == 2)) {
+                QPen pen(v.edge, t == 10 ? 2 : 1);
+                pen.setCosmetic(true);
+                p.setPen(pen);
+            }
+            if (t == 10)
+                p.setBrush(Qt::NoBrush);
+            for (auto a : layers[t]) {
+                const auto box = a->rings.first().boundingRect();
+                if (box.right() < v.x.values.first() || box.left() > v.x.values.last() ||
+                    -box.top() < v.y.values.first() || -box.bottom() > v.y.values.last())
+                    continue;
+                auto extent = v.project(box.bottomRight()) - v.project(box.topLeft());
+                if (std::max(std::abs(extent.x()), std::abs(extent.y())) * v.ratio <
+                    (v.level() == 2 ? 1.5 : 6))
+                    continue;
+                QPainterPath shape;
+                for (const auto &ring : a->rings) {
+                    QPolygonF r;
+                    r.reserve(ring.size());
+                    for (auto pt : ring)
+                        r << v.project(pt);
+                    if (t == 10)
+                        p.drawPolyline(r);
+                    else if (a->rings.size() == 1)
+                        p.drawPolygon(r);
+                    else
+                        shape.addPolygon(r);
+                }
+                if (!shape.isEmpty())
+                    p.drawPath(shape);
+            }
+        }
+        p.end();
+        image = std::move(next);
+        old = v;
+        return true;
+    }
+    bool paint(const View &v, const QString &name, QPainter &p, MarineMap &m, bool &hit) {
+        QMutexLocker guard(&lock);
+        if (!open(name))
+            return false;
+        QPoint offset;
+        hit = reuse(v, offset);
+        if (!hit) {
+            if (!build(v))
+                return false;
+            offset = {v.pad, v.pad};
+        }
+        p.drawImage(-offset, image);
+        for (auto it = labels.cbegin(); it != labels.cend(); ++it)
+            for (const auto &label : it.value()) {
+                auto pt = label.first - offset;
+                if (QRect(0, 0, v.width(), v.height()).contains(pt))
+                    m.places[it.key()].append({pt, label.second});
+            }
+        m.active = true;
+        m.layerCredit = " · Offline NL · 2026-12-18";
+        m.credit = "© OpenStreetMap contributors · openstreetmap.org/copyright" + m.layerCredit;
+        return true;
+    }
+};
+} // namespace
+MarineMap::Paint prepare(Projection *proj, qreal ratio, QColor land, QColor sea) {
+    const int w = proj->getW(), h = proj->getH();
+    if (w < 2 || h < 2 || ratio <= 0)
+        return {};
+    View v;
+    v.pad = std::min(w, h) / 8;
+    v.ratio = ratio;
+    v.land = land;
+    v.sea = sea;
+    v.urban = MapTheme::dark() ? QColor("#48525d") : QColor("#d5d2c1");
+    v.edge = MapTheme::dark() ? QColor("#94afb8") : QColor(24, 58, 64, 145);
+    v.buildings = Util::getSetting("marineBuildings", true).toBool();
+    double x, y;
+    proj->screen2map(w / 2, h / 2, &x, &y);
+    if (x < 3 || x > 7.25 || y < 50.7 || y > 53.65)
+        return {};
+    for (int i = -v.pad; i < w + v.pad; i++) {
+        proj->screen2map(i, h / 2, &x, &y);
+        v.x.values << x;
+    }
+    for (int j = -v.pad; j < h + v.pad; j++) {
+        proj->screen2map(w / 2, j, &x, &y);
+        v.y.values << -north(y);
+    }
+    if (!v.x.valid() || !v.y.valid() || v.x.values.last() - v.x.values.first() > 16)
+        return {};
+    const auto name = path();
+    if (name.isEmpty())
+        return {};
+    // Terrain schedules this closure in its background pool after a pan or zoom.
+    return [v, name](QPainter &p, MarineMap &m) {
+        static Cache cache;
+        bool hit = false;
+        if (!cache.paint(v, name, p, m, hit))
+            m.credit = "Offline NL · Klassiek / Classic";
+    };
+}
+
+int benchmark() {
+    Cache cache;
+    const auto name = path();
+    QElapsedTimer clock;
+    clock.start();
+    if (!cache.open(name)) {
+        qWarning() << "Nederland.idx missing or invalid" << name;
+        return 1;
+    }
+    qInfo() << "Offline NL 4312 x 2140 | verify + index (ms)" << clock.nsecsElapsed() / 1e6;
+    const int w = 4312, h = 2140;
+    QImage image(w, h, QImage::Format_RGB32);
+    auto run = [&](QString area, double lon, double lat, double span) {
+        double sum = 0, first = 0;
+        int hits = 0;
+        for (int i = -1; i < 5; ++i) {
+            View v;
+            v.pad = h / 8;
+            v.ratio = 1;
+            v.land = QColor("#efead5");
+            v.sea = QColor("#9dcde1");
+            v.urban = QColor("#d5d2c1");
+            v.edge = QColor(24, 58, 64, 145);
+            v.buildings = true;
+            for (int j = -v.pad; j < w + v.pad; j++)
+                v.x.values << lon + (j - w / 2 + 4 * i) * span / w;
+            for (int j = -v.pad; j < h + v.pad; j++)
+                v.y.values << -north(lat) + (j - h / 2) * span / w;
+            if (!v.x.valid() || !v.y.valid())
+                return false;
+            MarineMap map;
+            bool hit = false;
+            clock.restart();
+            QPainter painter(&image);
+            if (!cache.paint(v, name, painter, map, hit))
+                return false;
+            painter.end();
+            double ms = clock.nsecsElapsed() / 1e6;
+            if (i < 0)
+                first = ms;
+            else {
+                sum += ms;
+                hits += hit;
+            }
+            if (!map.active || map.places.isEmpty())
+                return false;
+        }
+        qInfo().noquote() << area << "| first (ms)" << first << "| pan avg (ms)" << sum / 5 << "| reuse"
+                          << hits << "/ 5";
+        return hits == 5;
+    };
+    return run("Nederland", 5.33, 52.17, 10.2) && run("IJsselmeer", 5.4, 52.75, 2.8) &&
+                   run("Lelystad", 5.36, 52.51, .32) && run("Rotterdam", 4.25, 51.93, .6)
+               ? 0
+               : 1;
+}
+} // namespace OfflineNL

@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <QToolButton>
 #include "MapTheme.h"
 #include <QApplication>
+#include "OfflineNL.h"
 #include <QDir>
 #include <QFile>
 #include <QDebug>
@@ -70,6 +71,7 @@ int main (int argc, char *argv[])
     QCoreApplication::setOrganizationDomain("opengribs.org");
     QCoreApplication::setApplicationName("MyGrib");
     QCoreApplication::setApplicationVersion(Version::getVersion());
+    if (app.arguments().contains("--benchmark-nl")) return OfflineNL::benchmark();
     if (app.arguments().contains("--version")) {
         qInfo().noquote() << Version::getShortName() << Version::getDate() << Version::runtimeInfo();
         return 0;
@@ -488,14 +490,15 @@ int main (int argc, char *argv[])
                         const bool highRes = bar->acMap_Quality5->isEnabled();
                         // Check the initial menu before any user interaction.
                         for (int step = 0; step < 3; ++step) {
-                            if (step) styleSelect->setCurrentIndex(step == 1 ? 1-original : original);
-                            const bool marine = styleSelect->currentData() == "marine";
+                            styleSelect->setCurrentIndex((original + step) % 3);
+                            const bool marine = styleSelect->currentData() != "classic";
+                            const bool online = styleSelect->currentData() == "marine";
                             ok = ok && bar->menuQuality->isEnabled() == !marine
-                                && layers->isEnabled() == marine;
+                                && layers->isEnabled() == online;
                             ok = ok && bar->menuQuality->menuAction()->isEnabled() == !marine
                                 && bar->acMap_Rivers->isEnabled() == !marine
                                 && buildings->isEnabled() == marine
-                                && layers->menuAction()->isEnabled() == marine
+                                && layers->menuAction()->isEnabled() == online
                                 && shadow->isEnabled() && bar->acMap_CountriesBorders->isEnabled()
                                 && bar->acMap_Rivers->isChecked() == rivers && buildings->isChecked() == built
                                 && bar->acMap_GroupQuality->checkedAction() == quality
@@ -555,7 +558,7 @@ int main (int argc, char *argv[])
                     const int originalStyle = styleSelect->currentIndex();
                     // Exercise the half-pixel offset when the canvas and window have opposite parity.
                     terrain->setFixedSize(901 - (win->width() % 2), 501 - (win->height() % 2));
-                    for (int style : {0, 1}) {
+                    for (int style : {0, 1, 2}) {
                         styleSelect->setCurrentIndex(style);
                         styleSelect->activated(style);
                         auto *initial = terrain->getProjection();
@@ -575,6 +578,15 @@ int main (int argc, char *argv[])
                             p->screen2map(cx, cy, &lon, &lat);
                             int i, j;
                             p->map2screen(5.54, 52.64, &i, &j);
+                            if (style == 2) {
+                                MarineMap offline;
+                                QImage testMap(p->getW(), p->getH(), QImage::Format_RGB32);
+                                QPainter painter(&testMap);
+                                if (!offline.render(p, painter, Qt::white, Qt::blue) || offline.places.isEmpty()) {
+                                    qCritical() << "Offline NL failed" << entry.first->text();
+                                    ok = false;
+                                }
+                            }
                             if (!(std::abs(lon-5.44) < .0002 && std::abs(lat-52.54) < .0002
                                   && std::abs(i-cx-40) <= 1 && std::abs(cy-j-entry.second) <= 1)
                                 || terrain->grab().isNull()) {

@@ -100,6 +100,7 @@ MainWindow.cpp
 MapDrawer.cpp
 MarineTile.cpp
 MarineMap.cpp
+OfflineNL.cpp
 MapCredits.cpp
 MenuBar.cpp
 Metar.cpp

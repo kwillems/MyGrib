@@ -131,3 +131,13 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Offline NL (experimental)
+
+The derived database `data/maps/Nederland.idx` contains © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+and is distributed under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+Source material comes from the [Geofabrik Netherlands extract](https://download.geofabrik.de/europe/netherlands.html)
+downloaded on 18 December 2026. The database includes selected water, coast,
+land use, harbour features and place labels, with simplified overview levels.
+The sea polygon is closed artificially at the edges of the extract.
+Coverage outside the European Netherlands is incomplete. Do not use for navigation.

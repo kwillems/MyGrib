@@ -873,6 +873,7 @@ void MainWindow::createToolBar ()
     mapStyleSelect->setCursor(Qt::ArrowCursor);
     mapStyleSelect->addItem(nl ? "Klassiek" : "Classic","classic");
     mapStyleSelect->addItem(nl ? "Maritiem" : "Maritime","marine");
+    mapStyleSelect->addItem("Offline NL","offlineNL");
     mapStyleSelect->setCurrentIndex(qMax(0,mapStyleSelect->findData(Util::getSetting("baseMap","classic"))));
     mapStyleSelect->setToolTip(nl ? "Maritiem laadt kaartdelen via OpenFreeMap. Extra lagen staan in het kaartmenu."
                                  : "Maritime loads tiles from OpenFreeMap. See the map menu for additional layers.");
@@ -934,7 +935,8 @@ void MainWindow::createToolBar ()
     // Disable the submenu as a unit so missing resolution files stay disabled.
     const auto riverHint = menuBar->acMap_Rivers->statusTip();
     const auto updateMapOptions = [this,layers,buildings,nl,riverHint] {
-        const bool marine = mapStyleSelect->currentData() == "marine";
+        const bool marine = mapStyleSelect->currentData() != "classic";
+        const bool online = mapStyleSelect->currentData() == "marine";
         const auto available = [](QAction *action, bool enabled, const QString &hint, const QString &normal = {}) {
             action->setEnabled(enabled);
             action->setStatusTip(enabled ? normal : hint);
@@ -945,8 +947,8 @@ void MainWindow::createToolBar ()
         menuBar->menuQuality->menuAction()->setStatusTip(marine ? classicOnly : QString());
         available(menuBar->acMap_Rivers, !marine, classicOnly, riverHint);
         available(buildings, marine, marineOnly);
-        layers->setEnabled(marine);
-        layers->menuAction()->setStatusTip(marine ? QString() : marineOnly);
+        layers->setEnabled(online);
+        layers->menuAction()->setStatusTip(online ? QString() : marineOnly);
     };
     // The native menu bar is installed after createToolBar().
     QTimer::singleShot(0, this, updateMapOptions);
