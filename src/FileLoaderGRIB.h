@@ -31,6 +31,7 @@ Download GRIB File on zygrib server
 #include <QJsonDocument>
 
 #include "FileLoader.h"
+#include "DownloadStats.h"
 #include "Util.h"
 
 class FileLoaderGRIB : public QObject, FileLoader
@@ -38,6 +39,7 @@ class FileLoaderGRIB : public QObject, FileLoader
     public:
         FileLoaderGRIB (QNetworkAccessManager *manager, QWidget *parent);
         ~FileLoaderGRIB();
+        QString summary() const { return stats.summary("OpenGribs",QLocale().language()==QLocale::Dutch); }
         
         void getGribFile( const QString& atmModel,
 				float x0, float y0, float x1, float y1,
@@ -70,6 +72,7 @@ class FileLoaderGRIB : public QObject, FileLoader
 		QString scriptpath;
 		QString scriptname;
 //		QString scriptstock;
+        Downloads::DownloadStats stats;
         QByteArray arrayContent;
         QWidget *parent;
         

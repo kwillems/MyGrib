@@ -688,6 +688,14 @@ MainWindow::MainWindow (int w, int h, QWidget *parent)
     setMenuBar   (menuBar);
     statusBar->setObjectName("mapStatus");
     setStatusBar (statusBar);
+    downloadSummary = new QLabel;
+    downloadSummary->setToolTip(QLocale().language()==QLocale::Dutch ? "Inclusief verwerking en herhaalde pogingen, exclusief opslaan en openen."
+                                      : "Includes processing and retries, excludes saving and opening.");
+    statusBar->addPermanentWidget(downloadSummary);
+    downloadSummary->hide();
+    downloadTimeout = new QTimer(this);
+    downloadTimeout->setSingleShot(true);
+    connect(downloadTimeout,&QTimer::timeout,downloadSummary,&QWidget::hide);
     weatherSource = new QLabel(OmCredit::html);
     weatherSource->setOpenExternalLinks(true);
     statusBar->addPermanentWidget(weatherSource);
@@ -2065,21 +2073,28 @@ void MainWindow::slotFile_Load_GRIB ()
         const int result = dialog.exec();
         const auto area = dialog.area();
         if (result == QDialog::Rejected) return;
+        QString summary;
+        auto finishDownload = [&](const QString &path) {
+            if (dialog.openAfter()) openMeteoDataFile(path);
+            downloadSummary->setText(summary);
+            downloadSummary->show();
+            downloadTimeout->start(30000);
+        };
         if (result == QDialog::Accepted) {
-            const auto path = Downloads::download(this,networkManager,dialog.package(),gribFilePath,dutch);
+            const auto path = Downloads::download(this,networkManager,dialog.package(),gribFilePath,dutch,summary);
             if (path.isEmpty()) continue;
             gribFilePath = QFileInfo(path).absolutePath();
             Util::setSetting("gribFilePath",gribFilePath);
-            if (dialog.openAfter()) openMeteoDataFile(path);
+            finishDownload(path);
             return;
         }
         if (result == DownloadDialog::OpenGribs) {
             const auto path = DialogLoadGRIB::getFile(networkManager,this,
-                area.left(),area.top(),area.right(),area.bottom());
+                area.left(),area.top(),area.right(),area.bottom(),summary);
             menuBar->cbModelRect->setCurrentIndex(0);
             slotModelRectChanged(0);
             if (path.isEmpty()) continue;
-            if (dialog.openAfter()) openMeteoDataFile(path);
+            finishDownload(path);
             return;
         }
         if (result != DownloadDialog::Saildocs) return;

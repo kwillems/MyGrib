@@ -32,7 +32,7 @@ DialogLoadGRIB *globalDial;
 
 //-------------------------------------------------------------------------------
 QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *parent,
-						double x0, double y0, double x1, double y1)
+						double x0, double y0, double x1, double y1, QString &summary)
 {
 	if (!globalDial)
     {
@@ -42,10 +42,12 @@ QString DialogLoadGRIB::getFile (QNetworkAccessManager *netManager, QWidget *par
         globalDial->slotWaveModelSettings();
     }
     globalDial->savedFileName.clear();
+    globalDial->downloadSummary.clear();
 	globalDial->setZone (x0, y0, x1, y1);
 	globalDial->exec ();
 	globalDial->saveParametersSettings ();
-	return globalDial->savedFileName;
+	summary=globalDial->downloadSummary;
+    return globalDial->savedFileName;
 }
 
 //-------------------------------------------------------------------------------
@@ -216,6 +218,7 @@ void DialogLoadGRIB::slotGribMessage(const QString& msg)
 //----------------------------------------------------
 void DialogLoadGRIB::slotGribDataReceived (QByteArray *content, QString fileName)
 {
+    if (loadgrib) downloadSummary=loadgrib->summary();
 	setCursor(oldcursor);
 	QString path = Util::getSetting("gribFilePath", "").toString();
 	if (path == "")

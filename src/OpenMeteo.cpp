@@ -11,7 +11,7 @@
 
 #ifndef HAVE_OMCORE
 bool OpenMeteo::available() { return false; }
-DwdWind::Forecast OpenMeteo::download(const Fetch &, const QDateTime &, const DwdWind::Options &, QRectF) { return {}; }
+DwdWind::Forecast OpenMeteo::download(const Fetch &, const QDateTime &, const DwdWind::Options &, QRectF, const BatchFetch &) { return {}; }
 #else
 #include <om_file_format.h>
 
@@ -54,7 +54,7 @@ QDateTime modelRun(const QByteArray &json,const QDateTime &now,const Options &op
 
 using Series=QVector<QVector<float>>;
 bool readSeries(const Variable &v,const QUrl &url,const Grid &grid,int hours,int times,
-                const Fetch &fetch,int step,int count,Series &values)
+                const Fetch &fetch,int step,int count,Series &values,const BatchFetch &batch)
 {
     constexpr int suffix=65536;
     Object file;
@@ -94,52 +94,70 @@ bool readSeries(const Variable &v,const QUrl &url,const Grid &grid,int hours,int
     values.resize(hours+1);
     for (auto &row : values) row.resize(grid.index.size());
     QVector<float> decoded(width*span);
-    for (int i=0;i<ids.size();) {
-        const auto start=lut[ids[i]];
-        int end=i+1;
-        while (end<ids.size() && lut[ids[end]]-lut[ids[end-1]+1]<=32000 &&
-               lut[ids[end]+1]-start<=2*1024*1024) ++end;
-        const auto len=lut[ids[end-1]+1]-start;
-        if (!len || len>2*1024*1024) return false;
-        Range part{file,qint64(start),int(len),
-                   .05+.95*i/ids.size(),.05+.95*end/ids.size()};
-        const auto data=fetch(url,step,count,&part);
-        if (data.size()!=int(len)) return false;
-        for (;i<end;++i) {
-            const uint64_t id=ids[i], first=id*width;
-            const uint64_t from[]={0,first,0}, shape[]={1,std::min<uint64_t>(width,points-first),span}, zero[]={0,0,0};
-            OmDecoder_t dec{};
-            if (om_decoder_init(&dec,var,3,from,shape,zero,shape,0,0)!=ERROR_OK) return false;
-            const auto bufferSize=om_decoder_read_buffer_size(&dec);
-            if (!bufferSize || bufferSize>1024*1024) return false;
-            QVector<uint64_t> scratch((bufferSize+7)/8);
-            OmError_t err=ERROR_OK;
-            if (lut[id]==lut[id+1] ||
-                !om_decoder_decode_chunks(&dec,{id,id+1},data.constData()+(lut[id]-start),
-                    lut[id+1]-lut[id],decoded.data(),scratch.data(),&err) || err!=ERROR_OK) return false;
-            for (int k : needed[id]) {
-                const auto row=decoded.constData()+(grid.index[k]-first)*span;
-                for (int h=v.firstHour;h<=hours;++h) {
-                    float value=row[h-v.firstHour];
-                    if (!std::isfinite(value)) return false;
-                    if (v.field==Pressure) value*=100;
-                    if (v.field==Temperature) value+=273.15f;
-                    if (v.field==Rain) {
-                        if (value<0) return false;
-                        // OM gives hourly totals. GRIB stores accumulation from
-                        // model start, including hours skipped by a 3h selection.
-                        value+=values[h-1][k];
+    // Group adjacent requests without changing the order used for decoding.
+    Ranges parts;
+    QVector<int> ends;
+    QByteArrayList blocks;
+    for (int i=0, next=0;i<ids.size();) {
+        while (next<ids.size() && int(parts.size())<(batch ? maxBatch : 1)) {
+            const int begin=next;
+            const auto start=lut[ids[begin]];
+            ++next;
+            while (next<ids.size() && lut[ids[next]]-lut[ids[next-1]+1]<=32000 &&
+                   lut[ids[next]+1]-start<=2*1024*1024) ++next;
+            const auto len=lut[ids[next-1]+1]-start;
+            if (!len || len>2*1024*1024) return false;
+            parts.push_back({file,qint64(start),int(len),
+                             .05+.95*begin/ids.size(),.05+.95*next/ids.size()});
+            ends.append(next);
+        }
+        blocks=batch ? batch(url,step,count,parts)
+                     : QByteArrayList{fetch(url,step,count,&parts.front())};
+        if (blocks.size()!=ends.size()) return false;
+        for (int part=0;part<ends.size();++part) {
+            const auto &data=blocks[part];
+            const uint64_t start=parts[part].offset;
+            const int end=ends[part];
+            if (data.size()!=parts[part].length) return false;
+            for (;i<end;++i) {
+                const uint64_t id=ids[i], first=id*width;
+                const uint64_t from[]={0,first,0}, shape[]={1,std::min<uint64_t>(width,points-first),span}, zero[]={0,0,0};
+                OmDecoder_t dec{};
+                if (om_decoder_init(&dec,var,3,from,shape,zero,shape,0,0)!=ERROR_OK) return false;
+                const auto bufferSize=om_decoder_read_buffer_size(&dec);
+                if (!bufferSize || bufferSize>1024*1024) return false;
+                QVector<uint64_t> scratch((bufferSize+7)/8);
+                OmError_t err=ERROR_OK;
+                if (lut[id]==lut[id+1] ||
+                    !om_decoder_decode_chunks(&dec,{id,id+1},data.constData()+(lut[id]-start),
+                        lut[id+1]-lut[id],decoded.data(),scratch.data(),&err) || err!=ERROR_OK) return false;
+                for (int k : needed[id]) {
+                    const auto row=decoded.constData()+(grid.index[k]-first)*span;
+                    for (int h=v.firstHour;h<=hours;++h) {
+                        float value=row[h-v.firstHour];
+                        if (!std::isfinite(value)) return false;
+                        if (v.field==Pressure) value*=100;
+                        if (v.field==Temperature) value+=273.15f;
+                        if (v.field==Rain) {
+                            if (value<0) return false;
+                            // OM gives hourly totals. GRIB stores accumulation from
+                            // model start, including hours skipped by a 3h selection.
+                            value+=values[h-1][k];
+                        }
+                        values[h][k]=value;
                     }
-                    values[h][k]=value;
                 }
             }
         }
+        parts.clear();
+        ends.clear();
+        blocks.clear();
     }
     return true;
 }
 }
 
-DwdWind::Forecast download(const Fetch &fetch,const QDateTime &now,const DwdWind::Options &options,QRectF area)
+DwdWind::Forecast download(const Fetch &fetch,const QDateTime &now,const DwdWind::Options &options,QRectF area,const BatchFetch &batch)
 {
     if (!options.valid() || (options.fields & ~Sailing) || !Downloads::valid(area) ||
         !Downloads::iconNL.contains(area)) return {};
@@ -165,7 +183,7 @@ DwdWind::Forecast download(const Fetch &fetch,const QDateTime &now,const DwdWind
         const auto &v=variables[product];
         if (!(options.fields & v.field)) continue;
         Series values;
-        if (!readSeries(v,QUrl(path+v.name+".om"),grid,options.hours,times,fetch,++step,count,values)) return {};
+        if (!readSeries(v,QUrl(path+v.name+".om"),grid,options.hours,times,fetch,++step,count,values,batch)) return {};
         for (int h=0;h<=options.hours;h+=options.interval) {
             if (v.field==Gust && h==0) continue;
             const auto message=encode(grid,run,h,product,values[h]);

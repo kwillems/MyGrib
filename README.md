@@ -177,6 +177,12 @@ Choose **Retry** to continue with the failed part. HARMONIE and OpenSkiron
 each provide one file, which restarts from the beginning on retry.
 **Cancel** also stops the wait and discards temporary data.
 
+After saving, the status bar shows the source, elapsed time and received MB
+for 30 seconds. Timing starts at the first request and includes processing
+and retries until the data is ready to save. The byte count includes response
+bodies, model metadata and repeated data. File size and network usage may
+differ. MyGrib requests up to four Open-Meteo ranges at a time.
+
 Choose an **ICON-D2** download source for the Netherlands and surrounding area.
 
 - **DWD** retrieves the latest complete run for your selection, up to 12 hours

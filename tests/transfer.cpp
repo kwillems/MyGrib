@@ -57,9 +57,13 @@ class Network : public QNetworkAccessManager {
 public:
     QList<int> responses;
     QList<QUrl> requests;
+    int active=0, peak=0;
     QNetworkReply *createRequest(Operation,const QNetworkRequest &r,QIODevice *) override {
         requests << r.url();
-        return new Reply(this,r,responses.isEmpty() ? 404 : responses.takeFirst());
+        auto *reply=new Reply(this,r,responses.isEmpty() ? 404 : responses.takeFirst());
+        peak=qMax(peak,++active);
+        connect(reply,&QNetworkReply::finished,this,[this]{ --active; });
+        return reply;
     }
 };
 
@@ -91,6 +95,8 @@ int main(int argc,char **argv)
     CHECK(prompted && transfer.error().isEmpty() && !transfer.cancelled());
     CHECK(bar->value()==bar->maximum());
     CHECK(net.requests==QList<QUrl>({a,b,b,b,b}));
+    CHECK(transfer.receivedBytes()==2*8+3*7);
+    CHECK(transfer.summary().contains("MB ontvangen"));
     OpenMeteo::Object object;
     OpenMeteo::Range range{object,-1,7};
     net.responses={206,206,206,206,200};
@@ -98,6 +104,15 @@ int main(int argc,char **argv)
     CHECK(object.size==20 && object.etag=="\"v1\"");
     range.offset=1;
     CHECK(transfer.fetch(a,100,"data",2,2,&range)=="partial");
+    OpenMeteo::Ranges parts(4,range);
+    net.responses={206,503,206,206,206};
+    const auto before=transfer.receivedBytes();
+    CHECK(transfer.fetchRanges(a,2,2,parts)==QByteArrayList({"partial","partial","partial","partial"}));
+    CHECK(net.peak==4 && !net.active && net.responses.isEmpty());
+    CHECK(transfer.receivedBytes()==before+5*7);
+    net.responses={404,0,0,0};
+    CHECK(transfer.fetchRanges(a,2,2,parts).isEmpty() && !net.active);
+    net.responses={206,206,200};
     range.offset=2;
     CHECK(transfer.fetch(a,100,"offset",2,2,&range).isEmpty());
     range.offset=1;
@@ -116,5 +131,10 @@ int main(int argc,char **argv)
     QTimer::singleShot(100,&pending,&QDialog::reject);
     CHECK(pending.fetch(a,100,"cancel").isEmpty() && pending.cancelled());
     CHECK(net.responses.size()==1);
+    Downloads::DownloadTransfer batch(nullptr,&net,"ICON-D2",false);
+    net.responses={0,0,0,0};
+    QTimer::singleShot(50,&batch,&QDialog::reject);
+    CHECK(batch.fetchRanges(a,2,2,parts).isEmpty() && batch.cancelled() && !net.active);
+    CHECK(batch.summary().contains("MB received"));
     return 0;
 }

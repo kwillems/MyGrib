@@ -45,7 +45,7 @@ class DialogLoadGRIB : public DialogBoxBase
         void setZone (double x0, double y0, double x1, double y1);
 		
 		static QString getFile (QNetworkAccessManager *manager, QWidget *parent,
-						double x0, double y0, double x1, double y1);
+						double x0, double y0, double x1, double y1, QString &summary);
 
     public slots:
         void slotBtOK();
@@ -70,6 +70,7 @@ class DialogLoadGRIB : public DialogBoxBase
         FileLoaderGRIB    *loadgrib;
 		QNetworkAccessManager *networkManager;
 		QString  savedFileName;
+        QString downloadSummary;
 		
         bool     loadInProgress;
         QElapsedTimer timeLoad;

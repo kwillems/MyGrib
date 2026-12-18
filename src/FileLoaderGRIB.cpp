@@ -269,6 +269,7 @@ void FileLoaderGRIB::getGribFile(
 
         QNetworkRequest request = Util::makeNetworkRequest ("http://"+Util::getServerName()+page);
 		request.setTransferTimeout(60000);
+        stats.clock.start();
         reply_step1 = networkManager->get (request);
 		connect (reply_step1, SIGNAL(downloadProgress (qint64,qint64)), 
 				 this, SLOT(downloadProgress (qint64,qint64)));
@@ -318,6 +319,7 @@ DBG("slotFinished_step1");
         //xserv=reply_step1->rawHeader("XServer");
         //strbuf.append(xserv);
 		QByteArray data = reply_step1->readAll ();
+        stats.received+=data.size();
         QJsonDocument jsondoc = QJsonDocument::fromJson(data);
         QJsonObject jsondata = jsondoc.object();
 
@@ -375,6 +377,7 @@ void FileLoaderGRIB::slotFinished_step2 ()
 	if (!downloadError) {
 		step = 1000;
 		arrayContent = reply_step2->readAll ();
+        stats.received+=arrayContent.size();
 		if (arrayContent.size() < 80) {
 			emit signalGribLoadError (tr("Empty file."));
 			return;

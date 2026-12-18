@@ -15,5 +15,5 @@ struct Package {
     QRectF area;
 };
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
-                 const QString &directory, bool nl);
+                 const QString &directory, bool nl, QString &summary);
 }

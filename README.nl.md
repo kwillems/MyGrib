@@ -186,6 +186,14 @@ verder bij het mislukte deelbestand. HARMONIE en OpenSkiron leveren elk
 één bestand dat bij een nieuwe poging opnieuw wordt opgehaald.
 **Annuleren** stopt ook het wachten en verwijdert de tijdelijke gegevens.
 
+Na het opslaan toont de statusbalk 30 seconden de bron, de verstreken tijd
+en het aantal ontvangen MB. De tijd loopt van het eerste verzoek tot de
+gegevens klaar zijn om op te slaan, inclusief verwerking en eventuele
+herhaalde pogingen. De teller meet de ontvangen inhoud, inclusief
+modelinformatie en opnieuw ontvangen gegevens. De bestandsgrootte en het
+dataverbruik van je verbinding kunnen hiervan afwijken.
+Bij Open-Meteo haalt MyGrib maximaal vier delen tegelijk op.
+
 Bij **ICON-D2** kun je voor Nederland en omgeving de downloadbron kiezen.
 
 - **DWD** haalt bij de [Duitse weerdienst](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/)

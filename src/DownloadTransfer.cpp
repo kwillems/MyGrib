@@ -73,12 +73,12 @@ void DownloadTransfer::display(qint64 bytes,qint64 size,int step,int count,const
     const auto mb = [this](qint64 n) {
         return (nl ? QLocale(QLocale::Dutch) : QLocale::c()).toString(n/1e6,'f',2);
     };
-    QString line = mb(completed+bytes);
-    if (!step && size>0) line += " / "+mb(size);
+    QString line = mb(stats.received);
+    if (!step && size>0 && stats.received<=size && !completed) line += " / "+mb(size);
     line += " MB";
-    const qint64 elapsed = clock.elapsed();
+    const qint64 elapsed = stats.clock.elapsed();
     if (elapsed>=500)
-        line += "   ·   "+mb((completed+bytes)*1000/elapsed)+" MB/s";
+        line += "   ·   "+mb(stats.received*1000/elapsed)+" MB/s";
     if (step || size>0) {
         const double part = size>0 ? qBound(0.,double(bytes)/size,1.) : 0.;
         bar->setRange(0,1000);
@@ -131,39 +131,75 @@ QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &labe
 {
     failure.clear();
     task->setText(label);
-    if (!step || step==1 || !clock.isValid()) {
-        completed = 0;
-        clock.start();
-    }
+    if (!stats.clock.isValid()) stats.clock.start();
     if (stopped) return {};
     show();
+    return receive(url,range ? range->length : limit,step,count,range,nullptr);
+}
+
+QNetworkReply *DownloadTransfer::start(const QUrl &url,const OpenMeteo::Range *range)
+{
+    QNetworkRequest request(url);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
+    request.setAttribute(QNetworkRequest::AutoDeleteReplyOnFinishAttribute,false);
+    request.setTransferTimeout(30000);
+    request.setRawHeader("User-Agent","MyGrib (https://github.com/kwillems/MyGrib)");
+    if (range) {
+        const int limit=range->length;
+        request.setRawHeader("Accept-Encoding","identity");
+        if (range->offset<0) {
+            request.setRawHeader("Range","bytes=-"+QByteArray::number(limit));
+        } else {
+            request.setRawHeader("Range","bytes="+QByteArray::number(range->offset)+"-"+
+                                 QByteArray::number(range->offset+limit-1));
+            request.setRawHeader("If-Match",range->object.etag);
+        }
+    }
+    auto *reply = network->get(request);
+    // Bound buffering even if a server ignores Range.
+    reply->setReadBufferSize(range ? range->length+1 : 512*1024);
+    return reply;
+}
+
+QByteArrayList DownloadTransfer::fetchRanges(const QUrl &url,int step,int count,OpenMeteo::Ranges &parts)
+{
+    if (stopped || parts.empty() || parts.size()>OpenMeteo::maxBatch) return {};
+    if (!stats.clock.isValid()) stats.clock.start();
+    QList<QNetworkReply *> pending;
+    for (const auto &part : parts) pending.append(start(url,&part));
+    QByteArrayList result;
+    for (auto &part : parts) {
+        // Requests run concurrently on Qt's network manager. Consume in order
+        // so each part retains its existing validation and retry policy.
+        auto data=receive(url,part.length,step,count,&part,pending.takeFirst());
+        if (data.isEmpty()) {
+            for (auto *other : pending) {
+                if (!other->isFinished()) other->abort();
+                other->deleteLater();
+            }
+            return {};
+        }
+        result.append(data);
+    }
+    return result;
+}
+
+QByteArray DownloadTransfer::receive(const QUrl &url,int limit,int step,int count,
+                                     OpenMeteo::Range *range,QNetworkReply *reply)
+{
     int attempts = 0;
     while (!stopped) {
         display(0,-1,step,count,range);
         QEventLoop loop;
-        QNetworkRequest request(url);
-        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::SameOriginRedirectPolicy);
-        request.setAttribute(QNetworkRequest::AutoDeleteReplyOnFinishAttribute,false);
-        request.setTransferTimeout(30000);
-        request.setRawHeader("User-Agent","MyGrib (https://github.com/kwillems/MyGrib)");
-        if (range) {
-            limit=range->length;
-            request.setRawHeader("Accept-Encoding","identity");
-            if (range->offset<0) {
-                request.setRawHeader("Range","bytes=-"+QByteArray::number(limit));
-            } else {
-                request.setRawHeader("Range","bytes="+QByteArray::number(range->offset)+"-"+
-                                     QByteArray::number(range->offset+limit-1));
-                request.setRawHeader("If-Match",range->object.etag);
-            }
-        }
-        auto *reply = network->get(request);
-        reply->setReadBufferSize(512*1024);
+        if (!reply) reply=start(url,range);
+
         QByteArray data;
         bool oversized = false;
         auto read = [&] {
             if (oversized || stopped) return;
-            data.append(reply->readAll());
+            const auto chunk=reply->readAll();
+            stats.received+=chunk.size(); // Include partial responses and retries.
+            data.append(chunk);
             if (data.size()>limit) {
                 oversized = true;
                 reply->abort();
@@ -175,6 +211,7 @@ QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &labe
         });
         connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
         connect(this,&QDialog::rejected,&loop,&QEventLoop::quit);
+        if (reply->bytesAvailable()>0) read();
         if (!reply->isFinished() && !stopped) loop.exec();
         stopped = stopped || !reply->isFinished();
         if (stopped) reply->abort();
@@ -187,6 +224,7 @@ QByteArray DownloadTransfer::fetch(const QUrl &url,int limit,const QString &labe
         const auto header=reply->rawHeader("Content-Range");
         const auto etag=reply->rawHeader("ETag");
         reply->deleteLater();
+        reply=nullptr;
         if (stopped) return {};
         if (oversized) {
             failure = nl ? "Bestand te groot." : "File too large.";

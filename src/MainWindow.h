@@ -175,6 +175,8 @@ public slots:
         QList<QAction *> quickLayers;
         BoardPanel   *boardPanel = nullptr;
         QStatusBar   *statusBar;
+        QLabel *downloadSummary = nullptr;
+        QTimer *downloadTimeout = nullptr;
         QLabel *weatherSource = nullptr;
 		DateChooser  *dateChooser;
 		ColorScaleWidget *colorScaleWidget = nullptr;

@@ -99,6 +99,18 @@ int main(int argc,char **argv)
     const DwdWind::Options threeHours{DwdWind::Gust|DwdWind::Rain,12,3};
     auto result=OpenMeteo::download(synthetic,now,threeHours,area);
     CHECK(Downloads::supportedGrib2(result.grib));
+    int batches=0;
+    auto batch=[&](const QUrl &url,int step,int count,OpenMeteo::Ranges &parts) {
+        ++batches;
+        QByteArrayList blocks;
+        for (auto &part : parts) blocks.append(synthetic(url,step,count,&part));
+        if (fault==3) blocks.removeLast();
+        return blocks;
+    };
+    CHECK(OpenMeteo::download(synthetic,now,threeHours,area,batch).grib==result.grib && batches>=2);
+    fault=3;
+    CHECK(OpenMeteo::download(synthetic,now,threeHours,area,batch).grib.isEmpty());
+    fault=0;
     QByteArrayView rest(result.grib);
     for (int hour : {0,3,6,9,12}) {
         for (bool gust : {true,false}) {

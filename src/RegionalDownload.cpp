@@ -13,7 +13,7 @@
 
 namespace Downloads {
 QString download(QWidget *parent, QNetworkAccessManager *network, const Package &package,
-                 const QString &directory, bool nl)
+                 const QString &directory, bool nl, QString &summary)
 {
     const QString title = package.openMeteo ? "ICON-D2 · Open-Meteo" : package.dwd ? "ICON-D2 · DWD" : package.icon ? "ICON-D2 · OpenSkiron" : "HARMONIE · Euros Zeilen";
     auto fail = [&](QString error) {
@@ -32,7 +32,10 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
                     step ? (nl ? "DWD-raster ophalen…" : "Downloading DWD grid…") :
                            (nl ? "Modelrun opzoeken…" : "Looking up model run…");
                 return progress.fetch(file,step ? 4*1024*1024 : 65536,label,step,count,range);
-            },now,package.options,package.area) :
+            },now,package.options,package.area,
+            [&](const QUrl &file,int step,int count,OpenMeteo::Ranges &parts) {
+                return progress.fetchRanges(file,step,count,parts);
+            }) :
         DwdWind::download([&](const QUrl &file, int step, int count) {
             const QString label = step ? (nl ? QString("ICON-D2 · Bestand %1 van %2") :
                                               QString("ICON-D2 · File %1 of %2")).arg(step).arg(count) :
@@ -108,6 +111,7 @@ QString download(QWidget *parent, QNetworkAccessManager *network, const Package 
 
     if (!package.icon && QRegularExpression("^harmonie_xy_[0-9A-Za-z_-]+[.]grb$").match(progress.finalUrl().fileName()).hasMatch())
         name = progress.finalUrl().fileName();
+    summary=progress.summary();
     const auto dir = directory.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) : directory;
     const auto path = Util::getSaveFileName(parent,nl ? "GRIB-bestand opslaan" : "Save GRIB file",QDir(dir).filePath(name));
     if (path.isEmpty()) return {};
