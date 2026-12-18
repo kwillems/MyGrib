@@ -9,8 +9,12 @@
 #include <QMutex>
 #include <QPainter>
 #include <QPainterPath>
+#include <QThread>
+#include <QThreadPool>
 #include <QtMath>
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <map>
 
 namespace OfflineNL {
@@ -112,15 +116,20 @@ struct View {
     }
     QPointF project(QPointF p) const { return {x.pixel(p.x()), y.pixel(-p.y())}; }
 };
-struct Cache {
+struct Frame {
+    View old;
+    QImage image;
+    QMap<int, QList<QPair<QPoint, QString>>> labels;
+};
+struct Cache : Frame {
     QMutex lock;
     QString filename;
     QByteArray checksums;
     QVector<Block> index;
     std::map<int, QVector<Feature>> loaded;
-    View old;
-    QImage image;
-    QMap<int, QList<QPair<QPoint, QString>>> labels;
+    std::array<Frame, 2> history;
+    QThreadPool pool;
+    Cache() { pool.setMaxThreadCount(qBound(1, QThread::idealThreadCount() - 1, 5)); }
     bool open(const QString &name) {
         if (!index.isEmpty())
             return true;
@@ -159,32 +168,65 @@ struct Cache {
         return match(old.x, v.x, v.width(), offset.rx()) && match(old.y, v.y, v.height(), offset.ry());
     }
     bool build(const View &v) {
-        QFile file(filename);
-        if (!file.open(QIODevice::ReadOnly))
-            return false;
-        QVector<const Feature *> layers[24];
+        // Workers only write their own slots. Merge on this thread in dataset order.
+        std::vector<int> missing;
+        const int level = v.level();
         for (int i = 0; i < index.size(); ++i) {
-            auto &b = index[i];
-            if (b.level != v.level() || b.right < v.x.values.first() || b.left > v.x.values.last() ||
+            const auto &b = index.at(i);
+            if (b.level != level || b.right < v.x.values.first() || b.left > v.x.values.last() ||
                 -b.bottom < v.y.values.first() || -b.top > v.y.values.last()) {
                 loaded.erase(i);
-                continue;
-            }
-            if (!loaded.count(i)) {
-                if (!file.seek(b.pos))
-                    return false;
-                const auto compressed = file.read(b.size);
-                if (QCryptographicHash::hash(compressed, QCryptographicHash::Sha256) !=
-                    checksums.mid(i * 32, 32))
-                    return false;
-                auto bytes = qUncompress(compressed);
-                if (bytes.isEmpty())
-                    return false;
-                loaded.emplace(i, decode(bytes));
-            }
-            for (auto &a : loaded.at(i))
-                layers[a.type].append(&a);
+            } else if (!loaded.count(i))
+                missing.push_back(i);
         }
+        if (!missing.empty()) {
+            std::vector<QVector<Feature>> decoded(missing.size());
+            std::atomic_size_t cursor{0};
+            std::atomic_bool failed{false};
+            auto readBlocks = [&] {
+                QFile file(filename);
+                if (!file.open(QIODevice::ReadOnly)) {
+                    failed = true;
+                    return;
+                }
+                while (!failed) {
+                    const size_t slot = cursor++;
+                    if (slot >= missing.size())
+                        break;
+                    const int i = missing[slot];
+                    const auto &b = index.at(i);
+                    if (!file.seek(b.pos)) {
+                        failed = true;
+                        break;
+                    }
+                    const auto compressed = file.read(b.size);
+                    if (QCryptographicHash::hash(compressed, QCryptographicHash::Sha256) !=
+                        checksums.mid(i * 32, 32)) {
+                        failed = true;
+                        break;
+                    }
+                    const auto bytes = qUncompress(compressed);
+                    if (bytes.isEmpty()) {
+                        failed = true;
+                        break;
+                    }
+                    decoded[slot] = decode(bytes);
+                }
+            };
+            if (missing.size() >= 16)
+                for (int i = 0; i < pool.maxThreadCount(); ++i)
+                    pool.start(readBlocks);
+            readBlocks();
+            pool.waitForDone();
+            if (failed)
+                return false;
+            for (size_t i = 0; i < missing.size(); ++i)
+                loaded.emplace(missing[i], std::move(decoded[i]));
+        }
+        QVector<const Feature *> layers[24];
+        for (const auto &entry : loaded)
+            for (const auto &a : entry.second)
+                layers[a.type].append(&a);
         for (auto &l : layers)
             std::sort(l.begin(), l.end(), [](auto a, auto b) { return a->id < b->id; });
         QImage next(qCeil(v.x.values.size() * v.ratio), qCeil(v.y.values.size() * v.ratio),
@@ -250,8 +292,25 @@ struct Cache {
         if (!open(name))
             return false;
         QPoint offset;
+        auto &current = static_cast<Frame &>(*this);
         hit = reuse(v, offset);
+        for (auto &previous : history) {
+            if (hit)
+                break;
+            if (previous.image.isNull())
+                continue;
+            std::swap(current, previous);
+            hit = reuse(v, offset);
+            if (!hit)
+                std::swap(current, previous);
+        }
         if (!hit) {
+            // Keep the last two scales within a bounded background-image budget.
+            if (image.sizeInBytes() <= 64 * 1024 * 1024) {
+                history[1] = std::move(history[0]);
+                history[0] = std::move(current);
+                current = {};
+            }
             if (!build(v))
                 return false;
             offset = {v.pad, v.pad};
@@ -320,10 +379,18 @@ int benchmark() {
     qInfo() << "Offline NL 4312 x 2140 | verify + index (ms)" << clock.nsecsElapsed() / 1e6;
     const int w = 4312, h = 2140;
     QImage image(w, h, QImage::Format_RGB32);
-    auto run = [&](QString area, double lon, double lat, double span) {
+    auto run = [&](QString area, double lon, double lat, double span, bool zoom = false) {
+        if (zoom) {
+            // Start the zoom sequence without any rendered frames from the pan tests.
+            static_cast<Frame &>(cache) = {};
+            cache.history = {};
+            cache.loaded.clear();
+        }
         double sum = 0, first = 0;
         int hits = 0;
-        for (int i = -1; i < 5; ++i) {
+        for (int i = -1; i < (zoom ? 4 : 5); ++i) {
+            const int steps[] = {0, 1, 2, 1, 0};
+            const double degrees = zoom ? span / std::pow(1.24, steps[i + 1]) : span;
             View v;
             v.pad = h / 8;
             v.ratio = 1;
@@ -333,9 +400,9 @@ int benchmark() {
             v.edge = QColor(24, 58, 64, 145);
             v.buildings = true;
             for (int j = -v.pad; j < w + v.pad; j++)
-                v.x.values << lon + (j - w / 2 + 4 * i) * span / w;
+                v.x.values << lon + (j - w / 2 + (zoom ? 0 : 4 * i)) * degrees / w;
             for (int j = -v.pad; j < h + v.pad; j++)
-                v.y.values << -north(lat) + (j - h / 2) * span / w;
+                v.y.values << -north(lat) + (j - h / 2) * degrees / w;
             if (!v.x.valid() || !v.y.valid())
                 return false;
             MarineMap map;
@@ -346,6 +413,12 @@ int benchmark() {
                 return false;
             painter.end();
             double ms = clock.nsecsElapsed() / 1e6;
+            if (zoom) {
+                qInfo() << "IJsselmeer zoom" << steps[i + 1] << "ms" << ms << "reuse" << hit
+                        << "decoded blocks in memory" << cache.loaded.size();
+                if (hit != (i >= 2))
+                    return false;
+            }
             if (i < 0)
                 first = ms;
             else {
@@ -355,12 +428,15 @@ int benchmark() {
             if (!map.active || map.places.isEmpty())
                 return false;
         }
+        if (zoom)
+            return hits == 2;
         qInfo().noquote() << area << "| first (ms)" << first << "| pan avg (ms)" << sum / 5 << "| reuse"
                           << hits << "/ 5";
         return hits == 5;
     };
     return run("Nederland", 5.33, 52.17, 10.2) && run("IJsselmeer", 5.4, 52.75, 2.8) &&
-                   run("Lelystad", 5.36, 52.51, .32) && run("Rotterdam", 4.25, 51.93, .6)
+                   run("Lelystad", 5.36, 52.51, .32) && run("Rotterdam", 4.25, 51.93, .6) &&
+                   run("Zoom", 5.4, 52.75, 2.8, true)
                ? 0
                : 1;
 }
